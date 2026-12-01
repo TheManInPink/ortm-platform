@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compileOnSave": false,
+  "files": [],
+  "references": [
+    {
+      "path": "./apps/api"
+    },
+    {
+      "path": "./packages/domain"
+    },
+    {
+      "path": "./packages/database"
+    }
+  ],
+  "compilerOptions": {}
+}

@@ -1,0 +1,70 @@
+# --- Sorties de compilation --------------------------------------------------------------
+dist
+tmp
+out-tsc
+
+# --- Dépendances -------------------------------------------------------------------------
+node_modules
+
+# --- Éditeurs ----------------------------------------------------------------------------
+/.idea
+.project
+.classpath
+*.launch
+.settings/
+*.sublime-workspace
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# --- Journaux et couverture --------------------------------------------------------------
+*.log
+/coverage
+test-output
+playwright-report
+test-results
+
+# --- Fichiers système --------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+
+# --- Nx ----------------------------------------------------------------------------------
+.nx/cache
+.nx/workspace-data
+.nx/polygraph
+.nx/self-healing
+.nx/migrate-runs
+
+# --- Outils d'assistance -----------------------------------------------------------------
+.claude/worktrees
+.claude/settings.local.json
+
+# --- Secrets locaux : jamais versionnés (seul .env.example l'est) ------------------------
+.env
+.env.*
+!.env.example
+
+# --- Données locales (PostgreSQL privé, médias de développement) -------------------------
+.local
+
+# --- Code généré à chaque build ----------------------------------------------------------
+packages/database/src/generated
+.next
+next-env.d.ts
+
+# --- Archives des modèles de rapport (déjà décompressées à côté) -------------------------
+/*.zip
+
+# --- Fichiers auxiliaires produits par LaTeX ---------------------------------------------
+*.aux
+*.bbl
+*.blg
+*.brf
+*.fdb_latexmk
+*.fls
+*.synctex.gz
+*.toc
+vitest.config.*.timestamp*
+.vitest

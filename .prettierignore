@@ -1,0 +1,16 @@
+# Fichiers exclus de la mise en forme.
+dist
+out-tsc
+coverage
+.nx
+.local
+pnpm-lock.yaml
+**/generated
+**/migrations
+# Modèles fournis : laissés intacts.
+Modele de Rapport
+project-report
+ulthese
+docs/rapport-latex
+# Géré par Postman.
+postman

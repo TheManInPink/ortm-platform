@@ -1,0 +1,108 @@
+// Génère le fichier .env local avec des secrets aléatoires, sans jamais écraser un fichier existant.
+
+// Fonctions de lecture/écriture de fichiers de Node.js.
+import { existsSync, writeFileSync } from 'node:fs';
+// Générateur cryptographique d'octets aléatoires.
+import { randomBytes } from 'node:crypto';
+// Construction d'un chemin absolu indépendant du dossier courant.
+import { resolve } from 'node:path';
+
+// Racine du dépôt : le dossier parent de « tools ».
+const root = resolve(import.meta.dirname, '..');
+// Emplacement du fichier à produire.
+const target = resolve(root, '.env');
+
+// Protection : on ne remplace jamais une configuration déjà présente.
+if (existsSync(target)) {
+  // Message d'information destiné au développeur.
+  console.log('Le fichier .env existe déjà : aucune modification.');
+  // Fin normale du script.
+  process.exit(0);
+}
+
+// Produit une chaîne aléatoire utilisable dans une URL (mots de passe).
+const token = (bytes) => randomBytes(bytes).toString('base64url');
+// Mot de passe de l'utilisateur PostgreSQL local.
+const dbPassword = token(18);
+
+// Contenu du fichier : une ligne « CLÉ=valeur » par variable de .env.example.
+const lines = [
+  // Environnement de développement.
+  'NODE_ENV=development',
+  // Port de l'API.
+  'PORT=3333',
+  // URL de l'API en local.
+  'PUBLIC_API_URL=http://localhost:3333',
+  // URL du site en local.
+  'PUBLIC_WEB_URL=http://localhost:3000',
+  // Seul le site local est autorisé par CORS.
+  'WEB_ORIGINS=http://localhost:3000',
+  // Aucun proxy en local.
+  'TRUST_PROXY=0',
+  // Journalisation standard.
+  'LOG_LEVEL=info',
+  // Tâches planifiées actives.
+  'JOBS_ENABLED=true',
+  // GraphiQL disponible en développement.
+  'GRAPHQL_INTROSPECTION=true',
+  // Swagger disponible en développement.
+  'SWAGGER_ENABLED=true',
+  // Base de développement.
+  `DATABASE_URL=postgresql://ortm:${dbPassword}@127.0.0.1:5433/ortm_dev`,
+  // Base de test.
+  `TEST_DATABASE_URL=postgresql://ortm:${dbPassword}@127.0.0.1:5433/ortm_test`,
+  // Secret JWT de 48 octets.
+  `JWT_SECRET=${token(48)}`,
+  // Clé AES-256 : exactement 32 octets.
+  `ENCRYPTION_KEY=${randomBytes(32).toString('base64')}`,
+  // Jeton d'accès de 15 minutes.
+  'ACCESS_TOKEN_TTL_SECONDS=900',
+  // Session de 14 jours au maximum.
+  'REFRESH_TOKEN_TTL_DAYS=14',
+  // Adresse fictive du Super-Admin local.
+  'SEED_ADMIN_EMAIL=superadmin@ortm.local',
+  // Nom d'utilisateur du Super-Admin local.
+  'SEED_ADMIN_USERNAME=superadmin',
+  // Mot de passe aléatoire du Super-Admin local.
+  `SEED_ADMIN_PASSWORD=${token(15)}`,
+  // Stockage sur disque.
+  'STORAGE_DRIVER=local',
+  // Dossier ignoré par Git.
+  'STORAGE_LOCAL_DIR=.local/storage',
+  // Paramètres S3 laissés vides en local.
+  'S3_ENDPOINT=',
+  'S3_REGION=',
+  'S3_BUCKET=',
+  'S3_ACCESS_KEY_ID=',
+  'S3_SECRET_ACCESS_KEY=',
+  // Les courriels sont affichés dans le journal.
+  'MAIL_DRIVER=log',
+  // Expéditeur fictif.
+  'MAIL_FROM="ORTM <no-reply@ortm.local>"',
+  // Paramètres SMTP laissés vides en local.
+  'SMTP_HOST=',
+  'SMTP_PORT=',
+  'SMTP_USER=',
+  'SMTP_PASSWORD=',
+  // Directs simulés tant que les identifiants Google ne sont pas fournis.
+  'LIVE_PROVIDER=fake',
+  // Identifiants YouTube à compléter.
+  'YOUTUBE_CLIENT_ID=',
+  'YOUTUBE_CLIENT_SECRET=',
+  'YOUTUBE_REFRESH_TOKEN=',
+  // Secret partagé avec le futur BFF Next.js.
+  `BFF_SHARED_SECRET=${token(32)}`,
+  // Facultative en local, obligatoire en production.
+  'MFA_REQUIRED=false',
+  // Limitation de débit active.
+  'RATE_LIMIT_ENABLED=true',
+  // Groupe de connexions.
+  'DATABASE_POOL_SIZE=10',
+  // Comptes de démonstration locaux.
+  `DEMO_PASSWORD=${token(15)}`,
+];
+
+// Écriture du fichier, lisible par son seul propriétaire (mode 600 sous Unix).
+writeFileSync(target, lines.join('\n') + '\n', { mode: 0o600 });
+// Confirmation sans afficher le moindre secret.
+console.log('Fichier .env créé avec des secrets aléatoires.');

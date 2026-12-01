@@ -1,0 +1,43 @@
+{
+  // Options TypeScript communes à tous les projets.
+  "compilerOptions": {
+    // Compilation incrémentale par projet (références).
+    "composite": true,
+    // Cartes des déclarations : « aller à la définition » ouvre le .ts.
+    "declarationMap": true,
+    // Par défaut, seules les déclarations sont produites.
+    "emitDeclarationOnly": true,
+    // Fonctions utilitaires importées de tslib plutôt que recopiées.
+    "importHelpers": true,
+    // Chaque fichier reste compilable isolément (Vitest, SWC).
+    "isolatedModules": true,
+    // Bibliothèque standard disponible.
+    "lib": ["es2025"],
+    // Modules ES natifs de Node.js.
+    "module": "nodenext",
+    // Résolution identique à celle de Node.js.
+    "moduleResolution": "nodenext",
+    // Aucun fichier produit en cas d'erreur.
+    "noEmitOnError": true,
+    // Interdit les « case » qui débordent.
+    "noFallthroughCasesInSwitch": true,
+    // Impose le mot-clé « override ».
+    "noImplicitOverride": true,
+    // Toutes les branches doivent renvoyer une valeur.
+    "noImplicitReturns": true,
+    // Signale les variables inutilisées.
+    "noUnusedLocals": true,
+    // Un accès par index peut être absent.
+    "noUncheckedIndexedAccess": true,
+    // Ignore les déclarations des paquets tiers.
+    "skipLibCheck": true,
+    // Ensemble des vérifications strictes.
+    "strict": true,
+    // Niveau de JavaScript produit.
+    "target": "es2024",
+    // Condition d'export donnant accès aux sources du monorepo.
+    "customConditions": ["@ortm/source"],
+    // Types ambiants : déclarés explicitement par projet.
+    "types": []
+  }
+}

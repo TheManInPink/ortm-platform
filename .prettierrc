@@ -1,0 +1,7 @@
+# Mise en forme du code (Prettier).
+# Guillemets simples.
+singleQuote: true
+# Longueur de ligne adaptée au code commenté.
+printWidth: 100
+# Fins de ligne Unix.
+endOfLine: lf

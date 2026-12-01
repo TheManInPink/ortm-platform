@@ -1,0 +1,17 @@
+# Règles de base communes à tous les éditeurs.
+root = true
+
+# Tous les fichiers.
+[*]
+# Encodage.
+charset = utf-8
+# Fin de ligne Unix.
+end_of_line = lf
+# Indentation par espaces.
+indent_style = space
+# Deux espaces.
+indent_size = 2
+# Ligne vide finale.
+insert_final_newline = true
+# Supprime les espaces en fin de ligne.
+trim_trailing_whitespace = true

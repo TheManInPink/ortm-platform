@@ -1,0 +1,29 @@
+# Déclare à pnpm (unique gestionnaire de paquets du projet) les dossiers contenant des projets.
+packages:
+  # Applications déployables : API NestJS, site Next.js, tests de bout en bout.
+  - 'apps/*'
+  # Bibliothèques partagées entre les applications.
+  - 'packages/*'
+
+# Sécurité de la chaîne d'approvisionnement : on refuse les versions publiées il y a moins de 24 h,
+# fenêtre pendant laquelle la plupart des paquets compromis sont détectés puis retirés.
+minimumReleaseAge: 1440
+
+# Seuls ces paquets ont le droit d'exécuter un script d'installation (binaires natifs).
+# Tout autre script « postinstall » est bloqué par défaut par pnpm 10.
+onlyBuiltDependencies:
+  # Moteur de tâches Nx (binaire Rust).
+  - nx
+  # Compilateur TypeScript rapide (binaire Rust).
+  - '@swc/core'
+  # Bundler utilisé par Vite/Vitest.
+  - esbuild
+  # Moteurs Prisma (CLI de migration).
+  - prisma
+  # Moteurs Prisma (schéma).
+  - '@prisma/engines'
+
+# Corrections de sécurité de dépendances indirectes.
+overrides:
+  # CLI Prisma → effect : GHSA-7589-6fvf-x4pw (déni de service par expression régulière).
+  effect: '>=3.22.1 <4'
