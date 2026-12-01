@@ -1,0 +1,95 @@
+# Description de l'hébergement du back-end sur Render (Blueprint).
+# Les secrets (sync: false) se saisissent dans le tableau de bord, jamais ici.
+databases:
+  # Base PostgreSQL managée.
+  - name: ortm-db
+    # Région la plus proche de Bamako parmi celles proposées.
+    region: frankfurt
+    # Version majeure.
+    postgresMajorVersion: '18'
+    # Offre d'entrée payante : l'offre gratuite expire et ne convient pas à la production.
+    plan: basic-256mb
+    databaseName: ortm
+    user: ortm
+    # Aucune adresse externe autorisée : réseau privé uniquement.
+    ipAllowList: []
+
+services:
+  # API NestJS.
+  - type: web
+    name: ortm-api
+    runtime: node
+    region: frankfurt
+    # Offre sans mise en veille : nécessaire aux publications planifiées et au suivi des directs.
+    plan: starter
+    # Les dépendances de développement sont nécessaires à la compilation.
+    buildCommand: npm install --global pnpm@10.33.0 && pnpm install --frozen-lockfile --prod=false && pnpm nx run api:build
+    # Migrations avant bascule du trafic.
+    preDeployCommand: pnpm db:migrate
+    startCommand: node --enable-source-maps apps/api/dist/main.js
+    # Sonde de disponibilité.
+    healthCheckPath: /api/v1/health/ready
+    envVars:
+      - key: NODE_VERSION
+        value: '26'
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        # Adresse interne, sur le réseau privé.
+        fromDatabase: { name: ortm-db, property: connectionString }
+      - key: JWT_SECRET
+        # Valeur aléatoire créée par Render.
+        generateValue: true
+      - key: ENCRYPTION_KEY
+        # 32 octets en base64, à saisir : openssl rand -base64 32
+        sync: false
+      - key: BFF_SHARED_SECRET
+        sync: false
+      - key: PUBLIC_API_URL
+        sync: false
+      - key: PUBLIC_WEB_URL
+        sync: false
+      - key: WEB_ORIGINS
+        sync: false
+      - key: TRUST_PROXY
+        value: '1'
+      - key: MFA_REQUIRED
+        value: 'true'
+      - key: RATE_LIMIT_ENABLED
+        value: 'true'
+      - key: GRAPHQL_INTROSPECTION
+        value: 'false'
+      - key: SWAGGER_ENABLED
+        value: 'false'
+      - key: STORAGE_DRIVER
+        value: s3
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: MAIL_DRIVER
+        value: smtp
+      - key: MAIL_FROM
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: LIVE_PROVIDER
+        value: youtube
+      - key: YOUTUBE_CLIENT_ID
+        sync: false
+      - key: YOUTUBE_CLIENT_SECRET
+        sync: false
+      - key: YOUTUBE_REFRESH_TOKEN
+        sync: false
