@@ -1,0 +1,116 @@
+% Rapport du projet ORTM-PLATFORM, fondé sur le modèle fourni (dossier « Modele de Rapport »).
+% Compilation : pdflatex rapport, bibtex rapport, pdflatex rapport (deux fois).
+
+% Classe et format d'origine du modèle.
+\documentclass[12pt,twoside,letterpaper]{article}
+
+% Titre affiché sur la page de garde.
+\newcommand{\reporttitle}{{\huge \textsc{Rapport} \\ \vspace{0.5cm} {\Large Plateforme numérique de l'ORTM}}}
+% Auteurs : à compléter avec vos informations.
+\newcommand{\reportauthorOne}{Nom Prénom}
+% Deuxième auteur : laisser vide si travail individuel.
+\newcommand{\reportauthorTwo}{}
+% Troisième auteur : laisser vide si travail individuel.
+\newcommand{\reportauthorThree}{}
+% Professeur : à compléter.
+\newcommand{\reportProfessor}{Nom du professeur}
+% Type de document.
+\newcommand{\reporttype}{Projet}
+% Style de bibliographie.
+\bibliographystyle{plain}
+
+% Paquets et macros du modèle.
+\input{includes}
+
+\begin{document}
+% Page de garde.
+\input{titlepage}
+
+% Table des matières.
+\tableofcontents
+\newpage
+
+% ---------------------------------------------------------------------------------------
+\section{Introduction}
+L'Office de Radio et Télévision du Mali (ORTM) dispose d'un site d'actualités. Ce projet le remplace par une
+véritable plateforme de diffusion audiovisuelle, de gestion éditoriale et de publication institutionnelle. Ce
+rapport présente la première phase : le back-end, autonome et testé indépendamment de toute interface.
+
+% ---------------------------------------------------------------------------------------
+\section{Analyse des besoins}
+\subsection{Acteurs}
+% Liste des rôles et de leurs droits.
+\begin{itemize}
+  \item \textbf{Visiteur} : consulte librement les contenus publiés, sans compte.
+  \item \textbf{Journaliste} : rédige et soumet ses propres articles.
+  \item \textbf{Éditeur} : corrige et relit ; ne gère pas les comptes.
+  \item \textbf{Administrateur} : publie, gère les contenus et les comptes de rang inférieur.
+  \item \textbf{Super-Admin} : unique ; gère rôles et paramètres, jamais le code source.
+  \item \textbf{Autre personnel} : aucun droit par défaut, permissions explicites.
+\end{itemize}
+\subsection{Parcours prioritaire}
+Un journaliste rédige un article, un éditeur l'approuve, un administrateur le publie, un visiteur le consulte.
+
+% ---------------------------------------------------------------------------------------
+\section{Conception}
+\subsection{Architecture}
+Le projet est un monorepo Nx~\cite{nx} géré exclusivement par pnpm. L'API repose sur NestJS~\cite{nest}. Les
+règles métier sont isolées dans une bibliothèque sans dépendance technique, partagée avec le futur site
+Next.js~\cite{next}. Un monolithe modulaire a été préféré aux microservices.
+\subsection{Base de données}
+PostgreSQL est manipulé avec Prisma~\cite{prisma}. Des contraintes et déclencheurs SQL complètent le code :
+unicité du Super-Admin, journal d'audit en ajout seulement, direct diffusé impossible à supprimer.
+\subsection{Cycle éditorial}
+% Suite des statuts.
+\texttt{BROUILLON} $\rightarrow$ \texttt{EN\_RELECTURE} $\rightarrow$ \texttt{APPROUVE} (ou
+\texttt{A\_CORRIGER}) $\rightarrow$ \texttt{PUBLIE} (ou \texttt{PLANIFIE}) $\rightarrow$ \texttt{ARCHIVE}.
+
+% ---------------------------------------------------------------------------------------
+\section{Réalisation}
+\subsection{API REST et GraphQL}
+Les deux interfaces partagent services, validations et contrôles d'accès. Swagger documente l'API REST, GraphiQL
+permet d'explorer GraphQL.
+\subsection{Directs YouTube}
+Le direct et son replay sont un même enregistrement, à une même adresse. Dès la fin de la diffusion, la vidéo
+figure dans la liste des replays ; un rapprochement automatique avec YouTube garantit la cohérence.
+
+% ---------------------------------------------------------------------------------------
+\section{Sécurité}
+% Principales mesures, selon l'OWASP.
+\begin{itemize}
+  \item Refus par défaut, vérifié automatiquement sur toutes les routes.
+  \item Contrôle au niveau de la ressource contre le \emph{Broken Access Control}~\cite{owasp}.
+  \item Sessions révocables immédiatement, rotation des jetons, double authentification.
+  \item Mots de passe hachés avec Argon2id.
+  \item Validation des entrées, assainissement du HTML, vérification du contenu réel des fichiers.
+\end{itemize}
+
+% ---------------------------------------------------------------------------------------
+\section{Tests}
+% Résultats obtenus.
+\begin{center}
+\begin{tabular}{|l|r|l|}
+  \hline
+  \textbf{Niveau} & \textbf{Nombre} & \textbf{Résultat} \\ \hline
+  Tests unitaires & 43 & Réussis \\ \hline
+  Tests de bout en bout & 72 & Réussis \\ \hline
+  Assertions Postman & 49 & Réussies \\ \hline
+\end{tabular}
+\end{center}
+
+% ---------------------------------------------------------------------------------------
+\section{Limites et perspectives}
+L'adaptateur YouTube reste à essayer avec les identifiants réels de l'ORTM ; l'image Docker et l'hébergement
+n'ont pas encore été déployés. La phase suivante concerne le site Next.js : portail public, tableau de bord,
+accessibilité WCAG 2.2 AA et référencement.
+
+% ---------------------------------------------------------------------------------------
+\section{Conclusion}
+La chaîne rédaction, relecture, publication et consultation est fonctionnelle et testée. Les autres modules
+reposent sur les mêmes fondations, sans reconstruction nécessaire.
+
+\newpage
+% Bibliographie.
+\bibliography{rapport}
+
+\end{document}
