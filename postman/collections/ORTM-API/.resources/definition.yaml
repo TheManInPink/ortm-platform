@@ -1,0 +1,12 @@
+# Définition de la collection : variables communes et description.
+$kind: collection
+name: ORTM-API
+description: |-
+  Collection de recette de l'API ORTM : parcours éditorial complet, sécurité, directs et GraphQL.
+  Lancement : pnpm postman (comptes de démonstration requis, voir pnpm db:seed:demo).
+# Valeurs par défaut ; demoPassword est fourni à l'exécution et jamais enregistré.
+variables:
+  - key: baseUrl
+    value: 'http://127.0.0.1:3333'
+  - key: demoPassword
+    value: ''

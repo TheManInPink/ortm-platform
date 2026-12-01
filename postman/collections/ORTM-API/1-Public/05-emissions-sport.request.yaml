@@ -1,0 +1,23 @@
+# Émissions sportives.
+$kind: http-request
+name: 'Émissions sportives'
+# Position dans le dossier.
+order: 5000
+# Méthode et adresse.
+method: GET
+url: '{{baseUrl}}/api/v1/programs?sport=true&pageSize=50'
+# Paramètres d'URL.
+queryParams:
+  - key: sport
+    value: 'true'
+  - key: pageSize
+    value: '50'
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Statut attendu.
+      pm.test('statut 200', () => pm.response.to.have.status(200));
+      // Uniquement du sport.
+      pm.test('sport', () => pm.expect(pm.response.json().items.every((item) => item.isSport)).to.equal(true));

@@ -1,0 +1,21 @@
+# Démarrer.
+$kind: http-request
+name: 'Démarrer'
+# Position dans le dossier.
+order: 3000
+# Méthode et adresse.
+method: POST
+url: '{{baseUrl}}/api/v1/admin/lives/{{liveId}}/start'
+# Jeton obtenu lors de la connexion.
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminToken}}'
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Statut attendu.
+      pm.test('statut 200', () => pm.response.to.have.status(200));

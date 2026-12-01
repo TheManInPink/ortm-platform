@@ -1,0 +1,35 @@
+# Un Admin ne crée pas de Super-Admin.
+$kind: http-request
+name: 'Un Admin ne crée pas de Super-Admin'
+# Position dans le dossier.
+order: 5000
+# Méthode et adresse.
+method: POST
+url: '{{baseUrl}}/api/v1/admin/users'
+# En-têtes.
+headers:
+  - key: content-type
+    value: application/json
+# Jeton obtenu lors de la connexion.
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminToken}}'
+# Corps JSON.
+body:
+  type: json
+  content: |-
+    {
+      "email": "intrus@ortm.local",
+      "username": "intrus",
+      "displayName": "Intrus",
+      "role": "SUPER_ADMIN"
+    }
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Statut attendu.
+      pm.test('statut 403', () => pm.response.to.have.status(403));
