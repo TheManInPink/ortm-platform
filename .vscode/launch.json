@@ -1,19 +1,25 @@
 {
+  // Version du format de VS Code.
   "version": "0.2.0",
   "configurations": [
     {
+      // Lance l'API via Nx avec le débogueur Node.js sur le port 9229.
       "type": "node",
       "request": "launch",
-      "name": "Debug api with Nx",
+      "name": "Déboguer l'API",
+      // On passe par pnpm et Nx, comme en ligne de commande.
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["exec", "nx", "serve", "api"],
-      "env": {
-        "NODE_OPTIONS": "--inspect=9229"
-      },
+      // Active l'inspecteur Node.js.
+      "env": { "NODE_OPTIONS": "--inspect=9229" },
+      // Les messages s'affichent dans le terminal intégré.
       "console": "integratedTerminal",
       "internalConsoleOptions": "neverOpen",
+      // On ne s'arrête pas dans le code interne de Node.js.
       "skipFiles": ["<node_internals>/**"],
+      // Les cartes de sources renvoient vers les fichiers .ts.
       "sourceMaps": true,
+      // Fichiers compilés de l'API.
       "outFiles": ["${workspaceFolder}/apps/api/dist/**/*.(m|c|)js", "!**/node_modules/**"]
     }
   ]

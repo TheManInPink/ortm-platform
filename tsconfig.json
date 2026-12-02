@@ -1,20 +1,20 @@
 {
+  // Options communes du monorepo.
   "extends": "./tsconfig.base.json",
+  // Pas de compilation automatique dans l'éditeur.
   "compileOnSave": false,
+  // Ce fichier ne compile rien lui-même : il liste les projets.
   "files": [],
   "references": [
-    {
-      "path": "./apps/api"
-    },
-    {
-      "path": "./packages/domain"
-    },
-    {
-      "path": "./packages/database"
-    },
-    {
-      "path": "./packages/api-client"
-    }
+    // L'API NestJS.
+    { "path": "./apps/api" },
+    // Les règles métier partagées.
+    { "path": "./packages/domain" },
+    // L'accès à la base de données.
+    { "path": "./packages/database" },
+    // Le client typé pour les fronts.
+    { "path": "./packages/api-client" }
   ],
+  // Aucune option en plus de tsconfig.base.json.
   "compilerOptions": {}
 }
