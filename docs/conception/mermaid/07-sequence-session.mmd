@@ -1,0 +1,22 @@
+%% Connexion, renouvellement des jetons et détection d'un vol de jeton.
+sequenceDiagram
+  autonumber
+  actor U as Utilisateur
+  participant BFF as Next.js (BFF, cookies HttpOnly)
+  participant API as API NestJS
+  participant DB as PostgreSQL
+
+  U->>BFF: identifiant + mot de passe (+ code TOTP)
+  BFF->>API: POST /auth/login
+  API->>DB: vérifier Argon2id, compter les échecs
+  API->>DB: créer la session (empreinte du jeton seulement)
+  API-->>BFF: jeton d'accès 15 min + jeton de renouvellement
+  BFF-->>U: cookies HttpOnly, Secure, SameSite
+  Note over BFF,API: 15 minutes plus tard
+  BFF->>API: POST /auth/refresh (jeton R1)
+  API->>DB: R1 = jeton courant ? oui : rotation vers R2
+  API-->>BFF: nouveaux jetons (R2)
+  Note over API: si R1 revient plus tard, c'est un vol probable
+  BFF->>API: POST /auth/refresh (R1 de nouveau)
+  API->>DB: session fermée (REUTILISATION) + audit
+  API-->>BFF: 401

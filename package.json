@@ -35,7 +35,9 @@
     "youtube:auth": "node tools/youtube-auth.mjs",
     "contract": "nx run api:contract",
     "docker:up": "docker compose --profile api up -d --build",
-    "docker:down": "docker compose --profile api down"
+    "docker:down": "docker compose --profile api down",
+    "diagrams": "node tools/render-diagrams.mjs",
+    "logos": "node tools/generate-logos.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

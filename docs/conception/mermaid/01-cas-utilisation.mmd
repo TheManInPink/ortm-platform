@@ -1,0 +1,41 @@
+%% Cas d'utilisation : qui peut faire quoi sur la plateforme.
+flowchart LR
+  %% Les acteurs, à gauche.
+  V([Visiteur])
+  J([Journaliste])
+  E([Éditeur])
+  A([Administrateur])
+  S([Super-Admin])
+  O([Opérateur de direct])
+
+  %% Les cas d'utilisation, regroupés par espace.
+  subgraph Site public
+    UC1(Lire les actualités, JT et émissions)
+    UC2(Regarder un direct ou un replay)
+    UC3(Filtrer les communiqués par date)
+    UC4(S'inscrire à la lettre d'information)
+  end
+  subgraph Rédaction
+    UC5(Rédiger et soumettre un article)
+    UC6(Relire : approuver ou renvoyer)
+    UC7(Publier, planifier, archiver)
+    UC8(Mettre à la une)
+  end
+  subgraph Régie
+    UC9(Planifier un direct YouTube)
+    UC10(Démarrer et terminer le direct)
+  end
+  subgraph Administration
+    UC11(Gérer les comptes et permissions)
+    UC12(Modifier les paramètres du site)
+    UC13(Transférer le rôle Super-Admin)
+    UC14(Consulter le journal d'audit)
+  end
+
+  %% Les liens acteur / cas.
+  V --> UC1 & UC2 & UC3 & UC4
+  J --> UC5
+  E --> UC5 & UC6 & UC8
+  A --> UC6 & UC7 & UC8 & UC11 & UC14
+  O --> UC9 & UC10
+  S --> UC11 & UC12 & UC13 & UC14
