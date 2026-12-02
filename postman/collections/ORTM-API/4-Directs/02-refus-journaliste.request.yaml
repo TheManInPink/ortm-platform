@@ -1,0 +1,21 @@
+# Un journaliste non habilité est refusé.
+$kind: http-request
+name: 'Un journaliste non habilité est refusé'
+# Position dans le dossier.
+order: 2000
+# Méthode et adresse.
+method: POST
+url: '{{baseUrl}}/api/v1/admin/lives/{{liveId}}/start'
+# Jeton obtenu lors de la connexion.
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{journalisteToken}}'
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Statut attendu.
+      pm.test('statut 403', () => pm.response.to.have.status(403));

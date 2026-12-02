@@ -1,0 +1,60 @@
+# Services de développement pour qui préfère Docker à « pnpm db:start ».
+# Ne lancez pas les deux en même temps : ils utilisent le même port 5433.
+# Commande : docker compose --env-file .env up -d
+services:
+  # Base de données.
+  postgres:
+    # Même version majeure qu'en production.
+    image: postgres:18-alpine
+    # Redémarre avec Docker.
+    restart: unless-stopped
+    environment:
+      # Utilisateur de développement.
+      POSTGRES_USER: ortm
+      # À définir dans .env : même mot de passe que dans DATABASE_URL.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définissez POSTGRES_PASSWORD dans .env}
+      # Base initiale.
+      POSTGRES_DB: ortm_dev
+    ports:
+      # Uniquement accessible depuis cette machine.
+      - '127.0.0.1:5433:5432'
+    volumes:
+      # Données conservées entre deux démarrages (chemin propre à PostgreSQL 18).
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      # Vérifie que la base répond.
+      test: ['CMD-SHELL', 'pg_isready -U ortm']
+      interval: 5s
+      retries: 10
+
+  # Administration graphique de la base.
+  pgadmin:
+    # Image officielle.
+    image: dpage/pgadmin4:latest
+    # Démarré seulement sur demande : --profile outils
+    profiles: [outils]
+    environment:
+      # Compte local de pgAdmin.
+      PGADMIN_DEFAULT_EMAIL: dev@ortm.example
+      # Mot de passe local.
+      PGADMIN_DEFAULT_PASSWORD: ${POSTGRES_PASSWORD:?définissez POSTGRES_PASSWORD dans .env}
+    ports:
+      # http://localhost:5050
+      - '127.0.0.1:5050:80'
+
+  # Boîte aux lettres de test : aucun courriel ne sort de la machine.
+  mailpit:
+    # Image officielle libre.
+    image: axllent/mailpit:latest
+    # Démarré seulement sur demande.
+    profiles: [outils]
+    ports:
+      # Interface web : http://localhost:8025
+      - '127.0.0.1:8025:8025'
+      # Serveur SMTP.
+      - '127.0.0.1:1025:1025'
+
+# Volumes nommés.
+volumes:
+  # Données PostgreSQL.
+  pgdata:

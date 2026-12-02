@@ -1,0 +1,1093 @@
+// Schéma de la base de données ORTM (PostgreSQL 18, Prisma 7).
+// Conventions : tables et colonnes en snake_case, dates UTC en timestamptz, identifiants UUID v7.
+
+// Générateur du client TypeScript (ESM, sans moteur Rust).
+generator client {
+  // Nouveau générateur de Prisma 7.
+  provider            = "prisma-client"
+  // Dossier du code généré (ignoré par Git).
+  output              = "../src/generated/prisma"
+  // Extension exigée par les modules ES de Node.js.
+  importFileExtension = "js"
+  // Format des modules produits.
+  moduleFormat        = "esm"
+}
+
+// Source de données : l'URL est fournie par prisma.config.ts.
+datasource db {
+  // Système de gestion de base de données.
+  provider = "postgresql"
+}
+
+// =======================================================================================
+// Énumérations
+// =======================================================================================
+
+/// État d'un compte.
+enum UserStatus {
+  /// Compte créé, mot de passe pas encore choisi.
+  INVITE
+  /// Compte utilisable.
+  ACTIF
+  /// Accès retiré.
+  SUSPENDU
+
+  @@map("user_status")
+}
+
+/// Cycle éditorial des articles (voir @ortm/domain).
+enum EditorialStatus {
+  /// Rédaction en cours.
+  BROUILLON
+  /// En attente de décision.
+  EN_RELECTURE
+  /// Renvoyé à l'auteur.
+  A_CORRIGER
+  /// Validé.
+  APPROUVE
+  /// Publication programmée.
+  PLANIFIE
+  /// Visible du public.
+  PUBLIE
+  /// Retiré du public.
+  ARCHIVE
+
+  @@map("editorial_status")
+}
+
+/// Décision de relecture.
+enum ReviewDecision {
+  /// Contenu accepté.
+  APPROUVE
+  /// Contenu renvoyé.
+  A_CORRIGER
+
+  @@map("review_decision")
+}
+
+/// Statut simple des contenus sans relecture.
+enum PublicationStatus {
+  /// Non visible.
+  BROUILLON
+  /// Visible.
+  PUBLIE
+  /// Retiré.
+  ARCHIVE
+
+  @@map("publication_status")
+}
+
+/// Cycle d'un direct (voir @ortm/domain).
+enum LiveStatus {
+  /// Annoncé.
+  PLANIFIE
+  /// Test privé.
+  EN_TEST
+  /// Diffusion publique.
+  EN_DIRECT
+  /// Archive en préparation.
+  TERMINE
+  /// Archive lisible.
+  REPLAY_DISPONIBLE
+  /// Archive introuvable chez le fournisseur.
+  REPLAY_INDISPONIBLE
+  /// Abandonné avant diffusion.
+  ANNULE
+
+  @@map("live_status")
+}
+
+/// Famille de chaîne.
+enum ChannelType {
+  /// Télévision.
+  TELEVISION
+  /// Radio.
+  RADIO
+
+  @@map("channel_type")
+}
+
+/// Type de flux continu d'une chaîne.
+enum StreamKind {
+  /// Flux adaptatif.
+  HLS
+  /// Flux audio simple.
+  AUDIO
+  /// Lecteur YouTube.
+  YOUTUBE
+
+  @@map("stream_kind")
+}
+
+/// Type de circonscription.
+enum RegionType {
+  /// Région administrative.
+  REGION
+  /// District de Bamako.
+  DISTRICT
+
+  @@map("region_type")
+}
+
+/// Nature d'un média.
+enum MediaKind {
+  /// Photo ou illustration.
+  IMAGE
+  /// Vidéo.
+  VIDEO
+  /// Son.
+  AUDIO
+  /// PDF ou tableur.
+  DOCUMENT
+
+  @@map("media_kind")
+}
+
+/// Visibilité d'un média.
+enum MediaVisibility {
+  /// Servi à tous.
+  PUBLIC
+  /// Servi uniquement par un point d'accès contrôlé.
+  PRIVE
+
+  @@map("media_visibility")
+}
+
+/// Source de lecture audiovisuelle.
+enum PlaybackProvider {
+  /// Vidéo YouTube.
+  YOUTUBE
+  /// Flux adaptatif.
+  HLS
+  /// Fichier téléversé.
+  FICHIER
+
+  @@map("playback_provider")
+}
+
+/// Type de document de la Direction.
+enum DocumentType {
+  /// Avis d'appel à concurrence.
+  APPEL_OFFRES
+  /// CV d'un agent (données personnelles).
+  CV_AGENT
+  /// Tarifs des prestations.
+  TARIF
+  /// Résultats du baccalauréat (données personnelles).
+  RESULTAT_BAC
+  /// Résultats du DEF (données personnelles).
+  RESULTAT_DEF
+  /// Notice d'un ancien directeur général.
+  BIOGRAPHIE_DG
+
+  @@map("document_type")
+}
+
+/// État d'un abonnement à la lettre d'information.
+enum SubscriberStatus {
+  /// Double consentement pas encore confirmé.
+  EN_ATTENTE
+  /// Abonné.
+  CONFIRME
+  /// Désinscrit.
+  DESINSCRIT
+
+  @@map("subscriber_status")
+}
+
+// =======================================================================================
+// Identité et contrôle d'accès
+// =======================================================================================
+
+/// Rôle (SUPER_ADMIN, ADMIN, EDITEUR, JOURNALISTE, PERSONNEL).
+model Role {
+  /// Identifiant.
+  id          String           @id @default(uuid(7)) @db.Uuid
+  /// Code technique stable.
+  code        String           @unique
+  /// Libellé affiché.
+  label       String
+  /// Rang hiérarchique (plus grand = plus de pouvoir).
+  rank        Int
+  /// Faux pour SUPER_ADMIN.
+  assignable  Boolean          @default(true)
+  /// Permissions du rôle.
+  permissions RolePermission[]
+  /// Comptes ayant ce rôle.
+  users       User[]
+
+  @@map("roles")
+}
+
+/// Permission élémentaire.
+model Permission {
+  /// Code technique, aussi utilisé comme clé.
+  code  String           @id
+  /// Libellé affiché.
+  label String
+  /// Rôles qui la possèdent.
+  roles RolePermission[]
+  /// Comptes qui la possèdent à titre individuel.
+  users UserPermission[]
+
+  @@map("permissions")
+}
+
+/// Association rôle ↔ permission.
+model RolePermission {
+  /// Rôle.
+  roleId         String     @map("role_id") @db.Uuid
+  /// Permission.
+  permissionCode String     @map("permission_code")
+  /// Relation vers le rôle.
+  role           Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  /// Relation vers la permission.
+  permission     Permission @relation(fields: [permissionCode], references: [code], onDelete: Cascade)
+
+  @@id([roleId, permissionCode])
+  @@map("role_permissions")
+}
+
+/// Compte du personnel (les visiteurs n'ont pas de compte).
+model User {
+  /// Identifiant.
+  id                 String            @id @default(uuid(7)) @db.Uuid
+  /// Adresse électronique en minuscules.
+  email              String            @unique
+  /// Nom d'utilisateur en minuscules.
+  username           String            @unique
+  /// Nom affiché et signature par défaut.
+  displayName        String            @map("display_name")
+  /// Fonction.
+  jobTitle           String?           @map("job_title")
+  /// Empreinte Argon2id ; nulle tant que l'invitation n'est pas acceptée.
+  passwordHash       String?           @map("password_hash")
+  /// État du compte.
+  status             UserStatus        @default(INVITE)
+  /// Rôle.
+  roleId             String            @map("role_id") @db.Uuid
+  /// Vaut « true » pour l'unique Super-Admin, sinon NULL : l'unicité garantit un seul titulaire.
+  superAdminSlot     Boolean?          @unique @map("super_admin_slot")
+  /// Double authentification active.
+  mfaEnabled         Boolean           @default(false) @map("mfa_enabled")
+  /// Secret TOTP chiffré (AES-256-GCM).
+  mfaSecret          String?           @map("mfa_secret")
+  /// Dernier pas TOTP accepté : un code ne sert qu'une fois.
+  mfaLastStep        BigInt?           @map("mfa_last_step")
+  /// Impose le changement de mot de passe.
+  mustChangePassword Boolean           @default(false) @map("must_change_password")
+  /// Échecs de connexion consécutifs.
+  failedLogins       Int               @default(0) @map("failed_logins")
+  /// Blocage temporaire après trop d'échecs.
+  lockedUntil        DateTime?         @map("locked_until") @db.Timestamptz(3)
+  /// Dernière connexion réussie.
+  lastLoginAt        DateTime?         @map("last_login_at") @db.Timestamptz(3)
+  /// Création.
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Dernière modification.
+  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// Suppression logique.
+  deletedAt          DateTime?         @map("deleted_at") @db.Timestamptz(3)
+  /// Relation vers le rôle.
+  role               Role              @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  /// Permissions individuelles.
+  grants             UserPermission[]  @relation("grantee")
+  /// Permissions accordées à d'autres.
+  grantsGiven        UserPermission[]  @relation("granter")
+  /// Sessions ouvertes.
+  sessions           Session[]
+  /// Historique de connexion.
+  loginEvents        LoginEvent[]
+  /// Codes de secours.
+  recoveryCodes      MfaRecoveryCode[]
+  /// Jetons d'activation et de réinitialisation.
+  passwordTokens     PasswordToken[]
+  /// Articles écrits.
+  articles           Article[]         @relation("author")
+  /// Articles approuvés.
+  approvedArticles   Article[]         @relation("approver")
+  /// Relectures effectuées.
+  reviews            ArticleReview[]
+  /// Versions enregistrées.
+  revisions          ArticleRevision[]
+  /// Médias téléversés.
+  media              MediaAsset[]
+  /// Directs planifiés.
+  lives              LiveEvent[]
+  /// Actions auditées.
+  auditLogs          AuditLog[]
+
+  @@index([roleId])
+  @@map("users")
+}
+
+/// Permission individuelle, éventuellement temporaire.
+model UserPermission {
+  /// Bénéficiaire.
+  userId         String     @map("user_id") @db.Uuid
+  /// Permission.
+  permissionCode String     @map("permission_code")
+  /// Personne ayant accordé la permission.
+  grantedById    String?    @map("granted_by_id") @db.Uuid
+  /// Expiration facultative.
+  expiresAt      DateTime?  @map("expires_at") @db.Timestamptz(3)
+  /// Date d'attribution.
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Relation vers le bénéficiaire.
+  user           User       @relation("grantee", fields: [userId], references: [id], onDelete: Cascade)
+  /// Relation vers la personne qui accorde.
+  grantedBy      User?      @relation("granter", fields: [grantedById], references: [id], onDelete: SetNull)
+  /// Relation vers la permission.
+  permission     Permission @relation(fields: [permissionCode], references: [code], onDelete: Cascade)
+
+  @@id([userId, permissionCode])
+  @@index([grantedById])
+  @@map("user_permissions")
+}
+
+/// Session individuelle : un appareil connecté.
+model Session {
+  /// Identifiant, présent dans le jeton d'accès.
+  id           String    @id @default(uuid(7)) @db.Uuid
+  /// Titulaire.
+  userId       String    @map("user_id") @db.Uuid
+  /// Empreinte SHA-256 du jeton de renouvellement courant.
+  refreshHash  String    @map("refresh_hash")
+  /// Empreinte précédente, tolérée quelques secondes pour les appels simultanés.
+  previousHash String?   @map("previous_hash")
+  /// Date de la dernière rotation.
+  rotatedAt    DateTime  @default(now()) @map("rotated_at") @db.Timestamptz(3)
+  /// Adresse IP d'ouverture.
+  ip           String?
+  /// Navigateur ou application.
+  userAgent    String?   @map("user_agent")
+  /// Vrai si la double authentification a été validée à l'ouverture.
+  mfaVerified  Boolean   @default(false) @map("mfa_verified")
+  /// Ouverture.
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Expiration absolue.
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
+  /// Fermeture.
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(3)
+  /// Motif de fermeture.
+  revokeReason String?   @map("revoke_reason")
+  /// Relation vers le titulaire.
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@map("sessions")
+}
+
+/// Historique de connexion.
+model LoginEvent {
+  /// Identifiant.
+  id        String   @id @default(uuid(7)) @db.Uuid
+  /// Compte concerné, s'il existe.
+  userId    String?  @map("user_id") @db.Uuid
+  /// Succès ou échec.
+  success   Boolean
+  /// Motif technique.
+  reason    String
+  /// Adresse IP.
+  ip        String?
+  /// Navigateur ou application.
+  userAgent String?  @map("user_agent")
+  /// Date.
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Relation vers le compte.
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("login_events")
+}
+
+/// Code de secours MFA à usage unique.
+model MfaRecoveryCode {
+  /// Identifiant.
+  id       String    @id @default(uuid(7)) @db.Uuid
+  /// Titulaire.
+  userId   String    @map("user_id") @db.Uuid
+  /// Empreinte SHA-256 du code.
+  codeHash String    @map("code_hash")
+  /// Date d'utilisation.
+  usedAt   DateTime? @map("used_at") @db.Timestamptz(3)
+  /// Relation vers le titulaire.
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, codeHash])
+  @@map("mfa_recovery_codes")
+}
+
+/// Jeton d'activation de compte ou de réinitialisation de mot de passe.
+model PasswordToken {
+  /// Identifiant.
+  id        String    @id @default(uuid(7)) @db.Uuid
+  /// Titulaire.
+  userId    String    @map("user_id") @db.Uuid
+  /// Empreinte SHA-256 du jeton envoyé par courriel.
+  tokenHash String    @unique @map("token_hash")
+  /// Expiration.
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  /// Utilisation.
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  /// Création.
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Relation vers le titulaire.
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_tokens")
+}
+
+/// Journal d'audit : ajout seulement (un déclencheur SQL interdit modification et suppression).
+model AuditLog {
+  /// Numéro croissant.
+  id         BigInt   @id @default(autoincrement())
+  /// Auteur de l'action (nul pour une tâche automatique).
+  actorId    String?  @map("actor_id") @db.Uuid
+  /// Action, par exemple « article.publier ».
+  action     String
+  /// Type d'objet.
+  entityType String   @map("entity_type")
+  /// Identifiant de l'objet.
+  entityId   String?  @map("entity_id")
+  /// Détails sans donnée sensible.
+  details    Json?
+  /// Adresse IP.
+  ip         String?
+  /// Corrélation avec les journaux techniques.
+  requestId  String?  @map("request_id")
+  /// Date.
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Relation vers l'auteur ; un compte audité ne peut pas être supprimé physiquement.
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+/// Résultat mémorisé d'une requête portant un en-tête Idempotency-Key.
+model IdempotencyKey {
+  /// Compte appelant.
+  userId      String   @map("user_id") @db.Uuid
+  /// Clé choisie par le client.
+  key         String
+  /// Empreinte de la requête : la même clé ne peut pas servir à une autre requête.
+  requestHash String   @map("request_hash")
+  /// Code HTTP mémorisé ; nul tant que la requête est en cours.
+  statusCode  Int?     @map("status_code")
+  /// Réponse mémorisée.
+  response    Json?
+  /// Création (purge après 24 heures).
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([userId, key])
+  @@index([createdAt])
+  @@map("idempotency_keys")
+}
+
+// =======================================================================================
+// Médias et référentiels
+// =======================================================================================
+
+/// Fichier téléversé.
+model MediaAsset {
+  /// Identifiant.
+  id              String          @id @default(uuid(7)) @db.Uuid
+  /// Nature.
+  kind            MediaKind
+  /// Visibilité.
+  visibility      MediaVisibility @default(PUBLIC)
+  /// Nom d'origine, uniquement affiché.
+  originalName    String          @map("original_name")
+  /// Nom de stockage aléatoire.
+  storageKey      String          @unique @map("storage_key")
+  /// Type vérifié sur le contenu réel.
+  mimeType        String          @map("mime_type")
+  /// Taille en octets.
+  sizeBytes       Int             @map("size_bytes")
+  /// Empreinte d'intégrité.
+  sha256          String
+  /// Texte alternatif (accessibilité).
+  altText         String          @default("") @map("alt_text")
+  /// Crédit photo.
+  credit          String          @default("")
+  /// Auteur du téléversement.
+  uploadedById    String          @map("uploaded_by_id") @db.Uuid
+  /// Création.
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Suppression logique.
+  deletedAt       DateTime?       @map("deleted_at") @db.Timestamptz(3)
+  /// Relation vers l'auteur.
+  uploadedBy      User            @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  /// Illustrations d'articles.
+  articles        Article[]
+  /// Logos de chaînes.
+  channels        Channel[]
+  /// Vignettes de journaux.
+  newscasts       Newscast[]
+  /// Visuels d'émissions.
+  programs        Program[]
+  /// Vignettes de directs.
+  lives           LiveEvent[]
+  /// Pièces jointes de communiqués.
+  communiques     Communique[]
+  /// Fichiers institutionnels.
+  documents       InstitutionalDocument[]
+
+  @@index([uploadedById])
+  @@index([sha256])
+  @@map("media_assets")
+}
+
+/// Catégorie (aussi appelée « tag » sur la page d'accueil).
+model Category {
+  /// Identifiant.
+  id       String            @id @default(uuid(7)) @db.Uuid
+  /// Nom.
+  name     String            @unique
+  /// Identifiant d'URL.
+  slug     String            @unique
+  /// Ordre d'affichage.
+  position Int               @default(0)
+  /// Masquée si faux.
+  isActive Boolean           @default(true) @map("is_active")
+  /// Articles associés.
+  articles ArticleCategory[]
+
+  @@map("categories")
+}
+
+/// Région ou district.
+model Region {
+  /// Identifiant.
+  id        String                  @id @default(uuid(7)) @db.Uuid
+  /// Nom.
+  name      String                  @unique
+  /// Identifiant d'URL.
+  slug      String                  @unique
+  /// Type.
+  type      RegionType              @default(REGION)
+  /// Chef-lieu.
+  capital   String?
+  /// Ordre d'affichage.
+  position  Int                     @default(0)
+  /// Articles associés.
+  articles  Article[]
+  /// Émissions associées.
+  programs  Program[]
+  /// Documents associés.
+  documents InstitutionalDocument[]
+
+  @@map("regions")
+}
+
+/// Chaîne de télévision ou de radio.
+model Channel {
+  /// Identifiant.
+  id          String         @id @default(uuid(7)) @db.Uuid
+  /// Code technique stable.
+  code        String         @unique
+  /// Nom.
+  name        String
+  /// Identifiant d'URL.
+  slug        String         @unique
+  /// Famille.
+  type        ChannelType
+  /// Présentation.
+  description String?
+  /// Logo.
+  logoId      String?        @map("logo_id") @db.Uuid
+  /// Page de la chaîne.
+  websiteUrl  String?        @map("website_url")
+  /// Flux continu fourni par l'ORTM.
+  streamUrl   String?        @map("stream_url")
+  /// Type du flux continu.
+  streamKind  StreamKind?    @map("stream_kind")
+  /// Ordre d'affichage.
+  position    Int            @default(0)
+  /// Masquée si faux.
+  isActive    Boolean        @default(true) @map("is_active")
+  /// Relation vers le logo.
+  logo        MediaAsset?    @relation(fields: [logoId], references: [id], onDelete: SetNull)
+  /// Créneaux de journaux.
+  slots       NewscastSlot[]
+  /// Émissions.
+  programs    Program[]
+  /// Directs.
+  lives       LiveEvent[]
+
+  @@index([logoId])
+  @@map("channels")
+}
+
+// =======================================================================================
+// Rédaction
+// =======================================================================================
+
+/// Article d'actualité.
+model Article {
+  /// Identifiant.
+  id            String            @id @default(uuid(7)) @db.Uuid
+  /// Identifiant d'URL, figé après la première publication.
+  slug          String            @unique
+  /// Titre.
+  title         String
+  /// Chapeau.
+  excerpt       String            @default("")
+  /// Corps HTML assaini.
+  body          String            @default("")
+  /// Statut éditorial.
+  status        EditorialStatus   @default(BROUILLON)
+  /// Compteur de verrouillage optimiste.
+  version       Int               @default(1)
+  /// Auteur : jamais remplacé lors d'une correction.
+  authorId      String            @map("author_id") @db.Uuid
+  /// Signature affichée.
+  byline        String?
+  /// Illustration.
+  heroId        String?           @map("hero_id") @db.Uuid
+  /// Région.
+  regionId      String?           @map("region_id") @db.Uuid
+  /// Mise à la une.
+  isFeatured    Boolean           @default(false) @map("is_featured")
+  /// Priorité à la une (plus grand = plus haut).
+  featuredRank  Int               @default(0) @map("featured_rank")
+  /// Fin automatique de la mise à la une.
+  featuredUntil DateTime?         @map("featured_until") @db.Timestamptz(3)
+  /// Date de soumission.
+  submittedAt   DateTime?         @map("submitted_at") @db.Timestamptz(3)
+  /// Relecteur ayant approuvé.
+  approvedById  String?           @map("approved_by_id") @db.Uuid
+  /// Date d'approbation.
+  approvedAt    DateTime?         @map("approved_at") @db.Timestamptz(3)
+  /// Publication programmée.
+  scheduledAt   DateTime?         @map("scheduled_at") @db.Timestamptz(3)
+  /// Publication effective.
+  publishedAt   DateTime?         @map("published_at") @db.Timestamptz(3)
+  /// Archivage.
+  archivedAt    DateTime?         @map("archived_at") @db.Timestamptz(3)
+  /// Motif du retrait.
+  archiveReason String?           @map("archive_reason")
+  /// Création.
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Dernière modification.
+  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// Suppression logique.
+  deletedAt     DateTime?         @map("deleted_at") @db.Timestamptz(3)
+  /// Relation vers l'auteur.
+  author        User              @relation("author", fields: [authorId], references: [id], onDelete: Restrict)
+  /// Relation vers le relecteur.
+  approvedBy    User?             @relation("approver", fields: [approvedById], references: [id], onDelete: SetNull)
+  /// Relation vers l'illustration.
+  hero          MediaAsset?       @relation(fields: [heroId], references: [id], onDelete: SetNull)
+  /// Relation vers la région.
+  region        Region?           @relation(fields: [regionId], references: [id], onDelete: SetNull)
+  /// Catégories.
+  categories    ArticleCategory[]
+  /// Versions successives.
+  revisions     ArticleRevision[]
+  /// Relectures.
+  reviews       ArticleReview[]
+
+  @@index([status, publishedAt(sort: Desc)])
+  @@index([status, scheduledAt])
+  @@index([authorId])
+  @@index([regionId])
+  @@index([heroId])
+  @@index([approvedById])
+  @@map("articles")
+}
+
+/// Association article ↔ catégorie.
+model ArticleCategory {
+  /// Article.
+  articleId  String   @map("article_id") @db.Uuid
+  /// Catégorie.
+  categoryId String   @map("category_id") @db.Uuid
+  /// Relation vers l'article.
+  article    Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  /// Relation vers la catégorie ; une catégorie utilisée ne se supprime pas.
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@id([articleId, categoryId])
+  @@index([categoryId])
+  @@map("article_categories")
+}
+
+/// Version enregistrée d'un article.
+model ArticleRevision {
+  /// Identifiant.
+  id        String   @id @default(uuid(7)) @db.Uuid
+  /// Article.
+  articleId String   @map("article_id") @db.Uuid
+  /// Numéro de version.
+  version   Int
+  /// Titre à cette version.
+  title     String
+  /// Chapeau à cette version.
+  excerpt   String
+  /// Corps à cette version.
+  body      String
+  /// Personne ayant enregistré.
+  editorId  String   @map("editor_id") @db.Uuid
+  /// Date.
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Relation vers l'article.
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  /// Relation vers la personne.
+  editor    User     @relation(fields: [editorId], references: [id], onDelete: Restrict)
+
+  @@unique([articleId, version])
+  @@index([editorId])
+  @@map("article_revisions")
+}
+
+/// Décision de relecture.
+model ArticleReview {
+  /// Identifiant.
+  id         String         @id @default(uuid(7)) @db.Uuid
+  /// Article.
+  articleId  String         @map("article_id") @db.Uuid
+  /// Version relue.
+  version    Int
+  /// Relecteur.
+  reviewerId String         @map("reviewer_id") @db.Uuid
+  /// Décision.
+  decision   ReviewDecision
+  /// Commentaire.
+  comment    String         @default("")
+  /// Date.
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Relation vers l'article.
+  article    Article        @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  /// Relation vers le relecteur.
+  reviewer   User           @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
+
+  @@index([articleId, createdAt])
+  @@index([reviewerId])
+  @@map("article_reviews")
+}
+
+// =======================================================================================
+// Audiovisuel
+// =======================================================================================
+
+/// Créneau de journal télévisé (13H, 18H Don Kibaru, 20H…).
+model NewscastSlot {
+  /// Identifiant.
+  id        String     @id @default(uuid(7)) @db.Uuid
+  /// Identifiant d'URL.
+  slug      String     @unique
+  /// Libellé.
+  label     String
+  /// Heure de Bamako (HH:MM).
+  time      String
+  /// Chaîne.
+  channelId String     @map("channel_id") @db.Uuid
+  /// Ordre d'affichage.
+  position  Int        @default(0)
+  /// Masqué si faux.
+  isActive  Boolean    @default(true) @map("is_active")
+  /// Relation vers la chaîne.
+  channel   Channel    @relation(fields: [channelId], references: [id], onDelete: Restrict)
+  /// Éditions.
+  newscasts Newscast[]
+
+  @@index([channelId])
+  @@map("newscast_slots")
+}
+
+/// Édition d'un journal télévisé.
+model Newscast {
+  /// Identifiant.
+  id          String            @id @default(uuid(7)) @db.Uuid
+  /// Créneau.
+  slotId      String            @map("slot_id") @db.Uuid
+  /// Jour de diffusion.
+  airDate     DateTime          @map("air_date") @db.Date
+  /// Titre.
+  title       String
+  /// Sommaire.
+  summary     String            @default("")
+  /// Source de lecture.
+  provider    PlaybackProvider?
+  /// Identifiant ou URL du média.
+  mediaRef    String?           @map("media_ref")
+  /// Vignette.
+  thumbnailId String?           @map("thumbnail_id") @db.Uuid
+  /// Statut.
+  status      PublicationStatus @default(BROUILLON)
+  /// Création.
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Dernière modification.
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// Relation vers le créneau.
+  slot        NewscastSlot      @relation(fields: [slotId], references: [id], onDelete: Restrict)
+  /// Relation vers la vignette.
+  thumbnail   MediaAsset?       @relation(fields: [thumbnailId], references: [id], onDelete: SetNull)
+
+  @@unique([slotId, airDate])
+  @@index([status, airDate(sort: Desc)])
+  @@index([thumbnailId])
+  @@map("newscasts")
+}
+
+/// Émission de télévision ou de radio.
+model Program {
+  /// Identifiant.
+  id          String            @id @default(uuid(7)) @db.Uuid
+  /// Identifiant d'URL.
+  slug        String            @unique
+  /// Titre.
+  title       String
+  /// Présentation.
+  description String            @default("")
+  /// Chaîne.
+  channelId   String            @map("channel_id") @db.Uuid
+  /// Animation.
+  hostName    String?           @map("host_name")
+  /// Région associée.
+  regionId    String?           @map("region_id") @db.Uuid
+  /// Présente aussi dans la rubrique Sport.
+  isSport     Boolean           @default(false) @map("is_sport")
+  /// Visuel.
+  coverId     String?           @map("cover_id") @db.Uuid
+  /// Ordre d'affichage.
+  position    Int               @default(0)
+  /// Statut.
+  status      PublicationStatus @default(BROUILLON)
+  /// Création.
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Dernière modification.
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// Relation vers la chaîne.
+  channel     Channel           @relation(fields: [channelId], references: [id], onDelete: Restrict)
+  /// Relation vers la région.
+  region      Region?           @relation(fields: [regionId], references: [id], onDelete: SetNull)
+  /// Relation vers le visuel.
+  cover       MediaAsset?       @relation(fields: [coverId], references: [id], onDelete: SetNull)
+  /// Épisodes.
+  episodes    Episode[]
+
+  @@index([channelId, status])
+  @@index([regionId])
+  @@index([coverId])
+  @@map("programs")
+}
+
+/// Épisode d'une émission.
+model Episode {
+  /// Identifiant.
+  id          String            @id @default(uuid(7)) @db.Uuid
+  /// Émission.
+  programId   String            @map("program_id") @db.Uuid
+  /// Identifiant d'URL.
+  slug        String            @unique
+  /// Titre.
+  title       String
+  /// Présentation.
+  description String            @default("")
+  /// Source de lecture.
+  provider    PlaybackProvider?
+  /// Identifiant ou URL du média.
+  mediaRef    String?           @map("media_ref")
+  /// Durée en secondes.
+  durationSec Int?              @map("duration_sec")
+  /// Transcription (accessibilité).
+  transcript  String?
+  /// Diffusion.
+  airedAt     DateTime?         @map("aired_at") @db.Timestamptz(3)
+  /// Statut.
+  status      PublicationStatus @default(BROUILLON)
+  /// Création.
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Dernière modification.
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// Relation vers l'émission.
+  program     Program           @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  @@index([programId, status, airedAt(sort: Desc)])
+  @@map("episodes")
+}
+
+/// Direct YouTube et son replay : le même enregistrement, donc jamais perdu.
+model LiveEvent {
+  /// Identifiant.
+  id               String      @id @default(uuid(7)) @db.Uuid
+  /// Identifiant d'URL, inchangé entre le direct et le replay.
+  slug             String      @unique
+  /// Titre.
+  title            String
+  /// Présentation.
+  description      String      @default("")
+  /// Statut.
+  status           LiveStatus  @default(PLANIFIE)
+  /// Chaîne.
+  channelId        String?     @map("channel_id") @db.Uuid
+  /// Vignette.
+  thumbnailId      String?     @map("thumbnail_id") @db.Uuid
+  /// Identifiant de la vidéo YouTube (direct PUIS replay).
+  externalId       String?     @unique @map("external_id")
+  /// Identifiant du flux technique (la clé de diffusion n'est jamais stockée).
+  externalStreamId String?     @map("external_stream_id")
+  /// Début prévu.
+  scheduledStartAt DateTime    @map("scheduled_start_at") @db.Timestamptz(3)
+  /// Début réel.
+  startedAt        DateTime?   @map("started_at") @db.Timestamptz(3)
+  /// Fin réelle.
+  endedAt          DateTime?   @map("ended_at") @db.Timestamptz(3)
+  /// Replay constaté lisible.
+  replayReadyAt    DateTime?   @map("replay_ready_at") @db.Timestamptz(3)
+  /// Dernière vérification auprès du fournisseur.
+  checkedAt        DateTime?   @map("checked_at") @db.Timestamptz(3)
+  /// Dernière erreur du fournisseur.
+  lastError        String?     @map("last_error")
+  /// Auteur de la planification.
+  createdById      String      @map("created_by_id") @db.Uuid
+  /// Création.
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Dernière modification.
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// Relation vers la chaîne.
+  channel          Channel?    @relation(fields: [channelId], references: [id], onDelete: SetNull)
+  /// Relation vers la vignette.
+  thumbnail        MediaAsset? @relation(fields: [thumbnailId], references: [id], onDelete: SetNull)
+  /// Relation vers l'auteur.
+  createdBy        User        @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([status, scheduledStartAt])
+  @@index([channelId])
+  @@index([thumbnailId])
+  @@index([createdById])
+  @@map("live_events")
+}
+
+// =======================================================================================
+// Institution et site
+// =======================================================================================
+
+/// Communiqué du Conseil des ministres.
+model Communique {
+  /// Identifiant.
+  id          String            @id @default(uuid(7)) @db.Uuid
+  /// Identifiant d'URL.
+  slug        String            @unique
+  /// Titre.
+  title       String
+  /// Date de la session.
+  sessionDate DateTime          @map("session_date") @db.Date
+  /// Corps HTML assaini.
+  body        String            @default("")
+  /// Pièce jointe PDF.
+  documentId  String?           @map("document_id") @db.Uuid
+  /// Statut.
+  status      PublicationStatus @default(BROUILLON)
+  /// Création.
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Dernière modification.
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// Relation vers la pièce jointe.
+  document    MediaAsset?       @relation(fields: [documentId], references: [id], onDelete: SetNull)
+
+  @@index([status, sessionDate(sort: Desc)])
+  @@index([documentId])
+  @@map("communiques")
+}
+
+/// Document de la Direction.
+model InstitutionalDocument {
+  /// Identifiant.
+  id          String            @id @default(uuid(7)) @db.Uuid
+  /// Type.
+  type        DocumentType
+  /// Titre.
+  title       String
+  /// Présentation.
+  description String            @default("")
+  /// Fichier.
+  mediaId     String?           @map("media_id") @db.Uuid
+  /// Année.
+  year        Int?
+  /// Région.
+  regionId    String?           @map("region_id") @db.Uuid
+  /// Filière du baccalauréat.
+  stream      String?
+  /// Date limite d'un appel d'offres.
+  deadlineAt  DateTime?         @map("deadline_at") @db.Timestamptz(3)
+  /// Contient des données personnelles : permission spéciale et noindex.
+  isSensitive Boolean           @default(false) @map("is_sensitive")
+  /// Statut.
+  status      PublicationStatus @default(BROUILLON)
+  /// Publication.
+  publishedAt DateTime?         @map("published_at") @db.Timestamptz(3)
+  /// Création.
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Dernière modification.
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// Relation vers le fichier.
+  media       MediaAsset?       @relation(fields: [mediaId], references: [id], onDelete: SetNull)
+  /// Relation vers la région.
+  region      Region?           @relation(fields: [regionId], references: [id], onDelete: SetNull)
+
+  @@index([type, status, year])
+  @@index([mediaId])
+  @@index([regionId])
+  @@map("institutional_documents")
+}
+
+/// Abonné à la lettre d'information (double consentement).
+model NewsletterSubscriber {
+  /// Identifiant.
+  id              String           @id @default(uuid(7)) @db.Uuid
+  /// Adresse.
+  email           String           @unique
+  /// État.
+  status          SubscriberStatus @default(EN_ATTENTE)
+  /// Empreinte du jeton de confirmation.
+  confirmHash     String?          @unique @map("confirm_hash")
+  /// Expiration du jeton de confirmation.
+  confirmExpires  DateTime?        @map("confirm_expires") @db.Timestamptz(3)
+  /// Empreinte du jeton de désinscription.
+  unsubscribeHash String           @unique @map("unsubscribe_hash")
+  /// Preuve du consentement.
+  consentAt       DateTime         @map("consent_at") @db.Timestamptz(3)
+  /// Confirmation.
+  confirmedAt     DateTime?        @map("confirmed_at") @db.Timestamptz(3)
+  /// Désinscription.
+  unsubscribedAt  DateTime?        @map("unsubscribed_at") @db.Timestamptz(3)
+
+  @@index([status])
+  @@map("newsletter_subscribers")
+}
+
+/// Paramètre global du site.
+model Setting {
+  /// Clé (liste fermée dans @ortm/domain).
+  key       String   @id
+  /// Valeur.
+  value     Json
+  /// Dernière modification.
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("settings")
+}
+
+/// Redirection d'une ancienne adresse.
+model Redirect {
+  /// Identifiant.
+  id        String   @id @default(uuid(7)) @db.Uuid
+  /// Ancien chemin.
+  fromPath  String   @unique @map("from_path")
+  /// Nouveau chemin interne.
+  toPath    String   @map("to_path")
+  /// Vrai : 301 ; faux : 302.
+  permanent Boolean  @default(true)
+  /// Création.
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("redirects")
+}

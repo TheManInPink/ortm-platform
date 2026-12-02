@@ -1,0 +1,21 @@
+# Ressource inexistante.
+$kind: http-request
+name: 'Ressource inexistante'
+# Position dans le dossier.
+order: 6000
+# Méthode et adresse.
+method: GET
+url: '{{baseUrl}}/api/v1/admin/articles/01890000-0000-7000-8000-000000000000'
+# Jeton obtenu lors de la connexion.
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminToken}}'
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Statut attendu.
+      pm.test('statut 404', () => pm.response.to.have.status(404));

@@ -1,0 +1,17 @@
+# Régions.
+$kind: http-request
+name: 'Régions'
+# Position dans le dossier.
+order: 2000
+# Méthode et adresse.
+method: GET
+url: '{{baseUrl}}/api/v1/regions'
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Statut attendu.
+      pm.test('statut 200', () => pm.response.to.have.status(200));
+      // 19 régions et le district.
+      pm.test('20 circonscriptions', () => pm.expect(pm.response.json()).to.have.length(20));

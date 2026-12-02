@@ -1,0 +1,28 @@
+# Chaînes.
+$kind: http-request
+name: 'Chaînes'
+# Position dans le dossier.
+order: 1000
+# Méthode et adresse.
+method: POST
+url: '{{baseUrl}}/graphql'
+# En-têtes.
+headers:
+  - key: content-type
+    value: application/json
+# Corps JSON.
+body:
+  type: json
+  content: |-
+    {
+      "query": "{ channels { name slug type } }"
+    }
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Statut attendu.
+      pm.test('statut 200', () => pm.response.to.have.status(200));
+      // Cinq chaînes.
+      pm.test('5 chaînes', () => pm.expect(pm.response.json().data.channels).to.have.length(5));

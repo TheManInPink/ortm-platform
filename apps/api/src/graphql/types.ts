@@ -1,0 +1,341 @@
+// Types GraphQL exposés (approche « code d'abord »).
+
+// Décorateurs GraphQL.
+import {
+  Field,
+  GraphQLISODateTime,
+  ID,
+  InputType,
+  Int,
+  ObjectType,
+  registerEnumType,
+} from '@nestjs/graphql';
+// Statuts et actions du domaine.
+import { EDITORIAL_ACTIONS, EDITORIAL_STATUSES, LIVE_STATUSES } from '@ortm/domain';
+
+// Convertit une liste de valeurs en énumération GraphQL.
+const toEnum = <T extends string>(values: readonly T[]) =>
+  Object.fromEntries(values.map((value) => [value, value])) as { [K in T]: K };
+
+// Statuts éditoriaux.
+export const EditorialStatusEnum = toEnum(EDITORIAL_STATUSES);
+// Actions éditoriales.
+export const EditorialActionEnum = toEnum(EDITORIAL_ACTIONS);
+// Statuts de direct.
+export const LiveStatusEnum = toEnum(LIVE_STATUSES);
+// Enregistrement dans le schéma.
+registerEnumType(EditorialStatusEnum, { name: 'EditorialStatus' });
+registerEnumType(EditorialActionEnum, { name: 'EditorialAction' });
+registerEnumType(LiveStatusEnum, { name: 'LiveStatus' });
+
+// Image publique.
+@ObjectType('Image')
+export class ImageType {
+  // Identifiant.
+  @Field(() => ID) id!: string;
+  // Adresse.
+  @Field(() => String) url!: string;
+  // Texte alternatif.
+  @Field(() => String) altText!: string;
+  // Crédit.
+  @Field(() => String) credit!: string;
+}
+
+// Référence nommée (catégorie, région, chaîne).
+@ObjectType('NamedRef')
+export class NamedRefType {
+  // Nom.
+  @Field(() => String) name!: string;
+  // Identifiant d'URL.
+  @Field(() => String) slug!: string;
+}
+
+// Catégorie.
+@ObjectType('Category')
+export class CategoryType extends NamedRefType {
+  // Identifiant.
+  @Field(() => ID) id!: string;
+}
+
+// Région.
+@ObjectType('Region')
+export class RegionGqlType extends NamedRefType {
+  // Identifiant.
+  @Field(() => ID) id!: string;
+  // Type.
+  @Field(() => String) type!: string;
+  // Chef-lieu.
+  @Field(() => String, { nullable: true }) capital!: string | null;
+}
+
+// Chaîne.
+@ObjectType('Channel')
+export class ChannelGqlType extends NamedRefType {
+  // Identifiant.
+  @Field(() => ID) id!: string;
+  // Famille.
+  @Field(() => String) type!: string;
+  // Logo.
+  @Field(() => ImageType, { nullable: true }) logo!: ImageType | null;
+  // Flux continu.
+  @Field(() => String, { nullable: true }) streamUrl!: string | null;
+}
+
+// Résumé d'article.
+@ObjectType('ArticleSummary')
+export class ArticleSummaryType {
+  // Identifiant.
+  @Field(() => ID) id!: string;
+  // Identifiant d'URL.
+  @Field(() => String) slug!: string;
+  // Titre.
+  @Field(() => String) title!: string;
+  // Chapeau.
+  @Field(() => String) excerpt!: string;
+  // Signature.
+  @Field(() => String) byline!: string;
+  // Illustration.
+  @Field(() => ImageType, { nullable: true }) hero!: ImageType | null;
+  // Région.
+  @Field(() => NamedRefType, { nullable: true }) region!: NamedRefType | null;
+  // Catégories.
+  @Field(() => [CategoryType]) categories!: CategoryType[];
+  // Publication.
+  @Field(() => GraphQLISODateTime, { nullable: true }) publishedAt!: Date | null;
+  // Date affichable.
+  @Field(() => String, { nullable: true }) publishedLabel!: string | null;
+  // À la une.
+  @Field(() => Boolean) isFeatured!: boolean;
+}
+
+// Article complet.
+@ObjectType('Article')
+export class ArticleType extends ArticleSummaryType {
+  // Corps HTML assaini.
+  @Field(() => String) body!: string;
+  // Articles liés.
+  @Field(() => [ArticleSummaryType]) related!: ArticleSummaryType[];
+}
+
+// Relecture.
+@ObjectType('ArticleReview')
+export class ArticleReviewType {
+  // Identifiant.
+  @Field(() => ID) id!: string;
+  // Version relue.
+  @Field(() => Int) version!: number;
+  // Décision.
+  @Field(() => String) decision!: string;
+  // Commentaire.
+  @Field(() => String) comment!: string;
+  // Relecteur.
+  @Field(() => String) reviewer!: string;
+  // Date.
+  @Field(() => GraphQLISODateTime) createdAt!: Date;
+}
+
+// Article vu du back-office.
+@ObjectType('AdminArticle')
+export class AdminArticleType extends ArticleSummaryType {
+  // Corps HTML assaini.
+  @Field(() => String) body!: string;
+  // Statut.
+  @Field(() => EditorialStatusEnum) status!: keyof typeof EditorialStatusEnum;
+  // Version.
+  @Field(() => Int) version!: number;
+  // Auteur.
+  @Field(() => ID) authorId!: string;
+  // Nom de l'auteur.
+  @Field(() => String) authorName!: string;
+  // Publication programmée.
+  @Field(() => GraphQLISODateTime, { nullable: true }) scheduledAt!: Date | null;
+  // Actions possibles.
+  @Field(() => [EditorialActionEnum])
+  availableActions!: (keyof typeof EditorialActionEnum)[];
+  // Relectures.
+  @Field(() => [ArticleReviewType]) reviews!: ArticleReviewType[];
+}
+
+// Informations de pagination.
+@ObjectType({ isAbstract: true })
+abstract class PageType {
+  // Total.
+  @Field(() => Int) total!: number;
+  // Page.
+  @Field(() => Int) page!: number;
+  // Taille.
+  @Field(() => Int) pageSize!: number;
+  // Nombre de pages.
+  @Field(() => Int) pageCount!: number;
+}
+
+// Page d'articles.
+@ObjectType('ArticlePage')
+export class ArticlePageType extends PageType {
+  // Éléments.
+  @Field(() => [ArticleSummaryType]) items!: ArticleSummaryType[];
+}
+
+// Page d'articles du back-office.
+@ObjectType('AdminArticlePage')
+export class AdminArticlePageType extends PageType {
+  // Éléments.
+  @Field(() => [AdminArticleType]) items!: AdminArticleType[];
+}
+
+// Lecteur audiovisuel.
+@ObjectType('Player')
+export class PlayerType {
+  // Type.
+  @Field(() => String) kind!: string;
+  // Vidéo YouTube.
+  @Field(() => String, { nullable: true }) videoId!: string | null;
+  // Adresse.
+  @Field(() => String) url!: string;
+}
+
+// Direct ou replay.
+@ObjectType('Live')
+export class LiveType {
+  // Identifiant.
+  @Field(() => ID) id!: string;
+  // Identifiant d'URL.
+  @Field(() => String) slug!: string;
+  // Titre.
+  @Field(() => String) title!: string;
+  // Description.
+  @Field(() => String) description!: string;
+  // Statut.
+  @Field(() => LiveStatusEnum) status!: keyof typeof LiveStatusEnum;
+  // En direct.
+  @Field(() => Boolean) isLive!: boolean;
+  // Chaîne.
+  @Field(() => NamedRefType, { nullable: true }) channel!: NamedRefType | null;
+  // Début prévu.
+  @Field(() => GraphQLISODateTime) scheduledStartAt!: Date;
+  // Début réel.
+  @Field(() => GraphQLISODateTime, { nullable: true }) startedAt!: Date | null;
+  // Fin réelle.
+  @Field(() => GraphQLISODateTime, { nullable: true }) endedAt!: Date | null;
+  // Lecteur.
+  @Field(() => PlayerType, { nullable: true }) player!: PlayerType | null;
+  // Message.
+  @Field(() => String, { nullable: true }) notice!: string | null;
+}
+
+// Page de directs.
+@ObjectType('LivePage')
+export class LivePageType extends PageType {
+  // Éléments.
+  @Field(() => [LiveType]) items!: LiveType[];
+}
+
+// Journal télévisé.
+@ObjectType('Newscast')
+export class NewscastType {
+  // Identifiant.
+  @Field(() => ID) id!: string;
+  // Titre.
+  @Field(() => String) title!: string;
+  // Sommaire.
+  @Field(() => String) summary!: string;
+  // Jour de diffusion.
+  @Field(() => String) airDate!: string;
+  // Chaîne.
+  @Field(() => NamedRefType) channel!: NamedRefType;
+  // Lecteur.
+  @Field(() => PlayerType, { nullable: true }) player!: PlayerType | null;
+}
+
+// Page de journaux.
+@ObjectType('NewscastPage')
+export class NewscastPageType extends PageType {
+  // Éléments.
+  @Field(() => [NewscastType]) items!: NewscastType[];
+}
+
+// Communiqué.
+@ObjectType('Communique')
+export class CommuniqueType {
+  // Identifiant.
+  @Field(() => ID) id!: string;
+  // Identifiant d'URL.
+  @Field(() => String) slug!: string;
+  // Titre.
+  @Field(() => String) title!: string;
+  // Session.
+  @Field(() => String) sessionDate!: string;
+  // Corps.
+  @Field(() => String) body!: string;
+}
+
+// Page de communiqués.
+@ObjectType('CommuniquePage')
+export class CommuniquePageType extends PageType {
+  // Éléments.
+  @Field(() => [CommuniqueType]) items!: CommuniqueType[];
+}
+
+// Compte connecté.
+@ObjectType('Me')
+export class MeType {
+  // Identifiant.
+  @Field(() => ID) id!: string;
+  // Nom d'utilisateur.
+  @Field(() => String) username!: string;
+  // Nom affiché.
+  @Field(() => String) displayName!: string;
+  // Rôle.
+  @Field(() => String) role!: string;
+  // Permissions effectives.
+  @Field(() => [String]) permissions!: string[];
+}
+
+// Création d'article.
+@InputType()
+export class CreateArticleGqlInput {
+  // Titre.
+  @Field(() => String) title!: string;
+  // Chapeau.
+  @Field(() => String, { nullable: true }) excerpt?: string;
+  // Corps HTML.
+  @Field(() => String, { nullable: true }) body?: string;
+  // Signature.
+  @Field(() => String, { nullable: true }) byline?: string;
+  // Illustration.
+  @Field(() => ID, { nullable: true }) heroId?: string;
+  // Région.
+  @Field(() => ID, { nullable: true }) regionId?: string;
+  // Catégories.
+  @Field(() => [ID], { nullable: true }) categoryIds?: string[];
+}
+
+// Modification d'article.
+@InputType()
+export class UpdateArticleGqlInput {
+  // Version lue.
+  @Field(() => Int) version!: number;
+  // Titre.
+  @Field(() => String, { nullable: true }) title?: string;
+  // Chapeau.
+  @Field(() => String, { nullable: true }) excerpt?: string;
+  // Corps HTML.
+  @Field(() => String, { nullable: true }) body?: string;
+  // Catégories.
+  @Field(() => [ID], { nullable: true }) categoryIds?: string[];
+}
+
+// Action éditoriale.
+@InputType()
+export class TransitionGqlInput {
+  // Action.
+  @Field(() => EditorialActionEnum) action!: keyof typeof EditorialActionEnum;
+  // Version lue.
+  @Field(() => Int) version!: number;
+  // Commentaire de relecture.
+  @Field(() => String, { nullable: true }) comment?: string;
+  // Motif de retrait.
+  @Field(() => String, { nullable: true }) reason?: string;
+  // Date de publication programmée.
+  @Field(() => String, { nullable: true }) scheduledAt?: string;
+}

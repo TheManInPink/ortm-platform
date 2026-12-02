@@ -1,0 +1,5 @@
+# Dossier : Journaliste, éditeur, administrateur puis visiteur.
+$kind: collection
+name: 2-Parcours-editorial
+description: Journaliste, éditeur, administrateur puis visiteur.
+order: 2000

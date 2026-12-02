@@ -1,0 +1,41 @@
+# Planifier un direct.
+$kind: http-request
+name: 'Planifier un direct'
+# Position dans le dossier.
+order: 1000
+# Méthode et adresse.
+method: POST
+url: '{{baseUrl}}/api/v1/admin/lives'
+# En-têtes.
+headers:
+  - key: content-type
+    value: application/json
+# Jeton obtenu lors de la connexion.
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminToken}}'
+# Corps JSON.
+body:
+  type: json
+  content: |-
+    {
+      "title": "Direct de recette",
+      "scheduledStartAt": "{{startAt}}"
+    }
+# Vérifications.
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      // Début prévu dans cinq minutes.
+      pm.collectionVariables.set('startAt', new Date(Date.now() + 300000).toISOString());
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Statut attendu.
+      pm.test('statut 201', () => pm.response.to.have.status(201));
+      // Variables réutilisées.
+      pm.collectionVariables.set('liveId', pm.response.json().id);
+      pm.collectionVariables.set('liveSlug', pm.response.json().slug);

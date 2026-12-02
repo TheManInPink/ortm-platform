@@ -1,0 +1,113 @@
+{
+  "name": "@ortm/database",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "@ortm/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "nx": {
+    "name": "database",
+    "tags": [
+      "type:data-access",
+      "scope:api"
+    ],
+    "targets": {
+      "generate": {
+        "executor": "nx:run-commands",
+        "cache": true,
+        "inputs": [
+          "{projectRoot}/prisma/schema.prisma",
+          "{projectRoot}/prisma.config.ts"
+        ],
+        "outputs": [
+          "{projectRoot}/src/generated"
+        ],
+        "options": {
+          "command": "prisma generate",
+          "cwd": "packages/database"
+        }
+      },
+      "build": {
+        "dependsOn": [
+          "generate",
+          "^build"
+        ]
+      },
+      "typecheck": {
+        "dependsOn": [
+          "generate",
+          "^typecheck"
+        ]
+      },
+      "migrate-deploy": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "prisma migrate deploy",
+          "cwd": "packages/database"
+        }
+      },
+      "migrate-dev": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "prisma migrate dev",
+          "cwd": "packages/database"
+        }
+      },
+      "seed": {
+        "executor": "nx:run-commands",
+        "dependsOn": [
+          "generate",
+          "^build"
+        ],
+        "options": {
+          "command": "prisma db seed",
+          "cwd": "packages/database"
+        }
+      },
+      "studio": {
+        "executor": "nx:run-commands",
+        "continuous": true,
+        "options": {
+          "command": "prisma studio",
+          "cwd": "packages/database"
+        }
+      },
+      "seed-demo": {
+        "executor": "nx:run-commands",
+        "dependsOn": [
+          "generate",
+          "^build"
+        ],
+        "options": {
+          "command": "node --env-file-if-exists=../../.env --import tsx prisma/seed-demo.ts",
+          "cwd": "packages/database"
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@node-rs/argon2": "^2.2.2",
+    "@ortm/domain": "workspace:*",
+    "@types/node": "^26.6.11",
+    "prisma": "7.10.1",
+    "tsx": "^4.23.15"
+  },
+  "files": [
+    "dist"
+  ]
+}

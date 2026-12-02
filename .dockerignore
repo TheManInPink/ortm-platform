@@ -1,0 +1,18 @@
+# Éléments jamais envoyés à Docker : secrets, données locales, dépendances et documents.
+.env
+.env.*
+.local
+.git
+.nx
+**/node_modules
+**/dist
+**/out-tsc
+**/test-output
+**/generated
+Modele de Rapport
+project-report
+ulthese
+images
+docs
+postman
+*.zip

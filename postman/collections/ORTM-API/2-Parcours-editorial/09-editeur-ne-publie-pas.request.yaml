@@ -1,0 +1,33 @@
+# L’éditeur ne peut pas publier.
+$kind: http-request
+name: 'L’éditeur ne peut pas publier'
+# Position dans le dossier.
+order: 9000
+# Méthode et adresse.
+method: POST
+url: '{{baseUrl}}/api/v1/admin/articles/{{articleId}}/transitions'
+# En-têtes.
+headers:
+  - key: content-type
+    value: application/json
+# Jeton obtenu lors de la connexion.
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{editeurToken}}'
+# Corps JSON.
+body:
+  type: json
+  content: |-
+    {
+      "action": "PUBLIER",
+      "version": 3
+    }
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Statut attendu.
+      pm.test('statut 403', () => pm.response.to.have.status(403));

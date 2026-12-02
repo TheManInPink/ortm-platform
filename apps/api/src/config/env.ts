@@ -1,0 +1,155 @@
+// Lecture et validation des variables d'environnement : l'API refuse de démarrer si l'une est invalide.
+
+// Bibliothèque de validation.
+import { z } from 'zod';
+
+// Booléen écrit sous forme de texte.
+const bool = (fallback: boolean) =>
+  z
+    .enum(['true', 'false', ''])
+    .default(fallback ? 'true' : 'false')
+    .transform((value) => (value === '' ? fallback : value === 'true'));
+// Texte facultatif : une valeur vide équivaut à une absence.
+const optional = z
+  .string()
+  .optional()
+  .transform((value) => value || undefined);
+
+// Schéma complet de la configuration.
+const envSchema = z
+  .object({
+    // Environnement d'exécution.
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    // Port HTTP.
+    PORT: z.coerce.number().int().min(0).max(65_535).default(3333),
+    // URL publique de l'API.
+    PUBLIC_API_URL: z.url().default('http://localhost:3333'),
+    // URL publique du site.
+    PUBLIC_WEB_URL: z.url().default('http://localhost:3000'),
+    // Origines CORS, comparées à l'identique.
+    WEB_ORIGINS: z
+      .string()
+      .default('http://localhost:3000')
+      .transform((value) =>
+        value
+          .split(',')
+          .map((origin) => origin.trim().replace(/\/$/, ''))
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.url().refine((origin) => !origin.includes('*'), 'Le joker est interdit'))),
+    // Nombre de proxys de confiance.
+    TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
+    // Secret partagé avec le BFF Next.js pour transmettre l'adresse IP réelle du visiteur.
+    BFF_SHARED_SECRET: optional,
+    // Niveau de journalisation.
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
+    // Tâches planifiées.
+    JOBS_ENABLED: bool(true),
+    // Introspection GraphQL et GraphiQL.
+    GRAPHQL_INTROSPECTION: bool(false),
+    // Documentation Swagger.
+    SWAGGER_ENABLED: bool(false),
+    // Impose la double authentification aux comptes à privilèges.
+    MFA_REQUIRED: bool(true),
+    // Limitation de débit (désactivable pour les tests uniquement).
+    RATE_LIMIT_ENABLED: bool(true),
+    // Base de données.
+    DATABASE_URL: z.string().startsWith('postgres'),
+    // Taille du groupe de connexions.
+    DATABASE_POOL_SIZE: z.coerce.number().int().min(1).max(50).default(10),
+    // Secret JWT.
+    JWT_SECRET: z.string().min(32, 'JWT_SECRET doit compter au moins 32 caractères'),
+    // Clé de chiffrement : 32 octets exactement.
+    ENCRYPTION_KEY: z
+      .string()
+      .refine(
+        (value) => Buffer.from(value, 'base64').length === 32,
+        'ENCRYPTION_KEY doit représenter 32 octets en base64',
+      ),
+    // Durée du jeton d'accès.
+    ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
+    // Durée absolue d'une session.
+    REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(14),
+    // Stockage.
+    STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+    // Dossier du stockage local.
+    STORAGE_LOCAL_DIR: z.string().default('.local/storage'),
+    // Paramètres S3.
+    S3_ENDPOINT: optional,
+    S3_REGION: optional,
+    S3_BUCKET: optional,
+    S3_ACCESS_KEY_ID: optional,
+    S3_SECRET_ACCESS_KEY: optional,
+    // Courriel.
+    MAIL_DRIVER: z.enum(['log', 'smtp', 'memory']).default('log'),
+    MAIL_FROM: z.string().default('ORTM <no-reply@ortm.local>'),
+    SMTP_HOST: optional,
+    SMTP_PORT: z.preprocess((value) => value || 587, z.coerce.number().int()),
+    SMTP_USER: optional,
+    SMTP_PASSWORD: optional,
+    // Directs.
+    LIVE_PROVIDER: z.enum(['fake', 'youtube']).default('fake'),
+    YOUTUBE_CLIENT_ID: optional,
+    YOUTUBE_CLIENT_SECRET: optional,
+    YOUTUBE_REFRESH_TOKEN: optional,
+  })
+  .superRefine((env, context) => {
+    // Ajoute une erreur lisible.
+    const fail = (path: string, message: string) =>
+      context.addIssue({ code: 'custom', path: [path], message });
+    // Le pilote S3 exige tous ses paramètres.
+    if (env.STORAGE_DRIVER === 's3' && !(env.S3_BUCKET && env.S3_REGION))
+      fail('S3_BUCKET', 'S3_BUCKET et S3_REGION sont requis avec STORAGE_DRIVER=s3');
+    // Le pilote SMTP exige un serveur.
+    if (env.MAIL_DRIVER === 'smtp' && !env.SMTP_HOST)
+      fail('SMTP_HOST', 'SMTP_HOST est requis avec MAIL_DRIVER=smtp');
+    // Le fournisseur YouTube exige les identifiants OAuth.
+    if (
+      env.LIVE_PROVIDER === 'youtube' &&
+      !(env.YOUTUBE_CLIENT_ID && env.YOUTUBE_CLIENT_SECRET && env.YOUTUBE_REFRESH_TOKEN)
+    )
+      fail('YOUTUBE_CLIENT_ID', 'Les trois variables YOUTUBE_* sont requises');
+    // Garde-fous de production.
+    if (env.NODE_ENV === 'production') {
+      // Pas de direct simulé en production.
+      if (env.LIVE_PROVIDER === 'fake')
+        fail('LIVE_PROVIDER', 'Le fournisseur simulé est interdit en production');
+      // Pas de courriel seulement journalisé : il contient des jetons.
+      if (env.MAIL_DRIVER !== 'smtp')
+        fail('MAIL_DRIVER', 'MAIL_DRIVER=smtp est obligatoire en production');
+      // Le disque des hébergeurs est éphémère.
+      if (env.STORAGE_DRIVER !== 's3')
+        fail('STORAGE_DRIVER', 'STORAGE_DRIVER=s3 est obligatoire en production');
+      // Double authentification imposée.
+      if (!env.MFA_REQUIRED)
+        fail('MFA_REQUIRED', 'La double authentification est obligatoire en production');
+      // Limitation de débit imposée.
+      if (!env.RATE_LIMIT_ENABLED)
+        fail('RATE_LIMIT_ENABLED', 'La limitation de débit est obligatoire en production');
+      // Origines en HTTPS.
+      if (env.WEB_ORIGINS.some((origin) => !origin.startsWith('https://')))
+        fail('WEB_ORIGINS', 'Les origines doivent être en HTTPS en production');
+    }
+  });
+
+// Type de la configuration validée.
+export type Env = z.output<typeof envSchema>;
+
+// Jeton d'injection NestJS de la configuration.
+export const ENV = Symbol('ENV');
+
+// Valide un ensemble de variables et produit un message clair en cas d'erreur.
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  // Validation sans exception.
+  const result = envSchema.safeParse(source);
+  // Succès : configuration typée.
+  if (result.success) return result.data;
+  // Échec : liste des variables fautives, sans leurs valeurs.
+  const details = result.error.issues
+    .map((issue) => `  - ${issue.path.join('.')} : ${issue.message}`)
+    .join('\n');
+  // Arrêt du démarrage.
+  throw new Error(`Configuration invalide :\n${details}`);
+}
