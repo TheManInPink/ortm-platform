@@ -31,7 +31,11 @@
     "postman": "node tools/run-postman.mjs",
     "db:seed:demo": "nx run database:seed-demo",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "youtube:auth": "node tools/youtube-auth.mjs",
+    "contract": "nx run api:contract",
+    "docker:up": "docker compose --profile api up -d --build",
+    "docker:down": "docker compose --profile api down"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

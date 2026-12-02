@@ -60,6 +60,24 @@ describe('configuration', () => {
       expect(() => loadEnv({ ...PRODUCTION, ...change })).toThrow('Configuration invalide');
   });
 
+  // Démonstration en ligne.
+  it('en staging, accepte les services simulés mais garde la sécurité', () => {
+    // Serveur de démonstration sans S3, SMTP ni YouTube.
+    const staging = {
+      ...BASE,
+      NODE_ENV: 'production',
+      APP_ENV: 'staging',
+      WEB_ORIGINS: 'https://ortm-demo.example',
+    };
+    // Accepté tel quel.
+    expect(loadEnv(staging).APP_ENV).toBe('staging');
+    // La double authentification et HTTPS restent obligatoires.
+    expect(() => loadEnv({ ...staging, MFA_REQUIRED: 'false' })).toThrow('Configuration invalide');
+    expect(() => loadEnv({ ...staging, WEB_ORIGINS: 'http://x.example' })).toThrow(
+      'Configuration invalide',
+    );
+  });
+
   // Aucune fuite.
   it('ne reproduit pas la valeur d’un secret invalide dans le message', () => {
     // Secret trop court.

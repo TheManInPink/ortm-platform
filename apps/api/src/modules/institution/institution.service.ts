@@ -14,8 +14,6 @@ import {
 } from '@ortm/domain';
 // Types Prisma.
 import type { MediaAsset, Prisma } from '@ortm/database';
-// Acteur.
-import { assertCan, type AuthenticatedActor } from '../../common/actor.js';
 // Suffixe aléatoire.
 import { randomSuffix } from '../../common/crypto.js';
 // Erreurs.
@@ -29,9 +27,6 @@ import { AuditService } from '../../infra/audit.service.js';
 import { PrismaService } from '../../infra/prisma.service.js';
 // Médias.
 import { MediaService } from '../media/media.service.js';
-
-// Types contenant des données personnelles (loi malienne n° 2013-015) : toujours sensibles.
-const SENSITIVE_TYPES: DocumentInput['type'][] = ['CV_AGENT', 'RESULTAT_BAC', 'RESULTAT_DEF'];
 
 // Relations d'un communiqué.
 const COMMUNIQUE_INCLUDE = { document: true } satisfies Prisma.CommuniqueInclude;
@@ -252,10 +247,7 @@ export class InstitutionService {
       description: row.description,
       year: row.year,
       region: row.region,
-      stream: row.stream,
       deadlineAt: row.deadlineAt,
-      // Le site doit ajouter « noindex » sur ces documents.
-      noindex: row.isSensitive,
       publishedAt: row.publishedAt,
       status: row.status,
       file: this.file(row.media, `/api/v1/documents/${row.id}/download`),
@@ -270,7 +262,6 @@ export class InstitutionService {
       ...(query.type ? { type: query.type } : {}),
       ...(query.year ? { year: query.year } : {}),
       ...(query.region ? { region: { slug: query.region } } : {}),
-      ...(query.stream ? { stream: query.stream } : {}),
     };
     // Éléments et total.
     const [rows, total] = await Promise.all([
@@ -291,9 +282,7 @@ export class InstitutionService {
   }
 
   // Téléchargement contrôlé : seul un document publié est servi.
-  async documentFile(
-    id: string,
-  ): Promise<{ asset: MediaAsset; stream: Readable; sensitive: boolean }> {
+  async documentFile(id: string): Promise<{ asset: MediaAsset; stream: Readable }> {
     // Recherche.
     const row = await this.prisma.client.institutionalDocument.findFirst({
       where: { id, status: 'PUBLIE' },
@@ -302,40 +291,19 @@ export class InstitutionService {
     // Absent, non publié ou sans fichier : même réponse.
     if (!row?.media) throw notFound('Document introuvable');
     // Flux.
-    return {
-      asset: row.media,
-      stream: await this.media.open(row.media),
-      sensitive: row.isSensitive,
-    };
+    return { asset: row.media, stream: await this.media.open(row.media) };
   }
 
   // Crée ou remplace un document.
-  async saveDocument(actor: AuthenticatedActor, id: string | null, input: DocumentInput) {
+  async saveDocument(id: string | null, input: DocumentInput) {
     // Fichier valide.
     await this.assertDocument(input.mediaId);
-    // La sensibilité découle du type et ne peut pas être contournée par un formulaire.
-    const isSensitive = SENSITIVE_TYPES.includes(input.type);
     // Document existant.
     const existing = id
       ? await this.prisma.client.institutionalDocument.findUnique({ where: { id } })
       : null;
     // Absent.
     if (id && !existing) throw notFound('Document introuvable');
-    // Publication ou modification d'un document à données personnelles : décision formelle.
-    if ((isSensitive || existing?.isSensitive) && input.status === 'PUBLIE')
-      assertCan(actor, 'document:publish-sensitive');
-    // Un fichier à données personnelles doit rester privé : jamais d'adresse directe.
-    if (isSensitive && input.mediaId) {
-      // Vérification.
-      const open = await this.prisma.client.mediaAsset.count({
-        where: { id: input.mediaId, visibility: 'PUBLIC' },
-      });
-      // Refus.
-      if (open > 0)
-        throw badRequest('Téléversez ce fichier en visibilité « PRIVE »', 'MEDIA_PUBLIC', [
-          { field: 'mediaId', message: 'Le fichier doit être privé' },
-        ]);
-    }
     // Publication sans fichier : refusée, sauf biographie rédigée.
     if (input.status === 'PUBLIE' && !input.mediaId && input.type !== 'BIOGRAPHIE_DG')
       throw badRequest('Un fichier est obligatoire pour publier', 'FICHIER_MANQUANT');
@@ -345,7 +313,6 @@ export class InstitutionService {
       title: cleanText(input.title),
       description: cleanText(input.description),
       deadlineAt: input.deadlineAt ? new Date(input.deadlineAt) : null,
-      isSensitive,
       // La première date de publication est conservée.
       publishedAt: input.status === 'PUBLIE' ? (existing?.publishedAt ?? new Date()) : null,
     };
@@ -365,7 +332,7 @@ export class InstitutionService {
       action: id ? 'document.modifier' : 'document.creer',
       entityType: 'InstitutionalDocument',
       entityId: row.id,
-      details: { type: input.type, statut: input.status, sensible: isSensitive },
+      details: { type: input.type, statut: input.status },
     });
     // Représentation.
     return this.toDocument(row);

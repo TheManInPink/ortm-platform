@@ -1,0 +1,24 @@
+# L'opérateur récupère l'adresse et la clé à copier dans OBS.
+$kind: http-request
+name: 'Clé de diffusion pour OBS'
+# Juste après la planification.
+order: 1500
+method: GET
+url: '{{baseUrl}}/api/v1/admin/lives/{{liveId}}/ingest'
+# Jeton de l'administrateur.
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminToken}}'
+# Vérifications : la clé existe et la réponse n'est jamais mise en cache.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Statut attendu.
+      pm.test('statut 200', () => pm.response.to.have.status(200));
+      // Adresse et clé présentes.
+      pm.test('adresse et clé', () => pm.expect(pm.response.json()).to.have.keys('serverUrl', 'streamKey'));
+      // Pas de cache pour un secret.
+      pm.test('no-store', () => pm.expect(pm.response.headers.get('cache-control')).to.equal('no-store'));
