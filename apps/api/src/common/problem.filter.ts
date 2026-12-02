@@ -159,7 +159,7 @@ export class ProblemFilter implements ExceptionFilter {
     const response = host.switchToHttp().getResponse<Response>();
     // Réponse déjà commencée (téléchargement interrompu) : rien à ajouter.
     if (response.headersSent) return response.end();
-    // Écriture de la réponse.
+    // On écrit la réponse.
     return (
       response
         .status(problem.status)

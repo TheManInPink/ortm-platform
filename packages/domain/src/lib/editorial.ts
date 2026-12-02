@@ -121,7 +121,7 @@ export const EDITORIAL_TRANSITIONS: Record<EditorialAction, TransitionRule> = {
 
 // Indique si une action est permise depuis un statut.
 export function canTransition(status: EditorialStatus, action: EditorialAction): boolean {
-  // Recherche du statut courant dans les origines autorisées.
+  // On cherche le statut courant dans les origines autorisées.
   return EDITORIAL_TRANSITIONS[action].from.includes(status);
 }
 

@@ -49,7 +49,7 @@ import { Idempotent } from '../../common/idempotency.interceptor.js';
 // Service.
 import { ArticlesService } from './articles.service.js';
 
-// Type du paramètre « id ».
+// Type du paramètre id de l’URL.
 type IdParam = z.output<typeof idParamSchema>;
 
 // Consultation publique.
@@ -57,7 +57,7 @@ type IdParam = z.output<typeof idParamSchema>;
 @Public()
 @Controller('articles')
 export class PublicArticlesController {
-  // Dépendance injectée.
+  // Service injecté par NestJS.
   constructor(private readonly articles: ArticlesService) {}
 
   // Liste.
@@ -65,7 +65,7 @@ export class PublicArticlesController {
   @Header('cache-control', 'public, max-age=30')
   @ApiOperation({ summary: 'Rechercher des articles publiés' })
   list(@Query({ schema: articleQuerySchema }) query: ArticleQuery) {
-    // Délégation.
+    // Le service s’en occupe.
     return this.articles.listPublic(query);
   }
 
@@ -74,7 +74,7 @@ export class PublicArticlesController {
   @Header('cache-control', 'public, max-age=30')
   @ApiOperation({ summary: 'Lire un article publié' })
   get(@Param({ schema: slugParamSchema }) params: z.output<typeof slugParamSchema>) {
-    // Délégation.
+    // Tout se passe dans le service.
     return this.articles.getPublic(params.slug);
   }
 }
@@ -84,7 +84,7 @@ export class PublicArticlesController {
 @ApiBearerAuth()
 @Controller('admin/articles')
 export class AdminArticlesController {
-  // Dépendance injectée.
+  // Service injecté par NestJS.
   constructor(private readonly articles: ArticlesService) {}
 
   // Liste.
@@ -95,7 +95,7 @@ export class AdminArticlesController {
     @CurrentActor() actor: AuthenticatedActor,
     @Query({ schema: adminArticleQuerySchema }) query: AdminArticleQuery,
   ) {
-    // Délégation.
+    // Tout se passe dans le service.
     return this.articles.listAdmin(actor, query);
   }
 
@@ -109,7 +109,7 @@ export class AdminArticlesController {
     @CurrentActor() actor: AuthenticatedActor,
     @Body({ schema: createArticleSchema }) body: CreateArticleInput,
   ) {
-    // Délégation.
+    // Tout se passe dans le service.
     return this.articles.create(actor, body);
   }
 
@@ -121,7 +121,7 @@ export class AdminArticlesController {
     @CurrentActor() actor: AuthenticatedActor,
     @Param({ schema: idParamSchema }) params: IdParam,
   ) {
-    // Délégation.
+    // Le service s’en occupe.
     return this.articles.getAdmin(actor, params.id);
   }
 
@@ -133,11 +133,11 @@ export class AdminArticlesController {
     @CurrentActor() actor: AuthenticatedActor,
     @Param({ schema: idParamSchema }) params: IdParam,
   ) {
-    // Délégation.
+    // Le service s’en occupe.
     return this.articles.revisions(actor, params.id);
   }
 
-  // Modification.
+  // On modifie.
   @Authenticated()
   @Patch(':id')
   @ApiOperation({ summary: 'Modifier un article (verrouillage optimiste, 409 si conflit)' })
@@ -146,7 +146,7 @@ export class AdminArticlesController {
     @Param({ schema: idParamSchema }) params: IdParam,
     @Body({ schema: updateArticleSchema }) body: UpdateArticleInput,
   ) {
-    // Délégation.
+    // On laisse le service faire le travail.
     return this.articles.update(actor, params.id, body);
   }
 
@@ -162,7 +162,7 @@ export class AdminArticlesController {
     @Param({ schema: idParamSchema }) params: IdParam,
     @Body({ schema: articleTransitionSchema }) body: ArticleTransitionInput,
   ) {
-    // Délégation.
+    // On passe la main au service.
     return this.articles.transition(actor, params.id, body);
   }
 
@@ -175,7 +175,7 @@ export class AdminArticlesController {
     @Param({ schema: idParamSchema }) params: IdParam,
     @Body({ schema: featureArticleSchema }) body: FeatureArticleInput,
   ) {
-    // Délégation.
+    // Tout se passe dans le service.
     return this.articles.feature(actor, params.id, body);
   }
 
@@ -188,7 +188,7 @@ export class AdminArticlesController {
     @CurrentActor() actor: AuthenticatedActor,
     @Param({ schema: idParamSchema }) params: IdParam,
   ): Promise<void> {
-    // Délégation.
+    // On passe la main au service.
     await this.articles.remove(actor, params.id);
   }
 }

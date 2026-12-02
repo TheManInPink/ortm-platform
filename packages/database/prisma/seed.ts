@@ -161,7 +161,7 @@ async function seedSuperAdmin(): Promise<void> {
     throw new Error(
       'SEED_ADMIN_EMAIL, SEED_ADMIN_USERNAME et SEED_ADMIN_PASSWORD (12 caractères) sont requis',
     );
-  // Création du compte.
+  // On crée le compte.
   await prisma.user.create({
     data: {
       email,
@@ -188,6 +188,6 @@ try {
   // Confirmation sans donnée sensible.
   console.log('Peuplement terminé.');
 } finally {
-  // Fermeture des connexions dans tous les cas.
+  // On ferme les connexions dans tous les cas.
   await prisma.$disconnect();
 }

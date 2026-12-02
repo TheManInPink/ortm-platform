@@ -77,7 +77,7 @@ const OPTIONS: sanitizeHtml.IOptions = {
 
 // Renvoie un HTML sûr.
 export function cleanHtml(input: string): string {
-  // Application de la liste blanche.
+  // On applique la liste blanche.
   return sanitizeHtml(input, OPTIONS).trim();
 }
 

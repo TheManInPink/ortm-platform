@@ -23,7 +23,7 @@ const MFA_RANK = 80;
 // Garde appliqué à toutes les routes REST et à tous les résolveurs GraphQL racine.
 @Injectable()
 export class AuthGuard implements CanActivate {
-  // Dépendances injectées.
+  // Services injectés par NestJS.
   constructor(
     @Inject(ENV) private readonly env: Env,
     private readonly reflector: Reflector,
@@ -67,7 +67,7 @@ export class AuthGuard implements CanActivate {
       throw forbidden('Activez la double authentification', 'MFA_A_ACTIVER');
     // Toutes les permissions demandées sont exigées.
     for (const permission of policy.permissions)
-      // Contrôle.
+      // On vérifie les droits.
       if (!can(actor, permission)) throw forbidden(`Permission requise : ${permission}`);
     // Accès accordé.
     return true;

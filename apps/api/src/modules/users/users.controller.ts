@@ -44,7 +44,7 @@ import { UsersService } from './users.service.js';
 
 // Paramètre d'URL « code de rôle ».
 const roleParamSchema = z.object({ code: z.enum(ROLE_CODES) });
-// Type du paramètre « id ».
+// Type du paramètre id de l’URL.
 type IdParam = z.output<typeof idParamSchema>;
 
 // Contrôleur d'administration des comptes.
@@ -52,7 +52,7 @@ type IdParam = z.output<typeof idParamSchema>;
 @ApiBearerAuth()
 @Controller('admin')
 export class UsersController {
-  // Dépendance injectée.
+  // Service injecté par NestJS.
   constructor(private readonly users: UsersService) {}
 
   // Liste.
@@ -60,7 +60,7 @@ export class UsersController {
   @Get('users')
   @ApiOperation({ summary: 'Lister les comptes' })
   list(@Query({ schema: userQuerySchema }) query: UserQuery) {
-    // Délégation.
+    // Tout se passe dans le service.
     return this.users.list(query);
   }
 
@@ -69,7 +69,7 @@ export class UsersController {
   @Get('users/:id')
   @ApiOperation({ summary: 'Consulter un compte' })
   get(@Param({ schema: idParamSchema }) params: IdParam) {
-    // Délégation.
+    // Le service s’en occupe.
     return this.users.get(params.id);
   }
 
@@ -81,7 +81,7 @@ export class UsersController {
     @CurrentActor() actor: AuthenticatedActor,
     @Body({ schema: createUserSchema }) body: CreateUserInput,
   ) {
-    // Délégation.
+    // Le service s’en occupe.
     return this.users.create(actor, body);
   }
 
@@ -94,13 +94,13 @@ export class UsersController {
     @CurrentActor() actor: AuthenticatedActor,
     @Param({ schema: idParamSchema }) params: IdParam,
   ) {
-    // Délégation.
+    // On laisse le service faire le travail.
     await this.users.reinvite(actor, params.id);
     // Accusé de réception.
     return { message: 'Invitation envoyée' };
   }
 
-  // Modification.
+  // On modifie.
   @RequirePermissions('user:manage')
   @Patch('users/:id')
   @ApiOperation({ summary: 'Modifier un compte' })
@@ -109,7 +109,7 @@ export class UsersController {
     @Param({ schema: idParamSchema }) params: IdParam,
     @Body({ schema: updateUserSchema }) body: UpdateUserInput,
   ) {
-    // Délégation.
+    // On passe la main au service.
     return this.users.update(actor, params.id, body);
   }
 
@@ -122,7 +122,7 @@ export class UsersController {
     @Param({ schema: idParamSchema }) params: IdParam,
     @Body({ schema: userPermissionsSchema }) body: UserPermissionsInput,
   ) {
-    // Délégation.
+    // Tout se passe dans le service.
     return this.users.setPermissions(actor, params.id, body);
   }
 
@@ -135,7 +135,7 @@ export class UsersController {
     @CurrentActor() actor: AuthenticatedActor,
     @Param({ schema: idParamSchema }) params: IdParam,
   ): Promise<void> {
-    // Délégation.
+    // On passe la main au service.
     await this.users.remove(actor, params.id);
   }
 
@@ -144,7 +144,7 @@ export class UsersController {
   @Get('roles')
   @ApiOperation({ summary: 'Lister les rôles et leurs permissions' })
   roles() {
-    // Délégation.
+    // Tout se passe dans le service.
     return this.users.roles();
   }
 
@@ -166,7 +166,7 @@ export class UsersController {
     @Param({ schema: roleParamSchema }) params: z.output<typeof roleParamSchema>,
     @Body({ schema: rolePermissionsSchema }) body: z.output<typeof rolePermissionsSchema>,
   ) {
-    // Délégation.
+    // Tout se passe dans le service.
     return this.users.setRolePermissions(actor, params.code, body.permissions);
   }
 
@@ -181,7 +181,7 @@ export class UsersController {
     @Body({ schema: transferSuperAdminSchema })
     body: z.output<typeof transferSuperAdminSchema>,
   ): Promise<void> {
-    // Délégation.
+    // Tout se passe dans le service.
     await this.users.transferSuperAdmin(actor, body);
   }
 }

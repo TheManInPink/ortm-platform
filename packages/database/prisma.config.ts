@@ -12,7 +12,7 @@ const envFile = resolve(import.meta.dirname, '../../.env');
 // Prisma 7 ne charge plus .env automatiquement : on le fait avec la fonction native de Node.js.
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
-// Exporte la configuration.
+// On exporte la configuration.
 export default defineConfig({
   // Schéma de la base.
   schema: 'prisma/schema.prisma',

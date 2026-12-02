@@ -26,13 +26,13 @@ const storage = new AsyncLocalStorage<RequestContext>();
 
 // Renvoie le contexte courant (absent dans une tâche planifiée).
 export function currentContext(): RequestContext | undefined {
-  // Lecture du conteneur.
+  // On lit le conteneur.
   return storage.getStore();
 }
 
 // Exécute une fonction dans un contexte donné (utile aux tâches et aux tests).
 export function runInContext<T>(context: RequestContext, callback: () => T): T {
-  // Ouverture du conteneur.
+  // On ouvre le conteneur.
   return storage.run(context, callback);
 }
 

@@ -75,7 +75,7 @@ for (const name of files) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
-// Écriture du document.
+// On écrit le document.
 writeFileSync(resolve(root, 'docs/conception/diagrammes.md'), markdown);
 // Résumé.
 console.log(`${files.length} diagrammes rendus dans ${images}`);

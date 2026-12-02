@@ -1,9 +1,7 @@
 -- Contraintes d'intégrité et déclencheurs que le langage Prisma ne sait pas exprimer.
 -- La base refuse ainsi un état incohérent même si un programme contient une erreur.
 
--- ---------------------------------------------------------------------------------------
 -- Comptes
--- ---------------------------------------------------------------------------------------
 
 -- La colonne vaut TRUE ou NULL, jamais FALSE : combinée à l'unicité, un seul Super-Admin est possible.
 ALTER TABLE "users" ADD CONSTRAINT "users_super_admin_slot_check"
@@ -17,9 +15,7 @@ ALTER TABLE "users" ADD CONSTRAINT "users_lowercase_check"
 ALTER TABLE "users" ADD CONSTRAINT "users_username_check"
   CHECK (position('@' in "username") = 0);
 
--- ---------------------------------------------------------------------------------------
 -- Articles
--- ---------------------------------------------------------------------------------------
 
 -- Un article publié possède toujours une date de publication.
 ALTER TABLE "articles" ADD CONSTRAINT "articles_published_check"
@@ -37,9 +33,7 @@ ALTER TABLE "articles" ADD CONSTRAINT "articles_archived_check"
 ALTER TABLE "articles" ADD CONSTRAINT "articles_featured_check"
   CHECK (NOT "is_featured" OR "status" = 'PUBLIE');
 
--- ---------------------------------------------------------------------------------------
 -- Recherche plein texte en français, insensible aux accents
--- ---------------------------------------------------------------------------------------
 
 -- Extension standard de suppression des accents.
 CREATE EXTENSION IF NOT EXISTS "unaccent" WITH SCHEMA public;
@@ -62,9 +56,7 @@ CREATE FUNCTION "ortm_article_document"(title text, excerpt text, body text) RET
 CREATE INDEX "articles_search_idx" ON "articles"
   USING GIN ("ortm_article_document"("title", "excerpt", "body"));
 
--- ---------------------------------------------------------------------------------------
 -- Audiovisuel
--- ---------------------------------------------------------------------------------------
 
 -- L'heure d'un créneau respecte le format HH:MM.
 ALTER TABLE "newscast_slots" ADD CONSTRAINT "newscast_slots_time_check"
@@ -111,9 +103,7 @@ CREATE TRIGGER "live_events_protect"
   BEFORE DELETE ON "live_events"
   FOR EACH ROW EXECUTE FUNCTION "ortm_protect_live"();
 
--- ---------------------------------------------------------------------------------------
 -- Journal d'audit : ajout seulement
--- ---------------------------------------------------------------------------------------
 
 -- Fonction refusant toute modification.
 CREATE FUNCTION "ortm_audit_append_only"() RETURNS trigger
@@ -130,9 +120,7 @@ CREATE TRIGGER "audit_logs_append_only"
   BEFORE UPDATE OR DELETE ON "audit_logs"
   FOR EACH ROW EXECUTE FUNCTION "ortm_audit_append_only"();
 
--- ---------------------------------------------------------------------------------------
 -- Médias
--- ---------------------------------------------------------------------------------------
 
 -- Un fichier vide n'est jamais accepté.
 ALTER TABLE "media_assets" ADD CONSTRAINT "media_assets_size_check"

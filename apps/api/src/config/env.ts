@@ -164,6 +164,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const details = result.error.issues
     .map((issue) => `  - ${issue.path.join('.')} : ${issue.message}`)
     .join('\n');
-  // Arrêt du démarrage.
+  // On arrête le démarrage.
   throw new Error(`Configuration invalide :\n${details}`);
 }

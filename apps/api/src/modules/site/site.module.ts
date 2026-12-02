@@ -53,7 +53,7 @@ import { SiteService } from './site.service.js';
 @Public()
 @Controller()
 export class PublicSiteController {
-  // Dépendance injectée.
+  // NestJS nous fournit le service.
   constructor(private readonly site: SiteService) {}
 
   // Accueil.
@@ -61,7 +61,7 @@ export class PublicSiteController {
   @Header('cache-control', 'public, max-age=20, stale-while-revalidate=60')
   @ApiOperation({ summary: 'Données agrégées de la page d’accueil' })
   home() {
-    // Délégation.
+    // Le service s’en occupe.
     return this.site.home();
   }
 
@@ -74,7 +74,7 @@ export class PublicSiteController {
     @Body({ schema: newsletterSubscribeSchema })
     body: z.output<typeof newsletterSubscribeSchema>,
   ) {
-    // Délégation.
+    // On passe la main au service.
     await this.site.subscribe(body);
     // Réponse identique dans tous les cas.
     return { message: 'Un courriel de confirmation vient de vous être envoyé.' };
@@ -88,7 +88,7 @@ export class PublicSiteController {
   async confirm(
     @Body({ schema: newsletterTokenSchema }) body: z.output<typeof newsletterTokenSchema>,
   ): Promise<void> {
-    // Délégation.
+    // On passe la main au service.
     await this.site.confirm(body.token);
   }
 
@@ -100,7 +100,7 @@ export class PublicSiteController {
   async unsubscribe(
     @Body({ schema: newsletterTokenSchema }) body: z.output<typeof newsletterTokenSchema>,
   ): Promise<void> {
-    // Délégation.
+    // On passe la main au service.
     await this.site.unsubscribe(body.token);
   }
 
@@ -109,7 +109,7 @@ export class PublicSiteController {
   @Header('cache-control', 'public, max-age=300')
   @ApiOperation({ summary: 'Résoudre une ancienne adresse' })
   resolve(@Query({ schema: redirectResolveSchema }) query: z.output<typeof redirectResolveSchema>) {
-    // Délégation.
+    // Tout se passe dans le service.
     return this.site.resolveRedirect(query.path);
   }
 }
@@ -119,7 +119,7 @@ export class PublicSiteController {
 @ApiBearerAuth()
 @Controller('admin')
 export class AdminSiteController {
-  // Dépendance injectée.
+  // Service injecté par NestJS.
   constructor(private readonly site: SiteService) {}
 
   // Abonnés.
@@ -127,7 +127,7 @@ export class AdminSiteController {
   @Get('newsletter/subscribers')
   @ApiOperation({ summary: 'Lister les abonnés' })
   subscribers(@Query({ schema: paginationSchema }) query: Pagination) {
-    // Délégation.
+    // On laisse le service faire le travail.
     return this.site.subscribers(query);
   }
 
@@ -136,20 +136,20 @@ export class AdminSiteController {
   @Get('redirects')
   @ApiOperation({ summary: 'Lister les redirections' })
   redirects(@Query({ schema: paginationSchema }) query: Pagination) {
-    // Délégation.
+    // Le service s’en occupe.
     return this.site.redirects(query);
   }
 
-  // Enregistrement d'une redirection.
+  // On enregistre une redirection.
   @RequirePermissions('redirect:manage')
   @Put('redirects')
   @ApiOperation({ summary: 'Créer ou modifier une redirection interne' })
   saveRedirect(@Body({ schema: redirectSchema }) body: z.output<typeof redirectSchema>) {
-    // Délégation.
+    // Tout se passe dans le service.
     return this.site.saveRedirect(body);
   }
 
-  // Suppression d'une redirection.
+  // On supprime une redirection.
   @RequirePermissions('redirect:manage')
   @Delete('redirects/:id')
   @HttpCode(204)
@@ -157,7 +157,7 @@ export class AdminSiteController {
   async removeRedirect(
     @Param({ schema: idParamSchema }) params: z.output<typeof idParamSchema>,
   ): Promise<void> {
-    // Délégation.
+    // On laisse le service faire le travail.
     await this.site.removeRedirect(params.id);
   }
 
@@ -166,7 +166,7 @@ export class AdminSiteController {
   @Get('audit-logs')
   @ApiOperation({ summary: 'Consulter le journal d’audit' })
   auditLogs(@Query({ schema: auditQuerySchema }) query: AuditQuery) {
-    // Délégation.
+    // On laisse le service faire le travail.
     return this.site.auditLogs(query);
   }
 }
@@ -177,7 +177,7 @@ export class AdminSiteController {
 @SkipThrottle()
 @Controller('health')
 export class HealthController {
-  // Dépendance injectée.
+  // NestJS nous fournit le service.
   constructor(private readonly prisma: PrismaService) {}
 
   // Le processus répond.
@@ -204,7 +204,7 @@ export class HealthController {
   }
 }
 
-// Déclaration du module.
+// On déclare le module.
 @Module({
   // Contenus agrégés.
   imports: [

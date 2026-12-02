@@ -76,12 +76,12 @@ export function limitsRule(context: ValidationContext): ASTVisitor {
           fields += 1;
           // Compte le champ racine.
           if (depth === 1) rootFields += 1;
-          // Contrôle du nombre de champs.
+          // On contrôle le nombre de champs.
           if (fields > MAX_FIELDS) return reject(`Au plus ${MAX_FIELDS} champs par requête`);
-          // Contrôle des champs racine.
+          // On contrôle les champs racine.
           if (rootFields > MAX_ROOT_FIELDS)
             return reject(`Au plus ${MAX_ROOT_FIELDS} champs racine par requête`);
-          // Contrôle de la profondeur.
+          // On contrôle la profondeur.
           if (depth > MAX_DEPTH) return reject(`Profondeur maximale : ${MAX_DEPTH}`);
           // Niveau suivant.
           if (selection.selectionSet) walk(selection.selectionSet, depth + 1, fragments);

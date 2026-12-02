@@ -2,7 +2,7 @@
 
 // Chaque entrée associe un code technique stable à un libellé affichable dans le back-office.
 export const PERMISSIONS = {
-  // --- Articles ---
+  // Articles
   'article:read:any': 'Lire tous les articles, y compris les brouillons',
   'article:create': 'Rédiger un article',
   'article:update:own': 'Modifier ses propres brouillons',
@@ -13,26 +13,26 @@ export const PERMISSIONS = {
   'article:archive': 'Archiver un article',
   'article:feature': 'Mettre un article à la une',
   'article:delete': 'Supprimer logiquement un article',
-  // --- Médias ---
+  // Médias
   'media:create': 'Téléverser un média',
   'media:manage': 'Gérer tous les médias',
-  // --- Référentiels ---
+  // Référentiels
   'taxonomy:manage': 'Gérer les catégories et les régions',
   'channel:manage': 'Gérer les chaînes de télévision et de radio',
-  // --- Audiovisuel ---
+  // Audiovisuel
   'newscast:manage': 'Gérer les journaux télévisés',
   'program:manage': 'Gérer les émissions et leurs épisodes',
   'live:create': 'Planifier un direct',
   'live:operate': 'Démarrer et terminer un direct, obtenir la clé de diffusion',
   'live:manage': 'Gérer tous les directs',
-  // --- Institution ---
+  // Institution
   'communique:manage': 'Gérer les communiqués du Conseil des ministres',
   'document:manage': 'Gérer les documents de la Direction',
-  // --- Site ---
+  // Site
   'newsletter:manage': 'Gérer les abonnés à la lettre d’information',
   'redirect:manage': 'Gérer les redirections des anciennes adresses',
   'settings:manage': 'Modifier les paramètres globaux du site',
-  // --- Administration ---
+  // Administration
   'user:read': 'Consulter les comptes',
   'user:manage': 'Créer, modifier et suspendre des comptes',
   'permission:grant': 'Accorder des permissions que l’on détient soi-même',

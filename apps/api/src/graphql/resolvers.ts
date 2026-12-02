@@ -57,7 +57,7 @@ const compact = (input: object) =>
 @Resolver()
 @Public()
 export class PublicResolver {
-  // Dépendances injectées.
+  // NestJS nous fournit ces services.
   constructor(
     private readonly articles: ArticlesService,
     private readonly broadcast: BroadcastService,
@@ -84,35 +84,35 @@ export class PublicResolver {
   // Article publié.
   @Query(() => ArticleType, { name: 'article' })
   article(@Args('slug', { type: () => String }) slug: string) {
-    // Délégation.
+    // Tout se passe dans le service.
     return this.articles.getPublic(validate(slugSchema, slug));
   }
 
   // Catégories.
   @Query(() => [CategoryType], { name: 'categories' })
   categories() {
-    // Délégation.
+    // On passe la main au service.
     return this.catalog.categories();
   }
 
   // Régions.
   @Query(() => [RegionGqlType], { name: 'regions' })
   regions() {
-    // Délégation.
+    // Tout se passe dans le service.
     return this.catalog.regions();
   }
 
   // Chaînes.
   @Query(() => [ChannelGqlType], { name: 'channels' })
   channels() {
-    // Délégation.
+    // On passe la main au service.
     return this.catalog.channels();
   }
 
   // Directs en cours.
   @Query(() => [LiveType], { name: 'currentLives' })
   currentLives() {
-    // Délégation.
+    // On laisse le service faire le travail.
     return this.lives.current();
   }
 
@@ -122,7 +122,7 @@ export class PublicResolver {
     @Args('page', { type: () => Int, nullable: true }) page?: number,
     @Args('pageSize', { type: () => Int, nullable: true }) pageSize?: number,
   ) {
-    // Délégation.
+    // On laisse le service faire le travail.
     return this.lives.replays(validate(liveQuerySchema, compact({ page, pageSize })));
   }
 
@@ -134,7 +134,7 @@ export class PublicResolver {
     @Args('slot', { type: () => String, nullable: true }) slot?: string,
     @Args('date', { type: () => String, nullable: true }) date?: string,
   ) {
-    // Délégation.
+    // Le service s’en occupe.
     return this.broadcast.newscasts(
       validate(newscastQuerySchema, compact({ page, channel, slot, date })),
     );
@@ -148,7 +148,7 @@ export class PublicResolver {
     @Args('month', { type: () => Int, nullable: true }) month?: number,
     @Args('day', { type: () => Int, nullable: true }) day?: number,
   ) {
-    // Délégation.
+    // On passe la main au service.
     return this.institution.communiques(
       validate(communiqueQuerySchema, compact({ page, year, month, day })),
     );
@@ -158,7 +158,7 @@ export class PublicResolver {
 // Espace authentifié.
 @Resolver()
 export class EditorialResolver {
-  // Dépendance injectée.
+  // NestJS nous fournit le service.
   constructor(private readonly articles: ArticlesService) {}
 
   // Compte connecté.
@@ -178,7 +178,7 @@ export class EditorialResolver {
     @Args('status', { type: () => EditorialStatusEnum, nullable: true })
     status?: keyof typeof EditorialStatusEnum,
   ) {
-    // Délégation.
+    // Le service s’en occupe.
     return this.articles.listAdmin(
       actor,
       validate(adminArticleQuerySchema, compact({ page, status })),
@@ -192,11 +192,11 @@ export class EditorialResolver {
     @CurrentActor() actor: AuthenticatedActor,
     @Args('id', { type: () => ID }) id: string,
   ) {
-    // Délégation.
+    // Le service s’en occupe.
     return this.articles.getAdmin(actor, validate(idSchema, id));
   }
 
-  // Création d'un brouillon.
+  // On crée un brouillon.
   @RequirePermissions('article:create')
   @Mutation(() => AdminArticleType)
   createArticle(
@@ -207,7 +207,7 @@ export class EditorialResolver {
     return this.articles.create(actor, validate(createArticleSchema, compact(input)));
   }
 
-  // Modification.
+  // On modifie.
   @Authenticated()
   @Mutation(() => AdminArticleType)
   updateArticle(

@@ -107,5 +107,5 @@ const eslintConfig = [
   },
 ];
 
-// Exporte la configuration.
+// On exporte la configuration.
 export default eslintConfig;

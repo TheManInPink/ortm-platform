@@ -29,7 +29,7 @@ type ChannelInput = z.output<typeof channelUpdateSchema>;
 // Service des référentiels.
 @Injectable()
 export class CatalogService {
-  // Dépendances injectées.
+  // Services injectés par NestJS.
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
@@ -51,30 +51,30 @@ export class CatalogService {
     const category = await this.prisma.client.category.create({
       data: { ...input, slug: slugify(input.name) },
     });
-    // Trace.
+    // On note l’action dans l’audit.
     await this.audit.record({
       action: 'categorie.creer',
       entityType: 'Category',
       entityId: category.id,
     });
-    // Résultat.
+    // On renvoie le résultat.
     return category;
   }
 
   // Modifie une catégorie ; l'identifiant d'URL reste stable.
   async updateCategory(id: string, input: CategoryInput) {
-    // Enregistrement.
+    // Écriture en base.
     const category = await this.prisma.client.category.update({
       where: { id },
       data: input,
     });
-    // Trace.
+    // On note l’action dans l’audit.
     await this.audit.record({
       action: 'categorie.modifier',
       entityType: 'Category',
       entityId: id,
     });
-    // Résultat.
+    // On retourne ce qu’on a obtenu.
     return category;
   }
 
@@ -87,9 +87,9 @@ export class CatalogService {
     // Suppression impossible : on conseille de masquer.
     if (used > 0)
       throw conflict(`Catégorie utilisée par ${used} article(s) : masquez-la`, 'UTILISEE');
-    // Suppression.
+    // On supprime.
     await this.prisma.client.category.delete({ where: { id } });
-    // Trace.
+    // On note l’action dans l’audit.
     await this.audit.record({
       action: 'categorie.supprimer',
       entityType: 'Category',
@@ -111,27 +111,27 @@ export class CatalogService {
     const region = await this.prisma.client.region.create({
       data: { ...input, slug: slugify(input.name) },
     });
-    // Trace.
+    // Trace dans le journal d’audit.
     await this.audit.record({
       action: 'region.creer',
       entityType: 'Region',
       entityId: region.id,
     });
-    // Résultat.
+    // On renvoie le résultat.
     return region;
   }
 
   // Modifie une région ; l'identifiant d'URL reste stable.
   async updateRegion(id: string, input: RegionInput) {
-    // Enregistrement.
+    // Écriture en base.
     const region = await this.prisma.client.region.update({ where: { id }, data: input });
-    // Trace.
+    // On note l’action dans l’audit.
     await this.audit.record({
       action: 'region.modifier',
       entityType: 'Region',
       entityId: id,
     });
-    // Résultat.
+    // On retourne ce qu’on a obtenu.
     return region;
   }
 
@@ -152,7 +152,7 @@ export class CatalogService {
 
   // Chaîne et ses contenus permanents.
   async channel(slug: string) {
-    // Recherche.
+    // Recherche en base.
     const row = await this.prisma.client.channel.findFirst({
       where: { slug, isActive: true },
       include: {
@@ -171,7 +171,7 @@ export class CatalogService {
     if (!row) throw notFound('Chaîne introuvable');
     // Le logo est converti.
     const { logo, logoId: _logoId, ...channel } = row;
-    // Résultat.
+    // On renvoie le résultat.
     return { ...channel, logo: this.media.image(logo) };
   }
 
@@ -184,14 +184,14 @@ export class CatalogService {
       where: { id },
       data: Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined)),
     });
-    // Trace.
+    // Trace dans le journal d’audit.
     await this.audit.record({
       action: 'chaine.modifier',
       entityType: 'Channel',
       entityId: id,
       details: { champs: Object.keys(input) },
     });
-    // Résultat.
+    // On retourne ce qu’on a obtenu.
     return channel;
   }
 }

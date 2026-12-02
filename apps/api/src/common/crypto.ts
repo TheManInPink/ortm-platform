@@ -5,7 +5,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 
 // Empreinte SHA-256 hexadécimale : suffisante pour un jeton aléatoire de forte entropie.
 export function sha256(value: string | Buffer): string {
-  // Calcul de l'empreinte.
+  // On calcule l'empreinte.
   return createHash('sha256').update(value).digest('hex');
 }
 
@@ -39,7 +39,7 @@ export function encrypt(plain: string, keyBase64: string): string {
 export function decrypt(payload: string, keyBase64: string): string {
   // Découpe les quatre parties.
   const [version, iv, tag, data] = payload.split('.');
-  // Contrôle du format.
+  // On contrôle le format.
   if (version !== 'v1' || !iv || !tag || data === undefined)
     throw new Error('Format chiffré inconnu');
   // Initialise le déchiffrement.

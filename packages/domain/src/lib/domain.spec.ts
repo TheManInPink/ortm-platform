@@ -48,11 +48,11 @@ function actorOf(code: Actor['role']): Actor {
 describe('cycle éditorial', () => {
   // Le chemin nominal doit être ouvert.
   it('autorise brouillon → relecture → approuvé → publié → archivé', () => {
-    // Soumission.
+    // On soumet.
     expect(canTransition('BROUILLON', 'SOUMETTRE')).toBe(true);
     // Approbation.
     expect(canTransition('EN_RELECTURE', 'APPROUVER')).toBe(true);
-    // Publication.
+    // On publie.
     expect(canTransition('APPROUVE', 'PUBLIER')).toBe(true);
     // Archivage.
     expect(canTransition('PUBLIE', 'ARCHIVER')).toBe(true);
@@ -62,7 +62,7 @@ describe('cycle éditorial', () => {
   it('refuse de publier un contenu qui n’est pas approuvé', () => {
     // Aucun de ces statuts ne mène directement à la publication.
     for (const status of ['BROUILLON', 'EN_RELECTURE', 'A_CORRIGER', 'ARCHIVE'] as const) {
-      // Vérification.
+      // On vérifie.
       expect(canTransition(status, 'PUBLIER')).toBe(false);
     }
   });
@@ -78,7 +78,7 @@ describe('cycle éditorial', () => {
     // Produit cartésien.
     for (const status of EDITORIAL_STATUSES)
       for (const action of EDITORIAL_ACTIONS)
-        // Vérification.
+        // Contrôle du résultat.
         expect(typeof canTransition(status, action)).toBe('boolean');
   });
 
@@ -120,7 +120,7 @@ describe('cycle des directs', () => {
     // Parcourt toutes les destinations.
     for (const targets of Object.values(LIVE_TRANSITIONS))
       for (const target of targets)
-        // Vérification.
+        // Contrôle du résultat.
         expect(LIVE_STATUSES).toContain(target);
   });
 
@@ -182,9 +182,9 @@ describe('rôles et permissions', () => {
   });
 });
 
-// Validation.
+// Validation des entrées.
 describe('schémas Zod', () => {
-  // Normalisation de l'identifiant de connexion.
+  // On normalise l'identifiant de connexion.
   it('normalise l’identifiant de connexion', () => {
     // Majuscules et espaces supprimés.
     expect(loginSchema.parse({ identifier: '  Awa@ORTM.ml ', password: 'x' }).identifier).toBe(
@@ -232,7 +232,7 @@ describe('schémas Zod', () => {
   it('refuse une redirection vers un site externe', () => {
     // Forme « //domaine » interprétée comme externe par les navigateurs.
     for (const toPath of ['//evil.example', 'https://evil.example', '/\\evil.example'])
-      // Vérification.
+      // On vérifie.
       expect(redirectSchema.safeParse({ fromPath: '/a', toPath }).success).toBe(false);
   });
 
@@ -265,7 +265,7 @@ describe('texte et dates', () => {
     expect(editorialDay(new Date('2026-12-01T23:59:59Z'))).toBe('2026-12-01');
   });
 
-  // Extraction de l'identifiant YouTube.
+  // On extrait l'identifiant YouTube.
   it('reconnaît les URL YouTube et rejette les autres', () => {
     // Formes valides.
     for (const url of [
@@ -275,7 +275,7 @@ describe('texte et dates', () => {
       'https://youtu.be/dQw4w9WgXcQ?t=10',
       'https://www.youtube.com/live/dQw4w9WgXcQ',
     ])
-      // Vérification.
+      // On vérifie.
       expect(parseYouTubeId(url)).toBe('dQw4w9WgXcQ');
     // Domaine imitant YouTube.
     expect(parseYouTubeId('https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ')).toBeNull();

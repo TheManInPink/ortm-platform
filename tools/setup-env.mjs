@@ -108,7 +108,7 @@ const lines = [
   `DEMO_PASSWORD=${token(15)}`,
 ];
 
-// Écriture du fichier, lisible par son seul propriétaire (mode 600 sous Unix).
+// On écrit le fichier, lisible par son seul propriétaire (mode 600 sous Unix).
 writeFileSync(target, lines.join('\n') + '\n', { mode: 0o600 });
 // Confirmation sans afficher le moindre secret.
 console.log('Fichier .env créé avec des secrets aléatoires.');

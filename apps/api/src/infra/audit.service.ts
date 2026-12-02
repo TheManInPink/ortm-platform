@@ -26,14 +26,14 @@ export interface AuditEntry {
 // Service d'audit.
 @Injectable()
 export class AuditService {
-  // Dépendance injectée.
+  // NestJS nous fournit le service.
   constructor(private readonly prisma: PrismaService) {}
 
   // Ajoute une entrée, si possible dans la transaction de l'action auditée.
   async record(entry: AuditEntry, db: Db = this.prisma.client): Promise<void> {
     // Contexte courant.
     const context = currentContext();
-    // Écriture.
+    // Écriture en base.
     await db.auditLog.create({
       data: {
         action: entry.action,

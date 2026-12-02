@@ -6,7 +6,7 @@ Ce document compare la liste des attentes du projet avec ce qui existe vraiment 
 
 | Brique                                                | État                   | Commentaire                                                                                                             |
 | ----------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Backend NestJS, REST, GraphQL, authentification, RBAC | Fait                   | 72 tests de bout en bout, 49 assertions Postman                                                                         |
+| Backend NestJS, REST, GraphQL, authentification, RBAC | Fait                   | 72 tests de bout en bout, 52 assertions Postman                                                                         |
 | Back-office Next.js 16                                | À faire                | Pas commencé, comme prévu : le back-end passait d'abord. On propose une application séparée (ADR 0010)                  |
 | Front-office Next.js 16                               | À faire                | Même raison                                                                                                             |
 | Docker et Compose                                     | Fait                   | Image construite, pile base + migrations + API démarrée en local                                                        |

@@ -61,7 +61,7 @@ export interface UploadMeta {
 // Service des médias.
 @Injectable()
 export class MediaService {
-  // Dépendances injectées.
+  // Services injectés par NestJS.
   constructor(
     @Inject(ENV) private readonly env: Env,
     private readonly prisma: PrismaService,
@@ -133,7 +133,7 @@ export class MediaService {
       ]);
     // Nom de stockage aléatoire, sans rapport avec le nom d'origine.
     const storageKey = `${new Date().toISOString().slice(0, 7)}/${randomUUID()}.${detected.ext}`;
-    // Écriture du fichier.
+    // On écrit le fichier.
     await this.storage.put(storageKey, file.buffer, detected.mime);
     try {
       // Enregistrement en base.
@@ -155,14 +155,14 @@ export class MediaService {
           uploadedById: actor.id,
         },
       });
-      // Trace.
+      // On garde une trace dans le journal d’audit.
       await this.audit.record({
         action: 'media.televerser',
         entityType: 'MediaAsset',
         entityId: asset.id,
         details: { type: detected.mime, octets: file.size },
       });
-      // Résultat.
+      // On renvoie le résultat.
       return this.toDto(asset);
     } catch (error) {
       // Évite un fichier orphelin.
@@ -174,13 +174,13 @@ export class MediaService {
 
   // Ouvre un média public.
   async openPublic(id: string): Promise<{ asset: MediaAsset; stream: Readable }> {
-    // Recherche.
+    // Recherche en base.
     const asset = await this.prisma.client.mediaAsset.findFirst({
       where: { id, visibility: 'PUBLIC', deletedAt: null },
     });
     // Absent ou privé : même réponse.
     if (!asset) throw notFound('Média introuvable');
-    // Flux.
+    // On envoie le fichier en flux.
     return { asset, stream: await this.storage.get(asset.storageKey) };
   }
 
@@ -188,7 +188,7 @@ export class MediaService {
   async open(asset: MediaAsset): Promise<Readable> {
     // Média supprimé.
     if (asset.deletedAt) throw notFound('Média introuvable');
-    // Flux.
+    // Contenu du fichier, en flux.
     return this.storage.get(asset.storageKey);
   }
 
@@ -196,7 +196,7 @@ export class MediaService {
   async assertPublicImage(id: string | null | undefined, db: Db = this.prisma.client) {
     // Aucun média demandé.
     if (!id) return;
-    // Recherche.
+    // On cherche en base.
     const count = await db.mediaAsset.count({
       where: { id, kind: 'IMAGE', visibility: 'PUBLIC', deletedAt: null },
     });
@@ -206,11 +206,11 @@ export class MediaService {
 
   // Suppression logique par son auteur ou par un gestionnaire.
   async remove(actor: AuthenticatedActor, id: string): Promise<void> {
-    // Recherche.
+    // Recherche en base.
     const asset = await this.prisma.client.mediaAsset.findFirst({
       where: { id, deletedAt: null },
     });
-    // Absent.
+    // Introuvable.
     if (!asset) throw notFound('Média introuvable');
     // Contrôle au niveau de la ressource.
     if (asset.uploadedById !== actor.id && !can(actor, 'media:manage')) throw forbidden();
@@ -219,7 +219,7 @@ export class MediaService {
       where: { id },
       data: { deletedAt: new Date() },
     });
-    // Trace.
+    // On note l’action dans l’audit.
     await this.audit.record({
       action: 'media.supprimer',
       entityType: 'MediaAsset',

@@ -9,7 +9,7 @@ import { UsersController } from './users.controller.js';
 // Service.
 import { UsersService } from './users.service.js';
 
-// Déclaration du module.
+// Le module lui-même.
 @Module({
   // Dépend de l'authentification (invitations, MFA).
   imports: [AuthModule],

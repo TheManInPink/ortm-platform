@@ -6,12 +6,12 @@ import { ArticlesService } from '../src/modules/articles/articles.service.js';
 // Outils de test.
 import { Harness, type TestUser } from './harness.js';
 
-// Environnement.
+// L’environnement de test.
 let h: Harness;
-// Comptes.
+// Les comptes de test.
 let journalist: TestUser, otherJournalist: TestUser, editor: TestUser, admin: TestUser;
 
-// Démarrage unique.
+// On démarre l’application une seule fois.
 beforeAll(async () => {
   // Application.
   h = await Harness.start();
@@ -22,7 +22,7 @@ afterAll(() => h?.stop());
 beforeEach(async () => {
   // Nettoyage.
   await h.reset();
-  // Comptes.
+  // Les comptes de test.
   journalist = await h.user('JOURNALISTE');
   otherJournalist = await h.user('JOURNALISTE');
   editor = await h.user('EDITEUR');
@@ -33,7 +33,7 @@ beforeEach(async () => {
 async function approved() {
   // Brouillon.
   const draft = await h.draft(journalist);
-  // Soumission.
+  // On soumet.
   await h.transition(journalist, draft.id, { action: 'SOUMETTRE', version: 1 }).expect(200);
   // Approbation.
   await h.transition(editor, draft.id, { action: 'APPROUVER', version: 2 }).expect(200);
@@ -51,7 +51,7 @@ describe('parcours rédaction → publication → consultation', () => {
     const url = `/api/v1/articles/${draft.slug}`;
     // Invisible.
     await h.http.get(url).expect(404);
-    // Soumission.
+    // On soumet.
     await h.transition(journalist, draft.id, { action: 'SOUMETTRE', version: 1 }).expect(200);
     // Toujours invisible.
     await h.http.get(url).expect(404);
@@ -86,7 +86,7 @@ describe('parcours rédaction → publication → consultation', () => {
 
   // Renvoi en correction.
   it('renvoie en correction avec un commentaire visible par l’auteur', async () => {
-    // Soumission.
+    // On soumet.
     const draft = await h.draft(journalist);
     await h.transition(journalist, draft.id, { action: 'SOUMETTRE', version: 1 }).expect(200);
     // Commentaire obligatoire.
@@ -113,7 +113,7 @@ describe('parcours rédaction → publication → consultation', () => {
 
   // Attribution.
   it('conserve l’auteur quand un éditeur corrige', async () => {
-    // Soumission.
+    // On soumet.
     const draft = await h.draft(journalist);
     await h.transition(journalist, draft.id, { action: 'SOUMETTRE', version: 1 }).expect(200);
     // Correction par l'éditeur.
@@ -153,7 +153,7 @@ describe('contrôle d’accès au niveau de la ressource', () => {
 
   // Verrouillage après soumission.
   it('interdit à l’auteur de modifier un article soumis', async () => {
-    // Soumission.
+    // On soumet.
     const draft = await h.draft(journalist);
     await h.transition(journalist, draft.id, { action: 'SOUMETTRE', version: 1 }).expect(200);
     // Modification refusée.
@@ -167,7 +167,7 @@ describe('contrôle d’accès au niveau de la ressource', () => {
 
   // Publié = figé.
   it('interdit même à un administrateur de modifier un article publié sans le dépublier', async () => {
-    // Publication.
+    // On publie.
     const draft = await approved();
     await h.transition(admin, draft.id, { action: 'PUBLIER', version: 3 }).expect(200);
     // Modification refusée.
@@ -355,7 +355,7 @@ describe('planification, archivage et mise à la une', () => {
         scheduledAt: dueAt.toISOString(),
       })
       .expect(200);
-    // Service.
+    // Service utilisé par les routes.
     const articles = h.app.get(ArticlesService);
     // Avant l'échéance : rien.
     expect(await articles.publishDue()).toBe(0);
@@ -373,7 +373,7 @@ describe('planification, archivage et mise à la une', () => {
 
   // Archivage.
   it('retire du public un article archivé, avec motif', async () => {
-    // Publication.
+    // On publie.
     const draft = await approved();
     await h.transition(admin, draft.id, { action: 'PUBLIER', version: 3 }).expect(200);
     // Motif obligatoire.
@@ -394,7 +394,7 @@ describe('planification, archivage et mise à la une', () => {
     const url = `/api/v1/admin/articles/${draft.id}/feature`;
     // Refus avant publication.
     await h.as(admin).put(url).send({ featured: true }).expect(409);
-    // Publication.
+    // On publie.
     await h.transition(admin, draft.id, { action: 'PUBLIER', version: 3 }).expect(200);
     // À la une.
     await h.as(admin).put(url).send({ featured: true, rank: 5 }).expect(200);
@@ -406,13 +406,13 @@ describe('planification, archivage et mise à la une', () => {
     expect((await h.http.get('/api/v1/articles?featured=true')).body.total).toBe(0);
   });
 
-  // Recherche.
+  // On cherche en base.
   it('trouve un article sans accents ni pluriel exact, et seulement s’il est public', async () => {
     // Article approuvé.
     const draft = await h.draft(journalist, 'Les élections régionales à Ségou');
     await h.transition(journalist, draft.id, { action: 'SOUMETTRE', version: 1 }).expect(200);
     await h.transition(editor, draft.id, { action: 'APPROUVER', version: 2 }).expect(200);
-    // Recherche.
+    // On cherche en base.
     const search = async () =>
       (await h.http.get('/api/v1/articles').query({ q: 'election segou' }).expect(200)).body.total;
     // Non publié.

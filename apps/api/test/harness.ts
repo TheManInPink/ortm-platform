@@ -145,7 +145,7 @@ export class Harness {
 
   // Tente une connexion.
   login(identifier: string, password = PASSWORD, otp?: string) {
-    // Appel.
+    // Appel HTTP.
     return this.http.post('/api/v1/auth/login').send({ identifier, password, otp });
   }
 
@@ -177,7 +177,7 @@ export class Harness {
     const text = this.mail.outbox.at(-1)?.text ?? '';
     // Jeton placé après « #token= ».
     const token = /#token=([\w-]+)/.exec(text)?.[1];
-    // Absent.
+    // Rien trouvé.
     if (!token) throw new Error('Aucun jeton dans le dernier courriel');
     // Valeur.
     return token;
@@ -185,7 +185,7 @@ export class Harness {
 
   // Identifiant d'une catégorie de référence.
   async categoryId(slug = 'culture'): Promise<string> {
-    // Recherche.
+    // Recherche en base.
     const category = await this.prisma.client.category.findUniqueOrThrow({ where: { slug } });
     // Identifiant.
     return category.id;
@@ -193,7 +193,7 @@ export class Harness {
 
   // Crée un article complet au statut brouillon.
   async draft(author: TestUser, title = 'Festival sur le Niger') {
-    // Appel.
+    // Appel HTTP.
     const response = await this.as(author)
       .post('/api/v1/admin/articles')
       .send({
@@ -209,7 +209,7 @@ export class Harness {
 
   // Applique une action éditoriale.
   transition(user: TestUser, id: string, body: object) {
-    // Appel.
+    // On fait l’appel.
     return this.as(user).post(`/api/v1/admin/articles/${id}/transitions`).send(body);
   }
 }
