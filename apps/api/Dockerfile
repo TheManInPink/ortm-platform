@@ -28,6 +28,8 @@ RUN pnpm --filter @ortm/api deploy --prod --legacy /out
 # --- Étape 2 : migrations (docker build --target migrate) ---------------------------------
 # Réutilise l'étape complète, qui contient la CLI Prisma.
 FROM build AS migrate
+# Pas de message publicitaire de mise à jour dans les journaux.
+ENV PRISMA_HIDE_UPDATE_MESSAGE=1
 # Applique les migrations et les données de référence (relançables sans risque), puis s'arrête.
 CMD ["sh", "-c", "pnpm --filter @ortm/database exec prisma migrate deploy && pnpm --filter @ortm/database exec tsx prisma/seed.ts"]
 
