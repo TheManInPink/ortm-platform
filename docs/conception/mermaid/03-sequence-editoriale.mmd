@@ -1,0 +1,26 @@
+%% Séquence du parcours prioritaire : de la rédaction à la lecture publique.
+sequenceDiagram
+  autonumber
+  actor J as Journaliste
+  actor E as Éditeur
+  actor A as Administrateur
+  actor V as Visiteur
+  participant API as API NestJS
+  participant DB as PostgreSQL
+
+  J->>API: POST /admin/articles (titre, texte, catégories)
+  API->>DB: article BROUILLON + version 1 + audit
+  API-->>J: 201 article créé
+  J->>API: POST /transitions SOUMETTRE (version 1)
+  API->>DB: UPDATE … WHERE version = 1 (verrou optimiste)
+  API-->>J: 200 EN_RELECTURE
+  E->>API: POST /transitions APPROUVER (version 2)
+  Note over API: refusé si l'éditeur est l'auteur (quatre yeux)
+  API->>DB: statut APPROUVE + relecture enregistrée
+  API-->>E: 200
+  A->>API: POST /transitions PUBLIER (version 3)
+  API->>DB: statut PUBLIE, publishedAt = maintenant
+  API-->>A: 200
+  V->>API: GET /articles/{slug} (sans compte)
+  API->>DB: seulement PUBLIE, publishedAt ≤ maintenant, non supprimé
+  API-->>V: 200 champs publics uniquement

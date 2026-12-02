@@ -1,0 +1,60 @@
+%% Modèle entité-association simplifié (les colonnes techniques sont omises).
+erDiagram
+  ROLE ||--o{ USER : "attribué à"
+  ROLE ||--o{ ROLE_PERMISSION : contient
+  PERMISSION ||--o{ ROLE_PERMISSION : "fait partie de"
+  PERMISSION ||--o{ USER_PERMISSION : "accordée à"
+  USER ||--o{ USER_PERMISSION : reçoit
+  USER ||--o{ SESSION : ouvre
+  USER ||--o{ LOGIN_EVENT : "laisse une trace"
+  USER ||--o{ ARTICLE : écrit
+  USER ||--o{ ARTICLE_REVIEW : relit
+  USER ||--o{ AUDIT_LOG : "est l'auteur de"
+  ARTICLE ||--o{ ARTICLE_REVISION : "a des versions"
+  ARTICLE ||--o{ ARTICLE_REVIEW : "est relu par"
+  ARTICLE }o--o{ CATEGORY : "classé dans"
+  REGION |o--o{ ARTICLE : concerne
+  MEDIA_ASSET |o--o{ ARTICLE : illustre
+  CHANNEL ||--o{ NEWSCAST_SLOT : "diffuse à heure fixe"
+  NEWSCAST_SLOT ||--o{ NEWSCAST : "a des éditions"
+  CHANNEL ||--o{ PROGRAM : diffuse
+  PROGRAM ||--o{ EPISODE : contient
+  REGION |o--o{ PROGRAM : "liée à"
+  CHANNEL |o--o{ LIVE_EVENT : "porte le direct"
+  USER ||--o{ LIVE_EVENT : planifie
+  MEDIA_ASSET |o--o{ COMMUNIQUE : "pièce jointe"
+  MEDIA_ASSET |o--o{ INSTITUTIONAL_DOCUMENT : fichier
+
+  USER {
+    uuid id
+    string email
+    string username
+    enum status
+    bool superAdminSlot "TRUE pour un seul compte"
+    bool mfaEnabled
+  }
+  ARTICLE {
+    uuid id
+    string slug
+    string title
+    enum status "BROUILLON ... ARCHIVE"
+    int version "verrou optimiste"
+    datetime scheduledAt
+    datetime publishedAt
+    bool isFeatured
+  }
+  LIVE_EVENT {
+    uuid id
+    string slug "même adresse pour direct et replay"
+    enum status "PLANIFIE ... REPLAY_DISPONIBLE"
+    string externalId "vidéo YouTube"
+    datetime startedAt
+    datetime endedAt
+  }
+  AUDIT_LOG {
+    bigint id
+    string action
+    string entityType
+    json details
+    string requestId
+  }

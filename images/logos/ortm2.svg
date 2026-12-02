@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 262 60" role="img" aria-label="ORTM 2">
+  <title>ORTM 2 (logo provisoire)</title>
+  <rect x="12" y="0" width="250" height="54" rx="11" fill="#d9262c"/>
+  <rect x="6" y="3" width="250" height="54" rx="11" fill="#f6d11f"/>
+  <rect x="0" y="6" width="250" height="54" rx="11" fill="#3aab3f"/>
+  <text x="16" y="33" dominant-baseline="central" fill="#fff"
+        font-family="'Arial Black', 'Segoe UI Black', 'Helvetica Neue', Arial, sans-serif" font-weight="900" font-style="italic" font-size="44"
+        textLength="220" lengthAdjust="spacingAndGlyphs">ORTM 2</text>
+</svg>

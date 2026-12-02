@@ -1,0 +1,18 @@
+%% Cycle de vie d'un direct (même table que packages/domain/src/lib/live.ts).
+stateDiagram-v2
+  [*] --> PLANIFIE: planifier
+  PLANIFIE --> EN_TEST: test privé
+  PLANIFIE --> EN_DIRECT: démarrer
+  EN_TEST --> EN_DIRECT: démarrer
+  PLANIFIE --> ANNULE: annuler
+  EN_TEST --> ANNULE: annuler
+  EN_DIRECT --> TERMINE: terminer (seule sortie possible)
+  TERMINE --> REPLAY_DISPONIBLE: vidéo prête chez YouTube
+  TERMINE --> REPLAY_INDISPONIBLE: vidéo supprimée
+  REPLAY_DISPONIBLE --> REPLAY_INDISPONIBLE: vidéo retirée ou privée
+  REPLAY_INDISPONIBLE --> REPLAY_DISPONIBLE: vidéo rétablie
+  ANNULE --> [*]
+  note right of TERMINE
+    Visible dans /replays dès ce moment,
+    avec le message « en préparation ».
+  end note

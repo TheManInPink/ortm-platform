@@ -68,3 +68,8 @@ next-env.d.ts
 *.toc
 vitest.config.*.timestamp*
 .vitest
+docs/rapport-latex/figures/.puppeteer.json
+# Fichiers produits par LaTeX
+docs/rapport-latex/*.log
+docs/rapport-latex/*.out
+docs/rapport-latex/*.thm
