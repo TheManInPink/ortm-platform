@@ -21,13 +21,17 @@ jobs:
     steps:
       # Une instance gratuite peut mettre une minute à se réveiller : on réessaie.
       - name: L'API et la base répondent
-        run: curl --fail --silent --show-error --retry 10 --retry-delay 10 --retry-all-errors "$API/api/v1/health/ready"
+        run: |
+          curl --fail --silent --show-error --retry 10 --retry-delay 10 --retry-all-errors "$API/api/v1/health/ready"
       # Les données de référence sont présentes.
       - name: Les régions sont chargées
-        run: test "$(curl -fsS "$API/api/v1/regions" | jq length)" -eq 20
+        run: |
+          test "$(curl -fsS "$API/api/v1/regions" | jq length)" -eq 20
       # Le refus par défaut fonctionne en ligne.
       - name: L'administration exige une connexion
-        run: test "$(curl -s -o /dev/null -w '%{http_code}' "$API/api/v1/admin/users")" -eq 401
+        run: |
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$API/api/v1/admin/users")" -eq 401
       # GraphQL répond.
       - name: GraphQL répond
-        run: curl -fsS -X POST "$API/graphql" -H 'content-type: application/json' -d '{"query":"{ channels { slug } }"}' | jq -e '.data.channels | length == 5'
+        run: |
+          curl -fsS -X POST "$API/graphql" -H 'content-type: application/json' -d '{"query":"{ channels { slug } }"}' | jq -e '.data.channels | length == 5'
