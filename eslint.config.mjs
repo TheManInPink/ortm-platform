@@ -30,14 +30,19 @@ const eslintConfig = [
           // Règles d'architecture.
           depConstraints: [
             {
-              // L'API utilise le code de l'API et le code partagé.
+              // L'API utilise son propre code et le code partagé.
               sourceTag: 'scope:api',
               onlyDependOnLibsWithTags: ['scope:api', 'scope:shared'],
             },
             {
-              // Le site ne peut JAMAIS importer l'accès à la base de données.
+              // Le site public ne voit jamais le code de l'API ni celui de l'administration.
               sourceTag: 'scope:web',
               onlyDependOnLibsWithTags: ['scope:web', 'scope:shared'],
+            },
+            {
+              // Le back-office est séparé du site public pour la même raison.
+              sourceTag: 'scope:admin',
+              onlyDependOnLibsWithTags: ['scope:admin', 'scope:shared'],
             },
             {
               // Le code partagé ne dépend que du code partagé.
@@ -45,14 +50,38 @@ const eslintConfig = [
               onlyDependOnLibsWithTags: ['scope:shared'],
             },
             {
-              // Le domaine reste pur : il ne dépend que du domaine.
+              // Le domaine reste pur : aucune base, aucun cadriciel.
               sourceTag: 'type:domain',
               onlyDependOnLibsWithTags: ['type:domain'],
             },
             {
-              // L'accès aux données ne connaît que le domaine.
-              sourceTag: 'type:data-access',
+              // L'accès aux données (Prisma) ne connaît que le domaine.
+              sourceTag: 'type:data',
               onlyDependOnLibsWithTags: ['type:domain'],
+            },
+            {
+              // Les composants d'interface ne touchent ni la base ni les secrets.
+              sourceTag: 'type:ui',
+              onlyDependOnLibsWithTags: ['type:ui', 'type:domain'],
+            },
+          ],
+          // Paquets interdits partout, sauf dans l'API : les fronts ne doivent jamais embarquer
+          // la base de données, Prisma ou un accès aux secrets du serveur.
+        },
+      ],
+    },
+  },
+  {
+    // Fronts : interdiction d'importer la base, Prisma ou le client PostgreSQL.
+    files: ['apps/web/**/*', 'apps/admin/**/*'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@ortm/database', '@prisma/*', 'prisma', 'pg'],
+              message: 'Un front passe toujours par l’API, jamais directement par la base.',
             },
           ],
         },

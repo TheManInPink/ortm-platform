@@ -1,0 +1,12 @@
+name: docker
+values:
+  - key: baseUrl
+    value: 'http://127.0.0.1:3334'
+    enabled: true
+    type: default
+    description: API de la pile Docker (pnpm docker:up)
+  - key: demoPassword
+    value: ''
+    enabled: true
+    type: secret
+    description: Mot de passe des comptes de démonstration, à saisir dans Postman

@@ -1,0 +1,33 @@
+# Test de fumée après un déploiement : l'API en ligne répond-elle correctement ?
+# Lancement manuel depuis l'onglet « Actions » de GitHub, en donnant l'adresse de l'API.
+name: Smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: Adresse de l'API (par exemple https://ortm-api.onrender.com)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      API: ${{ inputs.api_url }}
+    steps:
+      # Une instance gratuite peut mettre une minute à se réveiller : on réessaie.
+      - name: L'API et la base répondent
+        run: curl --fail --silent --show-error --retry 10 --retry-delay 10 --retry-all-errors "$API/api/v1/health/ready"
+      # Les données de référence sont présentes.
+      - name: Les régions sont chargées
+        run: test "$(curl -fsS "$API/api/v1/regions" | jq length)" -eq 20
+      # Le refus par défaut fonctionne en ligne.
+      - name: L'administration exige une connexion
+        run: test "$(curl -s -o /dev/null -w '%{http_code}' "$API/api/v1/admin/users")" -eq 401
+      # GraphQL répond.
+      - name: GraphQL répond
+        run: curl -fsS -X POST "$API/graphql" -H 'content-type: application/json' -d '{"query":"{ channels { slug } }"}' | jq -e '.data.channels | length == 5'

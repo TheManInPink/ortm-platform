@@ -201,6 +201,7 @@ function createProvider(env: Env): LiveProvider {
       clientId: env.YOUTUBE_CLIENT_ID,
       clientSecret: env.YOUTUBE_CLIENT_SECRET,
       refreshToken: env.YOUTUBE_REFRESH_TOKEN,
+      privacy: env.YOUTUBE_PRIVACY,
     });
   // Simulation.
   return new FakeLiveProvider();

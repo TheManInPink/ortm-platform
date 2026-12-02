@@ -1,17 +1,24 @@
-# Description de l'hébergement du back-end sur Render (Blueprint).
-# Les secrets (sync: false) se saisissent dans le tableau de bord, jamais ici.
+# Blueprint Render pour l'API ORTM, en offre gratuite (démonstration).
+# Les valeurs marquées « sync: false » se saisissent dans le tableau de bord Render, jamais ici.
+#
+# Limites de l'offre gratuite à connaître :
+# - la base gratuite expire 30 jours après sa création (puis 14 jours de grâce) ;
+# - le service s'endort après 15 minutes sans visite et met environ une minute à se réveiller ;
+# - pas de commande de pré-déploiement ni de shell : migrations et peuplement passent au démarrage.
+# Pour la vraie production, voir docs/runbooks/deploiement-render.md (offres payantes).
+
 databases:
   # Base PostgreSQL managée.
   - name: ortm-db
-    # Région la plus proche de Bamako parmi celles proposées.
+    # Francfort est la région proposée la plus proche de Bamako.
     region: frankfurt
-    # Version majeure.
+    # Offre gratuite.
+    plan: free
+    # Même version majeure qu'en local.
     postgresMajorVersion: '18'
-    # Offre d'entrée payante : l'offre gratuite expire et ne convient pas à la production.
-    plan: basic-256mb
     databaseName: ortm
     user: ortm
-    # Aucune adresse externe autorisée : réseau privé uniquement.
+    # Liste vide : seules les connexions internes à Render sont acceptées.
     ipAllowList: []
 
 services:
@@ -20,76 +27,84 @@ services:
     name: ortm-api
     runtime: node
     region: frankfurt
-    # Offre sans mise en veille : nécessaire aux publications planifiées et au suivi des directs.
-    plan: starter
-    # Les dépendances de développement sont nécessaires à la compilation.
+    plan: free
+    # On ne déploie qu'une fois la CI GitHub au vert.
+    autoDeployTrigger: checksPass
+    # Les outils de développement sont nécessaires pour compiler.
     buildCommand: npm install --global pnpm@10.33.0 && pnpm install --frozen-lockfile --prod=false && pnpm nx run api:build
-    # Migrations avant bascule du trafic.
-    preDeployCommand: pnpm db:migrate
-    startCommand: node --enable-source-maps apps/api/dist/main.js
-    # Sonde de disponibilité.
+    # Migrations puis données de référence (les deux peuvent être relancées sans risque), puis l'API.
+    startCommand: pnpm --filter @ortm/database exec prisma migrate deploy && pnpm --filter @ortm/database exec tsx prisma/seed.ts && node --enable-source-maps apps/api/dist/main.js
+    # Render attend que la base réponde avant d'envoyer du trafic.
     healthCheckPath: /api/v1/health/ready
     envVars:
       - key: NODE_VERSION
         value: '26'
       - key: NODE_ENV
         value: production
+      # Démonstration : HTTPS et sécurité obligatoires, services externes facultatifs.
+      - key: APP_ENV
+        value: staging
       - key: DATABASE_URL
-        # Adresse interne, sur le réseau privé.
-        fromDatabase: { name: ortm-db, property: connectionString }
+        # Adresse interne au réseau privé de Render.
+        fromDatabase:
+          name: ortm-db
+          property: connectionString
+      # La base gratuite accepte peu de connexions.
+      - key: DATABASE_POOL_SIZE
+        value: '5'
       - key: JWT_SECRET
-        # Valeur aléatoire créée par Render.
+        # Valeur aléatoire de 256 bits créée par Render.
         generateValue: true
       - key: ENCRYPTION_KEY
-        # 32 octets en base64, à saisir : openssl rand -base64 32
+        # Exactement 32 octets en base64 : générez-la avec « openssl rand -base64 32 ».
         sync: false
       - key: BFF_SHARED_SECRET
-        sync: false
+        generateValue: true
+      # Adresse du service, par exemple https://ortm-api.onrender.com
       - key: PUBLIC_API_URL
         sync: false
+      # Adresse du futur site Vercel.
       - key: PUBLIC_WEB_URL
         sync: false
+      # Même adresse que PUBLIC_WEB_URL, en HTTPS.
       - key: WEB_ORIGINS
         sync: false
+      # Render place un proxy devant l'application.
       - key: TRUST_PROXY
         value: '1'
       - key: MFA_REQUIRED
         value: 'true'
       - key: RATE_LIMIT_ENABLED
         value: 'true'
-      - key: GRAPHQL_INTROSPECTION
-        value: 'false'
+      # Swagger et GraphiQL ouverts en démonstration, à fermer en production.
       - key: SWAGGER_ENABLED
-        value: 'false'
+        value: 'true'
+      - key: GRAPHQL_INTROSPECTION
+        value: 'true'
+      # Pas de tâches en double si plusieurs instances un jour : elles sont de toute façon idempotentes.
+      - key: JOBS_ENABLED
+        value: 'true'
+      # Disque éphémère en offre gratuite : les fichiers téléversés disparaissent au redémarrage.
       - key: STORAGE_DRIVER
-        value: s3
-      - key: S3_ENDPOINT
-        sync: false
-      - key: S3_REGION
-        sync: false
-      - key: S3_BUCKET
-        sync: false
-      - key: S3_ACCESS_KEY_ID
-        sync: false
-      - key: S3_SECRET_ACCESS_KEY
-        sync: false
+        value: local
+      # Courriels affichés dans les journaux Render.
       - key: MAIL_DRIVER
-        value: smtp
-      - key: MAIL_FROM
-        sync: false
-      - key: SMTP_HOST
-        sync: false
-      - key: SMTP_PORT
-        sync: false
-      - key: SMTP_USER
-        sync: false
-      - key: SMTP_PASSWORD
-        sync: false
+        value: log
+      # Passez à « youtube » une fois les identifiants Google saisis.
       - key: LIVE_PROVIDER
-        value: youtube
+        value: fake
+      - key: YOUTUBE_PRIVACY
+        value: unlisted
       - key: YOUTUBE_CLIENT_ID
         sync: false
       - key: YOUTUBE_CLIENT_SECRET
         sync: false
       - key: YOUTUBE_REFRESH_TOKEN
+        sync: false
+      # Super-Admin créé au premier démarrage (mot de passe à changer à la connexion).
+      - key: SEED_ADMIN_EMAIL
+        sync: false
+      - key: SEED_ADMIN_USERNAME
+        sync: false
+      - key: SEED_ADMIN_PASSWORD
         sync: false

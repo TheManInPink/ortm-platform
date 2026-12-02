@@ -18,7 +18,7 @@
   "nx": {
     "name": "database",
     "tags": [
-      "type:data-access",
+      "type:data",
       "scope:api"
     ],
     "targets": {

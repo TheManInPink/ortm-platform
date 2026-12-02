@@ -1,0 +1,12 @@
+name: local
+values:
+  - key: baseUrl
+    value: 'http://127.0.0.1:3333'
+    enabled: true
+    type: default
+    description: API locale (pnpm dev:api)
+  - key: demoPassword
+    value: ''
+    enabled: true
+    type: secret
+    description: Valeur de DEMO_PASSWORD dans .env, à saisir dans Postman (jamais enregistrée ici)

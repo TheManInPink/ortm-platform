@@ -51,6 +51,16 @@
           "command": "vitest run --config vitest.e2e.config.mts",
           "cwd": "apps/api"
         }
+      },
+      "contract": {
+        "executor": "nx:run-commands",
+        "dependsOn": [
+          "build"
+        ],
+        "options": {
+          "command": "node dist/export-contract.js",
+          "cwd": "apps/api"
+        }
       }
     }
   },

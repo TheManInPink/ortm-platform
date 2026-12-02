@@ -20,6 +20,9 @@ const envSchema = z
   .object({
     // Environnement d'exécution.
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    // Type de déploiement. « staging » sert aux démonstrations : HTTPS et sécurité obligatoires,
+    // mais directs simulés, courriels journalisés et disque local restent permis.
+    APP_ENV: z.enum(['development', 'test', 'staging', 'production']).optional(),
     // Port HTTP.
     PORT: z.coerce.number().int().min(0).max(65_535).default(3333),
     // URL publique de l'API.
@@ -91,6 +94,8 @@ const envSchema = z
     SMTP_PASSWORD: optional,
     // Directs.
     LIVE_PROVIDER: z.enum(['fake', 'youtube']).default('fake'),
+    // Visibilité des directs créés sur YouTube : « unlisted » est pratique pour les essais.
+    YOUTUBE_PRIVACY: z.enum(['public', 'unlisted']).default('public'),
     YOUTUBE_CLIENT_ID: optional,
     YOUTUBE_CLIENT_SECRET: optional,
     YOUTUBE_REFRESH_TOKEN: optional,
@@ -111,8 +116,24 @@ const envSchema = z
       !(env.YOUTUBE_CLIENT_ID && env.YOUTUBE_CLIENT_SECRET && env.YOUTUBE_REFRESH_TOKEN)
     )
       fail('YOUTUBE_CLIENT_ID', 'Les trois variables YOUTUBE_* sont requises');
-    // Garde-fous de production.
-    if (env.NODE_ENV === 'production') {
+    // Type de déploiement réel : sans APP_ENV, on reprend NODE_ENV (la production reste stricte).
+    const appEnv = env.APP_ENV ?? env.NODE_ENV;
+    // Un serveur exposé sur Internet (staging ou production) doit être protégé.
+    const deployed = appEnv === 'staging' || appEnv === 'production';
+    // Garde-fous communs aux serveurs exposés.
+    if (deployed) {
+      // Double authentification imposée.
+      if (!env.MFA_REQUIRED)
+        fail('MFA_REQUIRED', 'La double authentification est obligatoire en ligne');
+      // Limitation de débit imposée.
+      if (!env.RATE_LIMIT_ENABLED)
+        fail('RATE_LIMIT_ENABLED', 'La limitation de débit est obligatoire en ligne');
+      // Origines en HTTPS.
+      if (env.WEB_ORIGINS.some((origin) => !origin.startsWith('https://')))
+        fail('WEB_ORIGINS', 'Les origines doivent être en HTTPS en ligne');
+    }
+    // Garde-fous propres à la vraie production.
+    if (appEnv === 'production') {
       // Pas de direct simulé en production.
       if (env.LIVE_PROVIDER === 'fake')
         fail('LIVE_PROVIDER', 'Le fournisseur simulé est interdit en production');
@@ -122,17 +143,10 @@ const envSchema = z
       // Le disque des hébergeurs est éphémère.
       if (env.STORAGE_DRIVER !== 's3')
         fail('STORAGE_DRIVER', 'STORAGE_DRIVER=s3 est obligatoire en production');
-      // Double authentification imposée.
-      if (!env.MFA_REQUIRED)
-        fail('MFA_REQUIRED', 'La double authentification est obligatoire en production');
-      // Limitation de débit imposée.
-      if (!env.RATE_LIMIT_ENABLED)
-        fail('RATE_LIMIT_ENABLED', 'La limitation de débit est obligatoire en production');
-      // Origines en HTTPS.
-      if (env.WEB_ORIGINS.some((origin) => !origin.startsWith('https://')))
-        fail('WEB_ORIGINS', 'Les origines doivent être en HTTPS en production');
     }
-  });
+  })
+  // Sans APP_ENV, on reprend NODE_ENV : « production » reste donc strict par défaut.
+  .transform((env) => ({ ...env, APP_ENV: env.APP_ENV ?? env.NODE_ENV }));
 
 // Type de la configuration validée.
 export type Env = z.output<typeof envSchema>;
