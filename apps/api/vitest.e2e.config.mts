@@ -8,7 +8,7 @@ import { defineConfig } from 'vitest/config';
 // Fichier réellement chargé par Node.js pour « graphql ».
 const graphqlEntry = createRequire(import.meta.url).resolve('graphql');
 
-// Exporte la configuration.
+// On exporte la configuration.
 export default defineConfig(() => ({
   // Racine du projet.
   root: import.meta.dirname,

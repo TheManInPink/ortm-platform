@@ -42,7 +42,7 @@ describe('création', () => {
       '/liveBroadcasts': { body: { id: 'video123456' } },
       '/liveStreams': { body: { id: 'flux1' } },
     });
-    // Appel.
+    // Appel HTTP.
     const ref = await provider.create({
       title: 'Titre',
       description: '',
@@ -100,7 +100,7 @@ describe('état', () => {
       ['processed', 'private', true, false],
       ['processed', 'public', false, false],
     ];
-    // Vérification.
+    // On vérifie.
     for (const [uploadStatus, privacyStatus, embeddable, expected] of cases) {
       // Constat.
       const state = await read(complete, {
@@ -110,14 +110,14 @@ describe('état', () => {
     }
   });
 
-  // Suppression.
+  // On supprime.
   it('signale une vidéo supprimée', async () => {
     // Aucun élément.
     expect(await read({}, {})).toMatchObject({ phase: 'absent', replayReady: false });
   });
 });
 
-// Erreurs.
+// Les erreurs qu’on peut renvoyer.
 describe('erreurs', () => {
   // Erreur YouTube.
   const failure = (reason: string) => ({
@@ -141,7 +141,7 @@ describe('erreurs', () => {
 
   // Secret protégé.
   it('ne divulgue pas les secrets quand l’autorisation est refusée', async () => {
-    // Refus.
+    // On refuse.
     const { provider } = build({
       '/token': { status: 400, body: { error: 'invalid_grant', hint: 'secret' } },
     });

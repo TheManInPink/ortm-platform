@@ -103,7 +103,7 @@ export class AppModule {
         { provide: APP_GUARD, useClass: RateLimitGuard },
         // Authentification et autorisation, refus par défaut.
         { provide: APP_GUARD, useClass: AuthGuard },
-        // Validation des entrées.
+        // On valide les entrées.
         { provide: APP_PIPE, useFactory: validationPipe },
         // Idempotence.
         { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },

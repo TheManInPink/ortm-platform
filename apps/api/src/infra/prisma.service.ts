@@ -33,7 +33,7 @@ export class PrismaService implements OnModuleDestroy {
 
   // Ferme proprement les connexions à l'arrêt.
   async onModuleDestroy(): Promise<void> {
-    // Libération du groupe de connexions.
+    // On libère le groupe de connexions.
     await this.client.$disconnect();
   }
 }

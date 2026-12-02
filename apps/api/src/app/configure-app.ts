@@ -61,7 +61,7 @@ export function configureApp(app: NestExpressApplication, env: Env): void {
     const explorer =
       (env.SWAGGER_ENABLED && request.path.startsWith('/docs')) ||
       (env.GRAPHQL_INTROSPECTION && request.path === '/graphql');
-    // Application de la politique.
+    // On applique la politique.
     return (explorer ? relaxed : strict)(request, response, next);
   });
   // Taille maximale d'un corps JSON : un long article tient largement.

@@ -39,7 +39,7 @@ const DOCUMENT_INCLUDE = {
 // Service institutionnel.
 @Injectable()
 export class InstitutionService {
-  // Dépendances injectées.
+  // Services injectés par NestJS.
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
@@ -50,7 +50,7 @@ export class InstitutionService {
   private async assertDocument(id: string | null): Promise<void> {
     // Aucun fichier.
     if (!id) return;
-    // Recherche.
+    // On cherche en base.
     const count = await this.prisma.client.mediaAsset.count({
       where: { id, kind: 'DOCUMENT', deletedAt: null },
     });
@@ -71,13 +71,11 @@ export class InstitutionService {
     };
   }
 
-  // -------------------------------------------------------------------------------------
   // Communiqués
-  // -------------------------------------------------------------------------------------
 
   // Représentation publique.
   private toCommunique(row: Prisma.CommuniqueGetPayload<{ include: typeof COMMUNIQUE_INCLUDE }>) {
-    // Champs publics.
+    // Champs qu’on peut montrer au public.
     return {
       id: row.id,
       slug: row.slug,
@@ -115,17 +113,17 @@ export class InstitutionService {
         AND (${query.month ?? null}::int IS NULL OR EXTRACT(MONTH FROM session_date) = ${query.month ?? null}::int)
         AND (${query.day ?? null}::int IS NULL OR EXTRACT(DAY FROM session_date) = ${query.day ?? null}::int)
     `;
-    // Identifiants.
+    // Les identifiants.
     return { id: { in: rows.map((row) => row.id) } };
   }
 
   // Liste publique.
   async communiques(query: CommuniqueQuery) {
-    // Filtres.
+    // Les filtres de la recherche.
     const where: Prisma.CommuniqueWhereInput = {
       AND: [{ status: 'PUBLIE' }, await this.dateFilter(query)],
     };
-    // Éléments et total.
+    // On lit la page et le total en même temps.
     const [rows, total] = await Promise.all([
       this.prisma.client.communique.findMany({
         where,
@@ -135,7 +133,7 @@ export class InstitutionService {
       }),
       this.prisma.client.communique.count({ where }),
     ]);
-    // Page.
+    // Page de résultats.
     return toPage(
       rows.map((row) => this.toCommunique(row)),
       total,
@@ -157,18 +155,18 @@ export class InstitutionService {
       GROUP BY 1, 2
       ORDER BY 1 DESC, 2 DESC
     `;
-    // Résultat.
+    // On retourne ce qu’on a obtenu.
     return rows;
   }
 
   // Charge un communiqué publié.
   private async publishedCommunique(slug: string) {
-    // Recherche.
+    // Recherche en base.
     const row = await this.prisma.client.communique.findFirst({
       where: { slug, status: 'PUBLIE' },
       include: COMMUNIQUE_INCLUDE,
     });
-    // Absent.
+    // S’il n’existe pas, on s’arrête là.
     if (!row) throw notFound('Communiqué introuvable');
     // Communiqué.
     return row;
@@ -176,7 +174,7 @@ export class InstitutionService {
 
   // Détail public.
   async communique(slug: string) {
-    // Représentation.
+    // Forme renvoyée au client.
     return this.toCommunique(await this.publishedCommunique(slug));
   }
 
@@ -186,7 +184,7 @@ export class InstitutionService {
     const { document } = await this.publishedCommunique(slug);
     // Aucune pièce.
     if (!document) throw notFound('Aucune pièce jointe');
-    // Flux.
+    // On envoie le fichier en flux.
     return { asset: document, stream: await this.media.open(document) };
   }
 
@@ -205,7 +203,7 @@ export class InstitutionService {
     // Un communiqué publié contient un texte ou une pièce.
     if (input.status === 'PUBLIE' && !cleanText(data.body) && !data.documentId)
       throw badRequest('Ajoutez un texte ou une pièce jointe', 'COMMUNIQUE_VIDE');
-    // Écriture.
+    // On écrit en base.
     const row = id
       ? await this.prisma.client.communique.update({
           where: { id },
@@ -220,26 +218,24 @@ export class InstitutionService {
           },
           include: COMMUNIQUE_INCLUDE,
         });
-    // Trace.
+    // On note l’action dans l’audit.
     await this.audit.record({
       action: id ? 'communique.modifier' : 'communique.creer',
       entityType: 'Communique',
       entityId: row.id,
       details: { statut: input.status },
     });
-    // Représentation.
+    // Forme renvoyée au client.
     return this.toCommunique(row);
   }
 
-  // -------------------------------------------------------------------------------------
   // Documents de la Direction
-  // -------------------------------------------------------------------------------------
 
   // Représentation publique.
   private toDocument(
     row: Prisma.InstitutionalDocumentGetPayload<{ include: typeof DOCUMENT_INCLUDE }>,
   ) {
-    // Champs publics.
+    // Seulement les champs publics.
     return {
       id: row.id,
       type: row.type,
@@ -256,14 +252,14 @@ export class InstitutionService {
 
   // Liste publique.
   async documents(query: DocumentQuery) {
-    // Filtres.
+    // Les filtres de la recherche.
     const where: Prisma.InstitutionalDocumentWhereInput = {
       status: 'PUBLIE',
       ...(query.type ? { type: query.type } : {}),
       ...(query.year ? { year: query.year } : {}),
       ...(query.region ? { region: { slug: query.region } } : {}),
     };
-    // Éléments et total.
+    // La page demandée et le nombre total.
     const [rows, total] = await Promise.all([
       this.prisma.client.institutionalDocument.findMany({
         where,
@@ -273,7 +269,7 @@ export class InstitutionService {
       }),
       this.prisma.client.institutionalDocument.count({ where }),
     ]);
-    // Page.
+    // On renvoie la page.
     return toPage(
       rows.map((row) => this.toDocument(row)),
       total,
@@ -283,14 +279,14 @@ export class InstitutionService {
 
   // Téléchargement contrôlé : seul un document publié est servi.
   async documentFile(id: string): Promise<{ asset: MediaAsset; stream: Readable }> {
-    // Recherche.
+    // On cherche en base.
     const row = await this.prisma.client.institutionalDocument.findFirst({
       where: { id, status: 'PUBLIE' },
       include: { media: true },
     });
     // Absent, non publié ou sans fichier : même réponse.
     if (!row?.media) throw notFound('Document introuvable');
-    // Flux.
+    // On envoie le fichier en flux.
     return { asset: row.media, stream: await this.media.open(row.media) };
   }
 
@@ -302,7 +298,7 @@ export class InstitutionService {
     const existing = id
       ? await this.prisma.client.institutionalDocument.findUnique({ where: { id } })
       : null;
-    // Absent.
+    // Rien trouvé.
     if (id && !existing) throw notFound('Document introuvable');
     // Publication sans fichier : refusée, sauf biographie rédigée.
     if (input.status === 'PUBLIE' && !input.mediaId && input.type !== 'BIOGRAPHIE_DG')
@@ -316,7 +312,7 @@ export class InstitutionService {
       // La première date de publication est conservée.
       publishedAt: input.status === 'PUBLIE' ? (existing?.publishedAt ?? new Date()) : null,
     };
-    // Écriture.
+    // On écrit en base.
     const row = id
       ? await this.prisma.client.institutionalDocument.update({
           where: { id },
@@ -327,14 +323,14 @@ export class InstitutionService {
           data,
           include: DOCUMENT_INCLUDE,
         });
-    // Trace.
+    // On garde une trace dans le journal d’audit.
     await this.audit.record({
       action: id ? 'document.modifier' : 'document.creer',
       entityType: 'InstitutionalDocument',
       entityId: row.id,
       details: { type: input.type, statut: input.status },
     });
-    // Représentation.
+    // On renvoie la version à afficher.
     return this.toDocument(row);
   }
 }

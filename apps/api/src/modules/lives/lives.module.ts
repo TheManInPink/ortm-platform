@@ -41,7 +41,7 @@ import { YouTubeLiveProvider } from './youtube-provider.js';
 // Service.
 import { LivesService } from './lives.service.js';
 
-// Type du paramètre « id ».
+// Type du paramètre id de l’URL.
 type IdParam = z.output<typeof idParamSchema>;
 
 // Consultation publique.
@@ -49,7 +49,7 @@ type IdParam = z.output<typeof idParamSchema>;
 @Public()
 @Controller()
 export class PublicLivesController {
-  // Dépendance injectée.
+  // Service injecté par NestJS.
   constructor(private readonly lives: LivesService) {}
 
   // Directs en cours et annoncés.
@@ -57,7 +57,7 @@ export class PublicLivesController {
   @Header('cache-control', 'public, max-age=10')
   @ApiOperation({ summary: 'Directs en cours et annoncés' })
   upcoming(@Query({ schema: liveQuerySchema }) query: LiveQuery) {
-    // Délégation.
+    // Le service s’en occupe.
     return this.lives.upcoming(query);
   }
 
@@ -66,7 +66,7 @@ export class PublicLivesController {
   @Header('cache-control', 'public, max-age=10')
   @ApiOperation({ summary: 'Directs en cours' })
   current() {
-    // Délégation.
+    // On laisse le service faire le travail.
     return this.lives.current();
   }
 
@@ -75,7 +75,7 @@ export class PublicLivesController {
   @Header('cache-control', 'public, max-age=30')
   @ApiOperation({ summary: 'Replays, y compris en préparation' })
   replays(@Query({ schema: liveQuerySchema }) query: LiveQuery) {
-    // Délégation.
+    // On laisse le service faire le travail.
     return this.lives.replays(query);
   }
 
@@ -84,7 +84,7 @@ export class PublicLivesController {
   @Header('cache-control', 'public, max-age=10')
   @ApiOperation({ summary: 'Direct ou replay (même adresse)' })
   get(@Param({ schema: slugParamSchema }) params: z.output<typeof slugParamSchema>) {
-    // Délégation.
+    // Tout se passe dans le service.
     return this.lives.getPublic(params.slug);
   }
 }
@@ -94,7 +94,7 @@ export class PublicLivesController {
 @ApiBearerAuth()
 @Controller('admin/lives')
 export class AdminLivesController {
-  // Dépendance injectée.
+  // Service injecté par NestJS.
   constructor(private readonly lives: LivesService) {}
 
   // Liste.
@@ -105,7 +105,7 @@ export class AdminLivesController {
     @CurrentActor() actor: AuthenticatedActor,
     @Query({ schema: liveQuerySchema }) query: LiveQuery,
   ) {
-    // Délégation.
+    // On laisse le service faire le travail.
     return this.lives.listAdmin(actor, query);
   }
 
@@ -118,7 +118,7 @@ export class AdminLivesController {
     @CurrentActor() actor: AuthenticatedActor,
     @Body({ schema: createLiveSchema }) body: CreateLiveInput,
   ) {
-    // Délégation.
+    // Tout se passe dans le service.
     return this.lives.create(actor, body);
   }
 
@@ -131,7 +131,7 @@ export class AdminLivesController {
     @CurrentActor() actor: AuthenticatedActor,
     @Param({ schema: idParamSchema }) params: IdParam,
   ) {
-    // Délégation.
+    // Tout se passe dans le service.
     return this.lives.ingest(actor, params.id);
   }
 
@@ -144,7 +144,7 @@ export class AdminLivesController {
     @CurrentActor() actor: AuthenticatedActor,
     @Param({ schema: idParamSchema }) params: IdParam,
   ) {
-    // Délégation.
+    // On passe la main au service.
     return this.lives.test(actor, params.id);
   }
 
@@ -157,7 +157,7 @@ export class AdminLivesController {
     @CurrentActor() actor: AuthenticatedActor,
     @Param({ schema: idParamSchema }) params: IdParam,
   ) {
-    // Délégation.
+    // On passe la main au service.
     return this.lives.start(actor, params.id);
   }
 
@@ -170,7 +170,7 @@ export class AdminLivesController {
     @CurrentActor() actor: AuthenticatedActor,
     @Param({ schema: idParamSchema }) params: IdParam,
   ) {
-    // Délégation.
+    // On passe la main au service.
     return this.lives.end(actor, params.id);
   }
 
@@ -183,7 +183,7 @@ export class AdminLivesController {
     @CurrentActor() actor: AuthenticatedActor,
     @Param({ schema: idParamSchema }) params: IdParam,
   ) {
-    // Délégation.
+    // On laisse le service faire le travail.
     return this.lives.cancel(actor, params.id);
   }
 }
@@ -207,7 +207,7 @@ function createProvider(env: Env): LiveProvider {
   return new FakeLiveProvider();
 }
 
-// Déclaration du module.
+// Le module lui-même.
 @Module({
   // Vignettes.
   imports: [MediaModule],

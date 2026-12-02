@@ -36,7 +36,7 @@ interface MfaUser {
 // Service MFA.
 @Injectable()
 export class MfaService {
-  // Dépendances injectées.
+  // Services injectés par NestJS.
   constructor(
     @Inject(ENV) private readonly env: Env,
     private readonly prisma: PrismaService,
@@ -137,7 +137,7 @@ export class MfaService {
         where: { id: actor.sessionId },
         data: { mfaVerified: true },
       });
-      // Trace.
+      // On note l’action dans l’audit.
       await this.audit.record(
         { action: 'mfa.activer', entityType: 'User', entityId: actor.id },
         tx,
@@ -167,7 +167,7 @@ export class MfaService {
         where: { userId: actor.id },
         data: { mfaVerified: false },
       });
-      // Trace.
+      // On note l’action dans l’audit.
       await this.audit.record(
         { action: 'mfa.desactiver', entityType: 'User', entityId: actor.id },
         tx,

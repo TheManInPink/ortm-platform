@@ -31,7 +31,7 @@ import { MediaModule } from '../media/media.module.js';
 // Service.
 import { BroadcastService } from './broadcast.service.js';
 
-// Type du paramètre « id ».
+// Type du paramètre id de l’URL.
 type IdParam = z.output<typeof idParamSchema>;
 // Paramètres d'un épisode.
 const episodeParamSchema = z.object({ id: idSchema, episodeId: idSchema });
@@ -40,7 +40,7 @@ const episodeParamSchema = z.object({ id: idSchema, episodeId: idSchema });
 @ApiTags('Journaux et émissions')
 @Controller()
 export class BroadcastController {
-  // Dépendance injectée.
+  // NestJS nous fournit le service.
   constructor(private readonly broadcast: BroadcastService) {}
 
   // Créneaux.
@@ -49,7 +49,7 @@ export class BroadcastController {
   @Header('cache-control', 'public, max-age=300')
   @ApiOperation({ summary: 'Créneaux des journaux télévisés' })
   slots() {
-    // Délégation.
+    // On passe la main au service.
     return this.broadcast.slots();
   }
 
@@ -59,21 +59,21 @@ export class BroadcastController {
   @Header('cache-control', 'public, max-age=60')
   @ApiOperation({ summary: 'Journaux par chaîne, créneau et date' })
   newscasts(@Query({ schema: newscastQuerySchema }) query: NewscastQuery) {
-    // Délégation.
+    // Le service s’en occupe.
     return this.broadcast.newscasts(query);
   }
 
-  // Création d'un journal.
+  // On crée un journal.
   @RequirePermissions('newscast:manage')
   @ApiBearerAuth()
   @Post('admin/newscasts')
   @ApiOperation({ summary: 'Créer une édition de journal' })
   createNewscast(@Body({ schema: newscastSchema }) body: NewscastInput) {
-    // Délégation.
+    // Le service s’en occupe.
     return this.broadcast.saveNewscast(null, body);
   }
 
-  // Modification d'un journal.
+  // On modifie un journal.
   @RequirePermissions('newscast:manage')
   @ApiBearerAuth()
   @Put('admin/newscasts/:id')
@@ -82,7 +82,7 @@ export class BroadcastController {
     @Param({ schema: idParamSchema }) params: IdParam,
     @Body({ schema: newscastSchema }) body: NewscastInput,
   ) {
-    // Délégation.
+    // Le service s’en occupe.
     return this.broadcast.saveNewscast(params.id, body);
   }
 
@@ -92,7 +92,7 @@ export class BroadcastController {
   @Header('cache-control', 'public, max-age=60')
   @ApiOperation({ summary: 'Émissions par chaîne, région ou sport' })
   programs(@Query({ schema: programQuerySchema }) query: ProgramQuery) {
-    // Délégation.
+    // Le service s’en occupe.
     return this.broadcast.programs(query);
   }
 
@@ -105,21 +105,21 @@ export class BroadcastController {
     @Param({ schema: slugParamSchema }) params: z.output<typeof slugParamSchema>,
     @Query({ schema: paginationSchema }) query: Pagination,
   ) {
-    // Délégation.
+    // On passe la main au service.
     return this.broadcast.program(params.slug, query);
   }
 
-  // Création d'une émission.
+  // On crée une émission.
   @RequirePermissions('program:manage')
   @ApiBearerAuth()
   @Post('admin/programs')
   @ApiOperation({ summary: 'Créer une émission' })
   createProgram(@Body({ schema: programSchema }) body: ProgramInput) {
-    // Délégation.
+    // On laisse le service faire le travail.
     return this.broadcast.saveProgram(null, body);
   }
 
-  // Modification d'une émission.
+  // On modifie une émission.
   @RequirePermissions('program:manage')
   @ApiBearerAuth()
   @Put('admin/programs/:id')
@@ -128,11 +128,11 @@ export class BroadcastController {
     @Param({ schema: idParamSchema }) params: IdParam,
     @Body({ schema: programSchema }) body: ProgramInput,
   ) {
-    // Délégation.
+    // On passe la main au service.
     return this.broadcast.saveProgram(params.id, body);
   }
 
-  // Création d'un épisode.
+  // On crée un épisode.
   @RequirePermissions('program:manage')
   @ApiBearerAuth()
   @Post('admin/programs/:id/episodes')
@@ -141,11 +141,11 @@ export class BroadcastController {
     @Param({ schema: idParamSchema }) params: IdParam,
     @Body({ schema: episodeSchema }) body: EpisodeInput,
   ) {
-    // Délégation.
+    // Le service s’en occupe.
     return this.broadcast.saveEpisode(params.id, null, body);
   }
 
-  // Modification d'un épisode.
+  // On modifie un épisode.
   @RequirePermissions('program:manage')
   @ApiBearerAuth()
   @Put('admin/programs/:id/episodes/:episodeId')
@@ -154,12 +154,12 @@ export class BroadcastController {
     @Param({ schema: episodeParamSchema }) params: z.output<typeof episodeParamSchema>,
     @Body({ schema: episodeSchema }) body: EpisodeInput,
   ) {
-    // Délégation.
+    // Tout se passe dans le service.
     return this.broadcast.saveEpisode(params.id, params.episodeId, body);
   }
 }
 
-// Déclaration du module.
+// On déclare le module.
 @Module({
   // Vignettes et sons.
   imports: [MediaModule],

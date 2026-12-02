@@ -31,7 +31,7 @@ const PRODUCTION = {
   YOUTUBE_REFRESH_TOKEN: 'c',
 };
 
-// Configuration.
+// Configuration de l’application.
 describe('configuration', () => {
   // Valeurs par défaut.
   it('accepte une configuration minimale de développement', () => {
@@ -194,7 +194,7 @@ describe('limites GraphQL', () => {
   });
 });
 
-// Erreurs.
+// Les erreurs qu’on peut renvoyer.
 describe('erreurs', () => {
   // Erreur imprévue.
   it('masque le détail d’une erreur interne', () => {

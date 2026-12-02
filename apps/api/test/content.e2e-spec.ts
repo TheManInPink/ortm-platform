@@ -5,22 +5,22 @@ import { LivesService } from '../src/modules/lives/lives.service.js';
 // Outils de test.
 import { Harness, type TestUser } from './harness.js';
 
-// Environnement.
+// L’environnement de test.
 let h: Harness;
-// Comptes.
+// Les comptes de test.
 let admin: TestUser, editor: TestUser, journalist: TestUser;
-// Démarrage unique.
+// On démarre l’application une seule fois.
 beforeAll(async () => {
   // Application.
   h = await Harness.start();
 });
 // Arrêt.
 afterAll(() => h?.stop());
-// Données neuves.
+// On repart de données propres.
 beforeEach(async () => {
   // Nettoyage.
   await h.reset();
-  // Comptes.
+  // Les comptes de test.
   admin = await h.user('ADMIN');
   editor = await h.user('EDITEUR');
   journalist = await h.user('JOURNALISTE');
@@ -106,13 +106,13 @@ describe('directs et replay obligatoire', () => {
       (await h.http.get(`/api/v1/lives/${live.slug}`)).body,
     ]);
     expect(stored).not.toContain(ingest.body.streamKey);
-    // Trace.
+    // On garde une trace dans le journal d’audit.
     expect(
       await h.prisma.client.auditLog.count({ where: { action: 'direct.cle_consultee' } }),
     ).toBe(1);
   });
 
-  // Délégation.
+  // On passe la main au service.
   it('permet à un compte habilité de gérer SES directs, pas ceux des autres', async () => {
     // Journaliste habilité.
     const operator = await h.user('JOURNALISTE', ['live:create', 'live:operate']);
@@ -136,7 +136,7 @@ describe('directs et replay obligatoire', () => {
     const { body: live } = await plan(admin).expect(201);
     const broadcast = h.provider.broadcasts.get(live.externalId);
     if (broadcast) broadcast.receiving = false;
-    // Refus.
+    // Sinon, c’est refusé.
     const refused = await h.as(admin).post(`/api/v1/admin/lives/${live.id}/start`).expect(409);
     expect(refused.body.code).toBe('FLUX_ABSENT');
   });
@@ -214,7 +214,7 @@ describe('directs et replay obligatoire', () => {
   });
 });
 
-// Médias.
+// Module des médias.
 describe('médias', () => {
   // Image.
   it('accepte une image réelle décrite et la sert avec des en-têtes sûrs', async () => {
@@ -285,7 +285,7 @@ describe('documents de la Direction', () => {
       .expect(201);
     // Tant qu'il est en brouillon, personne ne peut le télécharger.
     await h.http.get(`/api/v1/documents/${draft.id}/download`).expect(404);
-    // Publication.
+    // On publie.
     await h
       .as(admin)
       .put(`/api/v1/admin/documents/${draft.id}`)
@@ -368,7 +368,7 @@ describe('journaux et émissions', () => {
       .post('/api/v1/admin/newscasts')
       .send({ ...edition, provider: 'YOUTUBE', mediaRef: 'https://evil.example/v' })
       .expect(400);
-    // Publication.
+    // On publie.
     const payload = {
       ...edition,
       status: 'PUBLIE',
@@ -378,7 +378,7 @@ describe('journaux et émissions', () => {
     await h.as(editor).post('/api/v1/admin/newscasts').send(payload).expect(201);
     // Doublon créneau + jour.
     await h.as(editor).post('/api/v1/admin/newscasts').send(payload).expect(409);
-    // Filtres.
+    // Les filtres de la recherche.
     const total = async (query: string) =>
       (await h.http.get(`/api/v1/newscasts?${query}`).expect(200)).body.total;
     expect(await total('channel=ortm1&slot=jt-20h&date=2026-12-01')).toBe(1);
@@ -446,7 +446,7 @@ describe('site', () => {
 
   // Redirections.
   it('résout les anciennes adresses et refuse les boucles', async () => {
-    // Enregistrement.
+    // On enregistre.
     const save = (fromPath: string, toPath: string) =>
       h.as(admin).put('/api/v1/admin/redirects').send({ fromPath, toPath });
     await save('/ancien', '/nouveau').expect(200);
@@ -463,7 +463,7 @@ describe('site', () => {
   it('modifie le logo et refuse une clé inconnue', async () => {
     // Image.
     const { body: logo } = await upload(admin, PNG, 'logo.png', { altText: 'ORTM' }).expect(201);
-    // Modification.
+    // On modifie.
     await h
       .as(admin)
       .patch('/api/v1/admin/settings')
@@ -515,7 +515,7 @@ describe('GraphQL', () => {
     // Refus identique à REST.
     const refused = await move(editor, { action: 'PUBLIER', version: 3 });
     expect(refused.body.errors[0].extensions).toMatchObject({ code: 'INTERDIT', status: 403 });
-    // Publication.
+    // On publie.
     const published = await move(admin, { action: 'PUBLIER', version: 3 });
     expect(published.body.data.transitionArticle.status).toBe('PUBLIE');
     expect(published.body.data.transitionArticle.body).not.toContain('script');
@@ -533,7 +533,7 @@ describe('GraphQL', () => {
       response.body.errors?.[0]?.extensions?.code;
     // Anonyme.
     expect(code(await h.graphql('{ me { id } }'))).toBe('NON_AUTHENTIFIE');
-    // Validation.
+    // Validation des entrées.
     expect(code(await h.graphql('{ articles(pageSize: 5000) { total } }'))).toBe('VALIDATION');
     // Trop de champs racine.
     const aliases = Array.from({ length: 11 }, (_, i) => `a${i}: articles { total }`).join(' ');

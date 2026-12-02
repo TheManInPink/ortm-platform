@@ -1,4 +1,4 @@
-// Création du client Prisma 7 : la connexion passe par le pilote JavaScript « pg ».
+// On crée le client Prisma 7 : la connexion passe par le pilote JavaScript « pg ».
 
 // Adaptateur PostgreSQL officiel.
 import { PrismaPg } from '@prisma/adapter-pg';

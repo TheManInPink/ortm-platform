@@ -34,7 +34,7 @@ function cartouche({ texte, largeur, radio = false, taille = 44 }) {
   const h = 60;
   // Le texte commence après l'icône pour les radios.
   const debut = radio ? 58 : 16;
-  // Assemblage du SVG : les trois couches décalées donnent l'effet des bandes.
+  // On assemble le SVG : les trois couches décalées donnent l'effet des bandes.
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${largeur + 12} ${h}" role="img" aria-label="${texte}">
   <title>${texte} (logo provisoire)</title>
   <rect x="12" y="0" width="${largeur}" height="${h - 6}" rx="11" fill="${ROUGE}"/>

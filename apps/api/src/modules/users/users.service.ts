@@ -48,7 +48,7 @@ const USER_SELECT = {
 // Service des comptes.
 @Injectable()
 export class UsersService {
-  // Dépendances injectées.
+  // NestJS nous fournit ces services.
   constructor(
     @Inject(ENV) private readonly env: Env,
     private readonly prisma: PrismaService,
@@ -60,7 +60,7 @@ export class UsersService {
 
   // Liste paginée.
   async list(query: UserQuery) {
-    // Filtres.
+    // Les filtres de la recherche.
     const where: Prisma.UserWhereInput = {
       deletedAt: null,
       // Statut.
@@ -78,7 +78,7 @@ export class UsersService {
           }
         : {}),
     };
-    // Éléments et total.
+    // On lit la page et le total en même temps.
     const [items, total] = await Promise.all([
       this.prisma.client.user.findMany({
         where,
@@ -88,18 +88,18 @@ export class UsersService {
       }),
       this.prisma.client.user.count({ where }),
     ]);
-    // Page.
+    // On renvoie la page.
     return toPage(items, total, query);
   }
 
   // Détail d'un compte.
   async get(id: string) {
-    // Recherche.
+    // Recherche en base.
     const user = await this.prisma.client.user.findFirst({
       where: { id, deletedAt: null },
       select: USER_SELECT,
     });
-    // Absent.
+    // Rien trouvé.
     if (!user) throw notFound('Compte introuvable');
     // Compte.
     return user;
@@ -107,18 +107,18 @@ export class UsersService {
 
   // Charge un compte que l'acteur a le droit d'administrer.
   private async manageable(actor: AuthenticatedActor, id: string) {
-    // Recherche.
+    // On cherche en base.
     const user = await this.get(id);
     // Hiérarchie stricte (exclut aussi sa propre modification).
     if (!canManageRank(actor, user.role.rank))
       throw forbidden('Ce compte est de rang égal ou supérieur au vôtre', 'RANG_INSUFFISANT');
-    // Compte administrable.
+    // On charge un compte qu’on a le droit de gérer.
     return user;
   }
 
   // Charge un rôle que l'acteur a le droit d'attribuer.
   private async assignableRole(actor: AuthenticatedActor, code: string) {
-    // Recherche.
+    // On cherche en base.
     const role = await this.prisma.client.role.findUniqueOrThrow({
       where: { code },
       include: { permissions: true },
@@ -163,7 +163,7 @@ export class UsersService {
         },
         select: USER_SELECT,
       });
-      // Trace.
+      // On garde une trace dans le journal d’audit.
       await this.audit.record(
         {
           action: 'compte.creer',
@@ -184,7 +184,7 @@ export class UsersService {
 
   // Renvoie une invitation expirée.
   async reinvite(actor: AuthenticatedActor, id: string): Promise<void> {
-    // Compte administrable.
+    // On charge un compte qu’on a le droit de gérer.
     const user = await this.manageable(actor, id);
     // Seulement avant activation.
     if (user.status !== 'INVITE') throw conflict('Ce compte est déjà activé');
@@ -210,16 +210,16 @@ export class UsersService {
 
   // Modifie un compte.
   async update(actor: AuthenticatedActor, id: string, input: UpdateUserInput) {
-    // Compte administrable.
+    // On charge un compte qu’on a le droit de gérer.
     const user = await this.manageable(actor, id);
     // Nouveau rôle éventuel.
     const role = input.role ? await this.assignableRole(actor, input.role) : null;
     // Un compte invité s'active par son lien, pas par un formulaire.
     if (input.status === 'ACTIF' && user.status === 'INVITE')
       throw badRequest('Un compte invité s’active par son lien', 'COMPTE_INVITE');
-    // Enregistrement.
+    // Écriture en base.
     return this.prisma.transaction(async (tx) => {
-      // Mise à jour des seuls champs fournis.
+      // On met à jour les seuls champs fournis.
       const updated = await tx.user.update({
         where: { id },
         data: {
@@ -261,7 +261,7 @@ export class UsersService {
 
   // Remplace les permissions individuelles.
   async setPermissions(actor: AuthenticatedActor, id: string, input: UserPermissionsInput) {
-    // Compte administrable.
+    // On charge un compte qu’on a le droit de gérer.
     const user = await this.manageable(actor, id);
     // Permissions actuelles.
     const before = new Set(user.grants.map((grant) => grant.permissionCode as PermissionCode));
@@ -269,7 +269,7 @@ export class UsersService {
     const after = new Set(input.grants.map((grant) => grant.permission));
     // Ajouter ET retirer exigent de détenir la permission concernée.
     this.assertGrantable(actor, [...before.symmetricDifference(after)]);
-    // Enregistrement.
+    // Écriture en base.
     await this.prisma.transaction(async (tx) => {
       // Retire l'ancienne liste.
       await tx.userPermission.deleteMany({ where: { userId: id } });
@@ -284,7 +284,7 @@ export class UsersService {
           }),
         ),
       });
-      // Trace.
+      // On garde une trace dans le journal d’audit.
       await this.audit.record(
         {
           action: 'compte.permissions',
@@ -301,9 +301,9 @@ export class UsersService {
 
   // Suppression logique : l'historique et les signatures sont conservés.
   async remove(actor: AuthenticatedActor, id: string): Promise<void> {
-    // Compte administrable.
+    // On charge un compte qu’on a le droit de gérer.
     await this.manageable(actor, id);
-    // Enregistrement.
+    // Écriture en base.
     await this.prisma.transaction(async (tx) => {
       // Retire l'accès.
       await tx.user.update({
@@ -315,7 +315,7 @@ export class UsersService {
         where: { userId: id, revokedAt: null },
         data: { revokedAt: new Date(), revokeReason: 'COMPTE_SUPPRIME' },
       });
-      // Trace.
+      // On garde une trace dans le journal d’audit.
       await this.audit.record({ action: 'compte.supprimer', entityType: 'User', entityId: id }, tx);
     });
   }
@@ -341,7 +341,7 @@ export class UsersService {
       where: { code },
       include: { permissions: true },
     });
-    // Absent.
+    // S’il n’existe pas, on s’arrête là.
     if (!role) throw notFound('Rôle introuvable');
     // Le rôle Super-Admin n'est pas modifiable, ni un rôle de rang supérieur ou égal.
     if (!canManageRank(actor, role.rank))
@@ -351,7 +351,7 @@ export class UsersService {
       throw forbidden('role:manage est réservé au Super-Admin', 'ELEVATION_INTERDITE');
     // Pas plus de droits que l'on n'en possède.
     this.assertGrantable(actor, permissions);
-    // Enregistrement.
+    // Écriture en base.
     await this.prisma.transaction(async (tx) => {
       // Retire l'ancienne liste.
       await tx.rolePermission.deleteMany({ where: { roleId: role.id } });
@@ -362,7 +362,7 @@ export class UsersService {
           permissionCode,
         })),
       });
-      // Trace.
+      // On garde une trace dans le journal d’audit.
       await this.audit.record(
         {
           action: 'role.permissions',
@@ -408,7 +408,7 @@ export class UsersService {
       });
       // Identifiant d'un rôle.
       const roleId = (code: string) => {
-        // Recherche.
+        // Recherche en base.
         const role = roles.find((item) => item.code === code);
         // Base mal initialisée.
         if (!role) throw new Error(`Rôle ${code} absent`);
@@ -430,7 +430,7 @@ export class UsersService {
         where: { userId: { in: [actor.id, target.id] }, revokedAt: null },
         data: { revokedAt: new Date(), revokeReason: 'TRANSFERT_SUPER_ADMIN' },
       });
-      // Trace.
+      // On note l’action dans l’audit.
       await this.audit.record(
         { action: 'superadmin.transferer', entityType: 'User', entityId: target.id },
         tx,

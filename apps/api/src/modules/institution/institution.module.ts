@@ -42,7 +42,7 @@ import { MediaModule } from '../media/media.module.js';
 // Service.
 import { InstitutionService } from './institution.service.js';
 
-// Type du paramètre « id ».
+// Type du paramètre id de l’URL.
 type IdParam = z.output<typeof idParamSchema>;
 // Type du paramètre « slug ».
 type SlugParam = z.output<typeof slugParamSchema>;
@@ -65,7 +65,7 @@ function download(response: Response, asset: MediaAsset): void {
 @ApiTags('Communiqués et documents')
 @Controller()
 export class InstitutionController {
-  // Dépendance injectée.
+  // NestJS nous fournit le service.
   constructor(private readonly institution: InstitutionService) {}
 
   // Communiqués.
@@ -74,7 +74,7 @@ export class InstitutionController {
   @Header('cache-control', 'public, max-age=60')
   @ApiOperation({ summary: 'Communiqués par jour, mois et année' })
   communiques(@Query({ schema: communiqueQuerySchema }) query: CommuniqueQuery) {
-    // Délégation.
+    // On laisse le service faire le travail.
     return this.institution.communiques(query);
   }
 
@@ -84,7 +84,7 @@ export class InstitutionController {
   @Header('cache-control', 'public, max-age=300')
   @ApiOperation({ summary: 'Années et mois disponibles' })
   archive() {
-    // Délégation.
+    // On passe la main au service.
     return this.institution.communiqueArchive();
   }
 
@@ -94,7 +94,7 @@ export class InstitutionController {
   @Header('cache-control', 'public, max-age=60')
   @ApiOperation({ summary: 'Lire un communiqué' })
   communique(@Param({ schema: slugParamSchema }) params: SlugParam) {
-    // Délégation.
+    // Tout se passe dans le service.
     return this.institution.communique(params.slug);
   }
 
@@ -110,21 +110,21 @@ export class InstitutionController {
     const { asset, stream } = await this.institution.communiqueFile(params.slug);
     // En-têtes.
     download(response, asset);
-    // Flux.
+    // On envoie le fichier en flux.
     return new StreamableFile(stream, { type: asset.mimeType, length: asset.sizeBytes });
   }
 
-  // Création d'un communiqué.
+  // On crée un communiqué.
   @RequirePermissions('communique:manage')
   @ApiBearerAuth()
   @Post('admin/communiques')
   @ApiOperation({ summary: 'Créer un communiqué' })
   createCommunique(@Body({ schema: communiqueSchema }) body: CommuniqueInput) {
-    // Délégation.
+    // Le service s’en occupe.
     return this.institution.saveCommunique(null, body);
   }
 
-  // Modification d'un communiqué.
+  // On modifie un communiqué.
   @RequirePermissions('communique:manage')
   @ApiBearerAuth()
   @Put('admin/communiques/:id')
@@ -133,7 +133,7 @@ export class InstitutionController {
     @Param({ schema: idParamSchema }) params: IdParam,
     @Body({ schema: communiqueSchema }) body: CommuniqueInput,
   ) {
-    // Délégation.
+    // Tout se passe dans le service.
     return this.institution.saveCommunique(params.id, body);
   }
 
@@ -143,7 +143,7 @@ export class InstitutionController {
   @Header('cache-control', 'public, max-age=60')
   @ApiOperation({ summary: 'Documents publiés par type, année, région et filière' })
   documents(@Query({ schema: documentQuerySchema }) query: DocumentQuery) {
-    // Délégation.
+    // On passe la main au service.
     return this.institution.documents(query);
   }
 
@@ -159,21 +159,21 @@ export class InstitutionController {
     const { asset, stream } = await this.institution.documentFile(params.id);
     // En-têtes.
     download(response, asset);
-    // Flux.
+    // On envoie le fichier en flux.
     return new StreamableFile(stream, { type: asset.mimeType, length: asset.sizeBytes });
   }
 
-  // Création d'un document.
+  // On crée un document.
   @RequirePermissions('document:manage')
   @ApiBearerAuth()
   @Post('admin/documents')
   @ApiOperation({ summary: 'Créer un document' })
   createDocument(@Body({ schema: documentSchema }) body: DocumentInput) {
-    // Délégation.
+    // Le service s’en occupe.
     return this.institution.saveDocument(null, body);
   }
 
-  // Modification d'un document.
+  // On modifie un document.
   @RequirePermissions('document:manage')
   @ApiBearerAuth()
   @Put('admin/documents/:id')
@@ -182,12 +182,12 @@ export class InstitutionController {
     @Param({ schema: idParamSchema }) params: IdParam,
     @Body({ schema: documentSchema }) body: DocumentInput,
   ) {
-    // Délégation.
+    // On laisse le service faire le travail.
     return this.institution.saveDocument(params.id, body);
   }
 }
 
-// Déclaration du module.
+// Le module lui-même.
 @Module({
   // Pièces jointes.
   imports: [MediaModule],

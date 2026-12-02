@@ -28,7 +28,7 @@ const PUBLIC_KEYS = [
 // Service des paramètres.
 @Injectable()
 export class SettingsService {
-  // Dépendances injectées.
+  // NestJS nous fournit ces services.
   constructor(
     @Inject(ENV) private readonly env: Env,
     private readonly prisma: PrismaService,
@@ -37,7 +37,7 @@ export class SettingsService {
 
   // Tous les paramètres.
   async all(): Promise<Record<string, unknown>> {
-    // Lecture.
+    // On lit.
     const rows = await this.prisma.client.setting.findMany({ orderBy: { key: 'asc' } });
     // Désencapsule les valeurs.
     return Object.fromEntries(
@@ -47,7 +47,7 @@ export class SettingsService {
 
   // Paramètres publics, avec les adresses complètes des images.
   async publicSettings() {
-    // Lecture.
+    // On lit.
     const all = await this.all();
     // Filtre les clés publiques.
     const visible = Object.fromEntries(
@@ -56,7 +56,7 @@ export class SettingsService {
     // Adresse d'une image.
     const url = (id: unknown) =>
       typeof id === 'string' ? `${this.env.PUBLIC_API_URL}/api/v1/media/${id}/content` : null;
-    // Résultat.
+    // On retourne ce qu’on a obtenu.
     return {
       ...visible,
       'site.logoUrl': url(all['site.logoMediaId']),
@@ -84,7 +84,7 @@ export class SettingsService {
     );
     // Elles doivent exister, être publiques et être des images.
     if (mediaIds.length > 0) {
-      // Vérification.
+      // On vérifie.
       const count = await this.prisma.client.mediaAsset.count({
         where: {
           id: { in: mediaIds },
@@ -97,7 +97,7 @@ export class SettingsService {
       if (count !== new Set(mediaIds).size)
         throw badRequest('Image introuvable ou non publique', 'MEDIA_INVALIDE');
     }
-    // Enregistrement atomique.
+    // Une transaction : tout passe ou rien ne passe.
     await this.prisma.transaction(async (tx) => {
       // Chaque clé fournie.
       for (const [key, value] of Object.entries(input))
@@ -106,7 +106,7 @@ export class SettingsService {
           create: { key, value: { value: value ?? null } },
           update: { value: { value: value ?? null } },
         });
-      // Trace.
+      // On garde une trace dans le journal d’audit.
       await this.audit.record(
         {
           action: 'parametres.modifier',

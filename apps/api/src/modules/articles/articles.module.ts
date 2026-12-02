@@ -10,7 +10,7 @@ import { AdminArticlesController, PublicArticlesController } from './articles.co
 // Service.
 import { ArticlesService } from './articles.service.js';
 
-// Déclaration du module.
+// Le module lui-même.
 @Module({
   // Illustrations et règles éditoriales.
   imports: [MediaModule, SettingsModule],

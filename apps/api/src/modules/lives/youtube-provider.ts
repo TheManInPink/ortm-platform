@@ -71,7 +71,7 @@ interface Video {
   status?: { uploadStatus?: string; privacyStatus?: string; embeddable?: boolean };
 }
 
-// Traduction des statuts YouTube.
+// On traduit les statuts YouTube.
 const PHASES: Record<string, BroadcastPhase> = {
   created: 'pret',
   ready: 'pret',
@@ -147,7 +147,7 @@ export class YouTubeLiveProvider implements LiveProvider {
     });
     // Suppression sans contenu.
     if (response.status === 204) return undefined as T;
-    // Succès.
+    // Tout s’est bien passé.
     if (response.ok) return (await response.json()) as T;
     // Motif technique fourni par YouTube.
     const payload = (await response.json().catch(() => ({}))) as {
@@ -223,17 +223,17 @@ export class YouTubeLiveProvider implements LiveProvider {
 
   // Lit un flux.
   private async stream(id: string, part: string): Promise<Stream> {
-    // Appel.
+    // On fait l’appel.
     const data = await this.call<ListResponse<Stream>>('GET', 'liveStreams', { part, id });
-    // Absent.
+    // S’il n’existe pas, on s’arrête là.
     if (!data.items?.[0]) throw badGateway('Flux YouTube introuvable', 'YOUTUBE_FLUX');
-    // Flux.
+    // On envoie le fichier en flux.
     return data.items[0];
   }
 
   // Paramètres d'envoi, lus à la demande et jamais enregistrés.
   async ingest(ref: BroadcastRef): Promise<IngestInfo> {
-    // Lecture.
+    // On lit.
     const info = (await this.stream(ref.streamId, 'cdn')).cdn?.ingestionInfo;
     // Adresse chiffrée de préférence.
     const serverUrl = info?.rtmpsIngestionAddress ?? info?.ingestionAddress;
@@ -246,13 +246,13 @@ export class YouTubeLiveProvider implements LiveProvider {
 
   // Réception d'images.
   async isReceiving(ref: BroadcastRef): Promise<boolean> {
-    // Lecture.
+    // On lit.
     return (await this.stream(ref.streamId, 'status')).status?.streamStatus === 'active';
   }
 
   // Change l'étape d'un direct.
   private async transition(id: string, broadcastStatus: string): Promise<void> {
-    // Appel.
+    // On fait l’appel.
     await this.call('POST', 'liveBroadcasts/transition', {
       part: 'status',
       id,
@@ -303,7 +303,7 @@ export class YouTubeLiveProvider implements LiveProvider {
       return { phase: 'absent', startedAt: null, endedAt: null, replayReady: false };
     // Convertit une date facultative.
     const date = (value?: string) => (value ? new Date(value) : null);
-    // Résultat.
+    // On retourne ce qu’on a obtenu.
     return {
       // Une vidéo sans direct est forcément une archive.
       phase: PHASES[broadcast?.status?.lifeCycleStatus ?? 'complete'] ?? 'pret',

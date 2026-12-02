@@ -129,7 +129,7 @@ export class FakeLiveProvider implements LiveProvider {
 
   // Abandon.
   async cancel(externalId: string): Promise<void> {
-    // Suppression.
+    // On supprime.
     this.broadcasts.delete(externalId);
   }
 

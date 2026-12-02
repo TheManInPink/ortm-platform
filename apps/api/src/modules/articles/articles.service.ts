@@ -72,7 +72,7 @@ export function publicArticleWhere(now = new Date()): Prisma.ArticleWhereInput {
 // Service des articles.
 @Injectable()
 export class ArticlesService {
-  // Dépendances injectées.
+  // Services injectés par NestJS.
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
@@ -80,9 +80,7 @@ export class ArticlesService {
     private readonly settings: SettingsService,
   ) {}
 
-  // -------------------------------------------------------------------------------------
   // Représentations
-  // -------------------------------------------------------------------------------------
 
   // Résumé public : aucun champ interne.
   toSummary(article: PublicRow) {
@@ -139,9 +137,7 @@ export class ArticlesService {
     };
   }
 
-  // -------------------------------------------------------------------------------------
   // Consultation publique
-  // -------------------------------------------------------------------------------------
 
   // Identifiants correspondant à une recherche en français, sans accents obligatoires.
   private async searchIds(q: string): Promise<string[]> {
@@ -197,7 +193,7 @@ export class ArticlesService {
     const orderBy: Prisma.ArticleOrderByWithRelationInput[] = query.featured
       ? [{ featuredRank: 'desc' }, { publishedAt: 'desc' }]
       : [{ publishedAt: 'desc' }, { id: 'desc' }];
-    // Éléments et total.
+    // La page demandée et le nombre total.
     const [rows, total] = await Promise.all([
       this.prisma.client.article.findMany({
         where,
@@ -207,7 +203,7 @@ export class ArticlesService {
       }),
       this.prisma.client.article.count({ where }),
     ]);
-    // Page.
+    // Page de résultats.
     return toPage(
       rows.map((row) => this.toSummary(row)),
       total,
@@ -243,7 +239,7 @@ export class ArticlesService {
       take: 4,
       include: PUBLIC_INCLUDE,
     });
-    // Résultat.
+    // On renvoie le résultat.
     return {
       ...this.toSummary(article),
       body: article.body,
@@ -251,9 +247,7 @@ export class ArticlesService {
     };
   }
 
-  // -------------------------------------------------------------------------------------
   // Back-office
-  // -------------------------------------------------------------------------------------
 
   // Filtre limitant un journaliste à ses propres articles.
   private visibleWhere(actor: AuthenticatedActor): Prisma.ArticleWhereInput {
@@ -277,7 +271,7 @@ export class ArticlesService {
         query.q ? { id: { in: await this.searchIds(query.q) } } : {},
       ],
     };
-    // Éléments et total.
+    // La page demandée et le nombre total.
     const [rows, total] = await Promise.all([
       this.prisma.client.article.findMany({
         where,
@@ -287,7 +281,7 @@ export class ArticlesService {
       }),
       this.prisma.client.article.count({ where }),
     ]);
-    // Page.
+    // On renvoie la page.
     return toPage(
       rows.map((row) => this.toAdmin(row)),
       total,
@@ -310,7 +304,7 @@ export class ArticlesService {
 
   // Détail du back-office (sert aussi d'aperçu).
   async getAdmin(actor: AuthenticatedActor, id: string) {
-    // Chargement contrôlé.
+    // Lecture avec contrôle des droits.
     return this.toAdmin(await this.load(actor, id));
   }
 
@@ -379,7 +373,7 @@ export class ArticlesService {
     };
     // Identifiant d'URL.
     const slug = await this.uniqueSlug(title);
-    // Enregistrement atomique.
+    // Une transaction : tout passe ou rien ne passe.
     const id = await this.prisma.transaction(async (tx) => {
       // Article.
       const article = await tx.article.create({
@@ -398,7 +392,7 @@ export class ArticlesService {
           revisions: { create: { ...content, version: 1, editorId: actor.id } },
         },
       });
-      // Trace.
+      // On note l’action dans l’audit.
       await this.audit.record(
         { action: 'article.creer', entityType: 'Article', entityId: article.id },
         tx,
@@ -437,7 +431,7 @@ export class ArticlesService {
 
   // Modifie un article ; l'auteur d'origine est conservé.
   async update(actor: AuthenticatedActor, id: string, input: UpdateArticleInput) {
-    // Chargement contrôlé.
+    // Lecture avec contrôle des droits.
     const article = await this.load(actor, id);
     // Droit de modification.
     this.assertEditable(actor, article);
@@ -457,7 +451,7 @@ export class ArticlesService {
       article.publishedAt || content.title === article.title
         ? article.slug
         : await this.uniqueSlug(content.title, id);
-    // Enregistrement atomique.
+    // Une transaction : tout passe ou rien ne passe.
     await this.prisma.transaction(async (tx) => {
       // Verrouillage optimiste : la version ET le statut doivent être inchangés.
       const { count } = await tx.article.updateMany({
@@ -496,7 +490,7 @@ export class ArticlesService {
           editorId: actor.id,
         },
       });
-      // Trace.
+      // On garde une trace dans le journal d’audit.
       await this.audit.record(
         {
           action: 'article.modifier',
@@ -522,7 +516,7 @@ export class ArticlesService {
 
   // Applique une action éditoriale.
   async transition(actor: AuthenticatedActor, id: string, input: ArticleTransitionInput) {
-    // Chargement contrôlé.
+    // Lecture avec contrôle des droits.
     const article = await this.load(actor, id);
     // Règle de l'action.
     const rule = EDITORIAL_TRANSITIONS[input.action];
@@ -559,7 +553,7 @@ export class ArticlesService {
       throw badRequest('La date de publication doit être future', 'DATE_PASSEE', [
         { field: 'scheduledAt', message: 'Choisissez une date future' },
       ]);
-    // Enregistrement atomique.
+    // Tout est écrit dans une seule transaction.
     await this.prisma.transaction(async (tx) => {
       // Verrouillage optimiste.
       const { count } = await tx.article.updateMany({
@@ -583,7 +577,7 @@ export class ArticlesService {
             comment: cleanText(input.comment ?? ''),
           },
         });
-      // Trace.
+      // On garde une trace dans le journal d’audit.
       await this.audit.record(
         {
           action: `article.${input.action.toLowerCase()}`,
@@ -676,9 +670,9 @@ export class ArticlesService {
 
   // Met à la une (ou retire) un article publié ; indépendant du statut.
   async feature(actor: AuthenticatedActor, id: string, input: FeatureArticleInput) {
-    // Chargement contrôlé.
+    // On charge l’article en vérifiant les droits.
     await this.load(actor, id);
-    // Enregistrement atomique.
+    // Tout est écrit dans une seule transaction.
     await this.prisma.transaction(async (tx) => {
       // Seul un article publié peut être à la une.
       const { count } = await tx.article.updateMany({
@@ -696,7 +690,7 @@ export class ArticlesService {
       // Statut inadapté.
       if (count === 0)
         throw conflict('Seul un article publié peut être à la une', 'UNE_IMPOSSIBLE');
-      // Trace.
+      // On garde une trace dans le journal d’audit.
       await this.audit.record(
         {
           action: input.featured ? 'article.une' : 'article.retirer_une',
@@ -713,16 +707,16 @@ export class ArticlesService {
 
   // Suppression logique.
   async remove(actor: AuthenticatedActor, id: string): Promise<void> {
-    // Chargement contrôlé.
+    // On charge l’article en vérifiant les droits.
     await this.load(actor, id);
-    // Enregistrement atomique.
+    // Une transaction : tout passe ou rien ne passe.
     await this.prisma.transaction(async (tx) => {
       // L'article quitte aussi la une.
       await tx.article.update({
         where: { id },
         data: { deletedAt: new Date(), isFeatured: false, version: { increment: 1 } },
       });
-      // Trace.
+      // On garde une trace dans le journal d’audit.
       await this.audit.record(
         { action: 'article.supprimer', entityType: 'Article', entityId: id },
         tx,

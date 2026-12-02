@@ -36,7 +36,7 @@ const STRICT = { default: { limit: 10, ttl: 60_000 } };
 @ApiTags('Authentification')
 @Controller('auth')
 export class AuthController {
-  // Dépendances injectées.
+  // Services injectés par NestJS.
   constructor(
     private readonly auth: AuthService,
     private readonly mfa: MfaService,
@@ -50,7 +50,7 @@ export class AuthController {
   @Header('cache-control', 'no-store')
   @ApiOperation({ summary: 'Se connecter par adresse électronique ou nom d’utilisateur' })
   login(@Body({ schema: loginSchema }) body: LoginInput) {
-    // Délégation.
+    // On passe la main au service.
     return this.auth.login(body);
   }
 
@@ -62,7 +62,7 @@ export class AuthController {
   @Header('cache-control', 'no-store')
   @ApiOperation({ summary: 'Renouveler les jetons (usage unique, rotation)' })
   refresh(@Body({ schema: refreshSchema }) body: z.output<typeof refreshSchema>) {
-    // Délégation.
+    // Tout se passe dans le service.
     return this.auth.refresh(body.refreshToken);
   }
 
@@ -73,7 +73,7 @@ export class AuthController {
   @HttpCode(204)
   @ApiOperation({ summary: 'Fermer la session courante' })
   async logout(@CurrentActor() actor: AuthenticatedActor): Promise<void> {
-    // Délégation.
+    // On passe la main au service.
     await this.auth.logout(actor);
   }
 
@@ -99,7 +99,7 @@ export class AuthController {
     @CurrentActor() actor: AuthenticatedActor,
     @Body({ schema: changePasswordSchema }) body: z.output<typeof changePasswordSchema>,
   ): Promise<void> {
-    // Délégation.
+    // Tout se passe dans le service.
     await this.auth.changePassword(actor, body.currentPassword, body.newPassword);
   }
 
@@ -112,7 +112,7 @@ export class AuthController {
   async forgot(
     @Body({ schema: forgotPasswordSchema }) body: z.output<typeof forgotPasswordSchema>,
   ) {
-    // Délégation.
+    // Le service s’en occupe.
     await this.auth.forgotPassword(body.email);
     // Réponse identique que le compte existe ou non.
     return { message: 'Si un compte existe, un courriel vient d’être envoyé.' };
@@ -127,7 +127,7 @@ export class AuthController {
   async reset(
     @Body({ schema: resetPasswordSchema }) body: z.output<typeof resetPasswordSchema>,
   ): Promise<void> {
-    // Délégation.
+    // Tout se passe dans le service.
     await this.auth.resetPassword(body.token, body.newPassword);
   }
 
@@ -137,11 +137,11 @@ export class AuthController {
   @Get('sessions')
   @ApiOperation({ summary: 'Lister ses sessions ouvertes' })
   sessions(@CurrentActor() actor: AuthenticatedActor) {
-    // Délégation.
+    // Le service s’en occupe.
     return this.auth.sessions(actor);
   }
 
-  // Fermeture d'une session.
+  // On ferme une session.
   @AccountSetup()
   @ApiBearerAuth()
   @Delete('sessions/:id')
@@ -151,7 +151,7 @@ export class AuthController {
     @CurrentActor() actor: AuthenticatedActor,
     @Param({ schema: idParamSchema }) params: z.output<typeof idParamSchema>,
   ): Promise<void> {
-    // Délégation.
+    // On passe la main au service.
     await this.auth.revokeOwnSession(actor, params.id);
   }
 
@@ -161,11 +161,11 @@ export class AuthController {
   @Get('login-history')
   @ApiOperation({ summary: 'Historique de ses connexions' })
   history(@CurrentActor() actor: AuthenticatedActor) {
-    // Délégation.
+    // Le service s’en occupe.
     return this.auth.loginHistory(actor);
   }
 
-  // Préparation de la MFA.
+  // On prépare la MFA.
   @AccountSetup()
   @ApiBearerAuth()
   @Post('mfa/setup')
@@ -173,11 +173,11 @@ export class AuthController {
   @Header('cache-control', 'no-store')
   @ApiOperation({ summary: 'Préparer la double authentification' })
   setupMfa(@CurrentActor() actor: AuthenticatedActor) {
-    // Délégation.
+    // On passe la main au service.
     return this.mfa.setup(actor);
   }
 
-  // Activation de la MFA.
+  // On active la MFA.
   @AccountSetup()
   @ApiBearerAuth()
   @Throttle(STRICT)
@@ -189,11 +189,11 @@ export class AuthController {
     @CurrentActor() actor: AuthenticatedActor,
     @Body({ schema: otpSchema }) body: z.output<typeof otpSchema>,
   ) {
-    // Délégation.
+    // Le service s’en occupe.
     return this.mfa.enable(actor, body.otp);
   }
 
-  // Désactivation de la MFA.
+  // On désactive la MFA.
   @AccountSetup()
   @ApiBearerAuth()
   @Throttle(STRICT)
@@ -204,7 +204,7 @@ export class AuthController {
     @CurrentActor() actor: AuthenticatedActor,
     @Body({ schema: reauthSchema }) body: z.output<typeof reauthSchema>,
   ): Promise<void> {
-    // Délégation.
+    // Tout se passe dans le service.
     await this.mfa.disable(actor, body.password, body.otp);
   }
 }

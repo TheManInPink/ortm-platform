@@ -53,7 +53,7 @@ export interface TokenPair {
 // Service d'authentification.
 @Injectable()
 export class AuthService {
-  // Dépendances injectées.
+  // Services injectés par NestJS.
   constructor(
     @Inject(ENV) private readonly env: Env,
     private readonly prisma: PrismaService,
@@ -66,7 +66,7 @@ export class AuthService {
 
   // Connexion par adresse électronique ou nom d'utilisateur.
   async login(input: LoginInput): Promise<TokenPair> {
-    // Recherche du compte.
+    // On cherche le compte.
     const user = await this.prisma.client.user.findFirst({
       where: {
         OR: [{ email: input.identifier }, { username: input.identifier }],
@@ -84,7 +84,7 @@ export class AuthService {
     if (!passwordOk) {
       // Compte l'échec.
       await this.countFailure(user.id);
-      // Refus.
+      // On refuse.
       return this.refuse(user.id, 'MOT_DE_PASSE');
     }
     // Compte non actif.
@@ -93,11 +93,11 @@ export class AuthService {
     if (user.mfaEnabled) {
       // Le code n'est demandé qu'après un mot de passe correct.
       if (!input.otp) throw unauthorized('Code de vérification requis', 'MFA_REQUISE');
-      // Vérification.
+      // On vérifie.
       if (!(await this.mfa.verifyAny(user, input.otp))) {
         // Un code faux compte comme un échec.
         await this.countFailure(user.id);
-        // Refus.
+        // Sinon, c’est refusé.
         return this.refuse(user.id, 'MFA');
       }
     }
@@ -146,7 +146,7 @@ export class AuthService {
   ): Promise<void> {
     // Contexte courant.
     const context = currentContext();
-    // Écriture.
+    // On écrit en base.
     await this.prisma.client.loginEvent.create({
       data: {
         userId,
@@ -196,7 +196,7 @@ export class AuthService {
     // Format de la session.
     if (!/^[0-9a-f-]{36}$/.test(sessionId) || !secret)
       throw unauthorized('Session invalide', 'SESSION_INVALIDE');
-    // Recherche.
+    // Recherche en base.
     const session = await this.prisma.client.session.findUnique({
       where: { id: sessionId },
       include: { user: { select: { status: true, deletedAt: true } } },
@@ -225,7 +225,7 @@ export class AuthService {
           rotatedAt: new Date(),
         },
       });
-      // Succès.
+      // Tout s’est bien passé.
       if (count === 1) return this.pair(session.userId, sessionId, next);
       // Un autre appel vient de renouveler : le client doit utiliser ses nouveaux jetons.
       throw conflict('Renouvellement déjà en cours', 'RENOUVELLEMENT_SIMULTANE');
@@ -238,14 +238,14 @@ export class AuthService {
       throw conflict('Renouvellement déjà en cours', 'RENOUVELLEMENT_SIMULTANE');
     // Jeton ancien ou inconnu : vol probable, la session est fermée.
     await this.revokeSession(sessionId, 'REUTILISATION');
-    // Trace.
+    // On garde une trace dans le journal d’audit.
     await this.audit.record({
       action: 'session.reutilisation',
       entityType: 'Session',
       entityId: sessionId,
       actorId: session.userId,
     });
-    // Refus.
+    // Sinon, c’est refusé.
     throw unauthorized('Session invalide', 'SESSION_INVALIDE');
   }
 
@@ -338,7 +338,7 @@ export class AuthService {
     this.passwords.assertStrong(newPassword, [actor.username, actor.displayName]);
     // Empreinte.
     const passwordHash = await this.passwords.hash(newPassword);
-    // Enregistrement atomique.
+    // Tout est écrit dans une seule transaction.
     await this.prisma.transaction(async (tx) => {
       // Nouveau mot de passe.
       await tx.user.update({
@@ -352,7 +352,7 @@ export class AuthService {
       });
       // Invalide les liens de réinitialisation en attente.
       await tx.passwordToken.deleteMany({ where: { userId: actor.id, usedAt: null } });
-      // Trace.
+      // Trace dans le journal d’audit.
       await this.audit.record(
         { action: 'motdepasse.changer', entityType: 'User', entityId: actor.id },
         tx,
@@ -417,7 +417,7 @@ export class AuthService {
     this.passwords.assertStrong(newPassword, [record.user.username, record.user.displayName]);
     // Empreinte.
     const passwordHash = await this.passwords.hash(newPassword);
-    // Enregistrement atomique.
+    // Une transaction : tout passe ou rien ne passe.
     await this.prisma.transaction(async (tx) => {
       // Consommation unique du jeton.
       const { count } = await tx.passwordToken.updateMany({
@@ -442,7 +442,7 @@ export class AuthService {
         where: { userId: record.userId, revokedAt: null },
         data: { revokedAt: new Date(), revokeReason: 'MOT_DE_PASSE_REINITIALISE' },
       });
-      // Trace.
+      // On garde une trace dans le journal d’audit.
       await this.audit.record(
         {
           action: 'motdepasse.reinitialiser',

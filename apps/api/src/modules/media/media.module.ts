@@ -39,14 +39,14 @@ import {
 // Service.
 import { MAX_UPLOAD_BYTES, MediaService } from './media.service.js';
 
-// Type du paramètre « id ».
+// Type du paramètre id de l’URL.
 type IdParam = z.output<typeof idParamSchema>;
 
 // Contrôleur des médias.
 @ApiTags('Médias')
 @Controller()
 export class MediaController {
-  // Dépendance injectée.
+  // NestJS nous fournit le service.
   constructor(private readonly media: MediaService) {}
 
   // Contenu d'un média public.
@@ -94,7 +94,7 @@ export class MediaController {
     @UploadedFile() file: Express.Multer.File | undefined,
     @Body({ schema: mediaMetaSchema }) meta: z.output<typeof mediaMetaSchema>,
   ) {
-    // Délégation.
+    // On laisse le service faire le travail.
     return this.media.upload(actor, file, meta);
   }
 
@@ -108,12 +108,12 @@ export class MediaController {
     @CurrentActor() actor: AuthenticatedActor,
     @Param({ schema: idParamSchema }) params: IdParam,
   ): Promise<void> {
-    // Délégation.
+    // Le service s’en occupe.
     await this.media.remove(actor, params.id);
   }
 }
 
-// Déclaration du module.
+// Le module lui-même.
 @Module({
   // Points d'accès.
   controllers: [MediaController],

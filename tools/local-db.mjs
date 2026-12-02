@@ -91,7 +91,7 @@ function init() {
   const pwFile = join(localDir, '.pgpw');
   // Écriture restreinte au propriétaire.
   writeFileSync(pwFile, password, { mode: 0o600 });
-  // Création du cluster : UTF-8, collation française ICU, authentification SCRAM.
+  // On crée le cluster : UTF-8, collation française ICU, authentification SCRAM.
   const result = run('initdb', [
     // Dossier de données.
     '-D',
