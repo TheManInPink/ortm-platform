@@ -74,10 +74,11 @@ export class PublicResolver {
     @Args('q', { type: () => String, nullable: true }) q?: string,
     @Args('category', { type: () => String, nullable: true }) category?: string,
     @Args('region', { type: () => String, nullable: true }) region?: string,
+    @Args('sort', { type: () => String, nullable: true }) sort?: string,
   ) {
     // Même validation que REST.
     return this.articles.listPublic(
-      validate(articleQuerySchema, compact({ page, pageSize, q, category, region })),
+      validate(articleQuerySchema, compact({ page, pageSize, q, category, region, sort })),
     );
   }
 
@@ -121,9 +122,10 @@ export class PublicResolver {
   replays(
     @Args('page', { type: () => Int, nullable: true }) page?: number,
     @Args('pageSize', { type: () => Int, nullable: true }) pageSize?: number,
+    @Args('sort', { type: () => String, nullable: true }) sort?: string,
   ) {
     // On laisse le service faire le travail.
-    return this.lives.replays(validate(liveQuerySchema, compact({ page, pageSize })));
+    return this.lives.replays(validate(liveQuerySchema, compact({ page, pageSize, sort })));
   }
 
   // Journaux télévisés.
@@ -133,10 +135,12 @@ export class PublicResolver {
     @Args('channel', { type: () => String, nullable: true }) channel?: string,
     @Args('slot', { type: () => String, nullable: true }) slot?: string,
     @Args('date', { type: () => String, nullable: true }) date?: string,
+    @Args('pageSize', { type: () => Int, nullable: true }) pageSize?: number,
+    @Args('sort', { type: () => String, nullable: true }) sort?: string,
   ) {
     // Le service s’en occupe.
     return this.broadcast.newscasts(
-      validate(newscastQuerySchema, compact({ page, channel, slot, date })),
+      validate(newscastQuerySchema, compact({ page, channel, slot, date, pageSize, sort })),
     );
   }
 
@@ -147,10 +151,12 @@ export class PublicResolver {
     @Args('year', { type: () => Int, nullable: true }) year?: number,
     @Args('month', { type: () => Int, nullable: true }) month?: number,
     @Args('day', { type: () => Int, nullable: true }) day?: number,
+    @Args('pageSize', { type: () => Int, nullable: true }) pageSize?: number,
+    @Args('sort', { type: () => String, nullable: true }) sort?: string,
   ) {
     // On passe la main au service.
     return this.institution.communiques(
-      validate(communiqueQuerySchema, compact({ page, year, month, day })),
+      validate(communiqueQuerySchema, compact({ page, year, month, day, pageSize, sort })),
     );
   }
 }

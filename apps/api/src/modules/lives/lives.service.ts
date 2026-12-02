@@ -123,7 +123,8 @@ export class LivesService {
     const [rows, total] = await Promise.all([
       this.prisma.client.liveEvent.findMany({
         where: filter,
-        orderBy: { scheduledStartAt: 'desc' },
+        // Plus récents d'abord par défaut.
+        orderBy: { scheduledStartAt: query.sort === 'ancien' ? 'asc' : 'desc' },
         include: INCLUDE,
         ...pageArgs(query),
       }),

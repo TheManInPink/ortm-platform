@@ -88,6 +88,23 @@
               "format": "date",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
             }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Tri : recent, ancien, titre, pertinence",
+            "schema": {
+              "default": "recent",
+              "description": "Tri : recent, ancien, titre, pertinence",
+              "type": "string",
+              "enum": [
+                "recent",
+                "ancien",
+                "titre",
+                "pertinence"
+              ]
+            }
           }
         ],
         "responses": {
@@ -189,6 +206,22 @@
               "enum": [
                 "true",
                 "false"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Tri : modifie, cree, titre",
+            "schema": {
+              "default": "modifie",
+              "description": "Tri : modifie, cree, titre",
+              "type": "string",
+              "enum": [
+                "modifie",
+                "cree",
+                "titre"
               ]
             }
           }
@@ -1200,6 +1233,21 @@
               "format": "date",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
             }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Tri : recent, ancien",
+            "schema": {
+              "default": "recent",
+              "description": "Tri : recent, ancien",
+              "type": "string",
+              "enum": [
+                "recent",
+                "ancien"
+              ]
+            }
           }
         ],
         "responses": {
@@ -1458,6 +1506,21 @@
               "type": "string",
               "maxLength": 120,
               "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Tri : ordre, titre",
+            "schema": {
+              "default": "ordre",
+              "description": "Tri : ordre, titre",
+              "type": "string",
+              "enum": [
+                "ordre",
+                "titre"
+              ]
             }
           }
         ],
@@ -2408,6 +2471,21 @@
               "minimum": 1,
               "maximum": 31
             }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Tri : recent, ancien",
+            "schema": {
+              "default": "recent",
+              "description": "Tri : recent, ancien",
+              "type": "string",
+              "enum": [
+                "recent",
+                "ancien"
+              ]
+            }
           }
         ],
         "responses": {
@@ -2691,6 +2769,22 @@
               "maxLength": 120,
               "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
             }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Tri : recent, ancien, titre",
+            "schema": {
+              "default": "recent",
+              "description": "Tri : recent, ancien, titre",
+              "type": "string",
+              "enum": [
+                "recent",
+                "ancien",
+                "titre"
+              ]
+            }
           }
         ],
         "responses": {
@@ -2958,6 +3052,21 @@
               "maxLength": 120,
               "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
             }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Tri : recent, ancien",
+            "schema": {
+              "default": "recent",
+              "description": "Tri : recent, ancien",
+              "type": "string",
+              "enum": [
+                "recent",
+                "ancien"
+              ]
+            }
           }
         ],
         "responses": {
@@ -3020,6 +3129,21 @@
               "type": "string",
               "maxLength": 120,
               "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Tri : recent, ancien",
+            "schema": {
+              "default": "recent",
+              "description": "Tri : recent, ancien",
+              "type": "string",
+              "enum": [
+                "recent",
+                "ancien"
+              ]
             }
           }
         ],
@@ -3094,6 +3218,21 @@
               "type": "string",
               "maxLength": 120,
               "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Tri : recent, ancien",
+            "schema": {
+              "default": "recent",
+              "description": "Tri : recent, ancien",
+              "type": "string",
+              "enum": [
+                "recent",
+                "ancien"
+              ]
             }
           }
         ],
@@ -4048,6 +4187,22 @@
                 "ACTIF",
                 "SUSPENDU",
                 "INVITE"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Tri : nom, recent, connexion",
+            "schema": {
+              "default": "nom",
+              "description": "Tri : nom, recent, connexion",
+              "type": "string",
+              "enum": [
+                "nom",
+                "recent",
+                "connexion"
               ]
             }
           }

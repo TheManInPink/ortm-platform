@@ -10,6 +10,8 @@ import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 // Contexte de requête.
 import { requestContextMiddleware } from '../common/request-context.js';
+// Mot de passe de la documentation en ligne.
+import { docsGuard } from '../common/docs-guard.js';
 // Configuration.
 import type { Env } from '../config/env.js';
 
@@ -41,6 +43,8 @@ export function configureApp(app: NestExpressApplication, env: Env): void {
   app.disable('x-powered-by');
   // Contexte : doit être le premier intergiciel.
   app.use(requestContextMiddleware(env.BFF_SHARED_SECRET));
+  // Swagger et GraphiQL demandent un mot de passe quand DOCS_USER et DOCS_PASSWORD sont définis.
+  app.use(docsGuard(env.DOCS_USER, env.DOCS_PASSWORD));
   // Politique stricte : une API ne charge aucune ressource.
   const strict = helmet({
     contentSecurityPolicy: {

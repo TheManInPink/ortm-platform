@@ -56,11 +56,12 @@ On a choisi des ports qui n'entrent pas en conflit avec un PostgreSQL déjà ins
 
 Ces commandes appellent des cibles Nx. Voici la liste exacte, si on veut les lancer directement (`pnpm nx run <projet>:<cible>`) :
 
-| Projet     | Cibles                                                                                                   |
-| ---------- | -------------------------------------------------------------------------------------------------------- |
-| `api`      | `build`, `serve`, `test`, `e2e`, `contract`, `lint`, `typecheck`                                         |
-| `domain`   | `build`, `test`, `lint`, `typecheck`                                                                     |
-| `database` | `generate`, `build`, `migrate-deploy`, `migrate-dev`, `seed`, `seed-demo`, `studio`, `lint`, `typecheck` |
+| Projet       | Cibles                                                                                                   |
+| ------------ | -------------------------------------------------------------------------------------------------------- |
+| `api`        | `build`, `serve`, `test`, `e2e`, `contract`, `lint`, `typecheck`                                         |
+| `domain`     | `build`, `test`, `lint`, `typecheck`                                                                     |
+| `database`   | `generate`, `build`, `migrate-deploy`, `migrate-dev`, `seed`, `seed-demo`, `studio`, `lint`, `typecheck` |
+| `api-client` | `generate`, `build`, `test`, `lint`, `typecheck`                                                         |
 
 ## Comment le dépôt est organisé
 
@@ -69,6 +70,7 @@ apps/api            l'API NestJS (REST, GraphQL, tâches planifiées)
 apps/api/contract   les contrats publiés : openapi.json et schema.graphql
 packages/domain     les règles métier et les schémas Zod, partagés avec les futurs fronts
 packages/database   le schéma Prisma, les migrations et les données de référence
+packages/api-client le client typé (REST et GraphQL) que les fronts utiliseront
 postman             la collection de recette et ses environnements
 images/logos        les logos vectoriels (provisoires)
 tools               les scripts du projet

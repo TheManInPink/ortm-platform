@@ -19,6 +19,10 @@ gh pr create --base main
 
 La CI GitHub vérifie la mise en forme, le lint, les types, les tests unitaires, les tests de bout en bout sur PostgreSQL, la dérive du schéma, les contrats d'API et les vulnérabilités connues.
 
+## Remplir la pull request
+
+Le modèle `.github/pull_request_template.md` s'affiche à chaque nouvelle pull request : pourquoi, ce qui change, comment vérifier, et une petite liste de contrôle. Une fois la PR ouverte, on ajoute un commentaire (« Add a comment ») qui guide la relecture : par quels fichiers commencer, ce qui a été vérifié et comment, et l'ordre de fusion si plusieurs PR dépendent les unes des autres.
+
 ## Messages de commit
 
 On écrit le message en français, au présent, avec le type devant : `feat(api): ajoute le tri des articles`. Un commit regroupe un seul changement cohérent.

@@ -73,3 +73,5 @@ docs/rapport-latex/figures/.puppeteer.json
 docs/rapport-latex/*.log
 docs/rapport-latex/*.out
 docs/rapport-latex/*.thm
+# Types générés par « nx run api-client:generate ».
+packages/api-client/src/generated

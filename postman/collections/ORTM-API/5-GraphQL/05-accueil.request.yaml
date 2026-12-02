@@ -1,0 +1,31 @@
+# La page d'accueil complète en une seule requête GraphQL, comme le fera le site public.
+$kind: http-request
+name: 'Accueil en une requête'
+# Après la requête abusive.
+order: 5000
+method: POST
+url: '{{baseUrl}}/graphql'
+# En-têtes.
+headers:
+  - key: content-type
+    value: application/json
+# Requête GraphQL.
+body:
+  type: json
+  content: |-
+    {
+      "query": "{ home { today settings { siteName copyrightYear } channels { slug } ticker { title } hero { kind } } }"
+    }
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Statut attendu.
+      pm.test('statut 200', () => pm.response.to.have.status(200));
+      // Réglages et chaînes présents.
+      pm.test('accueil complet', () => {
+        const home = pm.response.json().data.home;
+        pm.expect(home.settings.siteName).to.equal('Office de Radio et Télévision du Mali');
+        pm.expect(home.channels).to.have.length(5);
+      });

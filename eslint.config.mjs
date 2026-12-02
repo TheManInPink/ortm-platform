@@ -12,7 +12,6 @@ const eslintConfig = [
   // Règles JavaScript.
   ...nx.configs['flat/javascript'],
   {
-    // Fichiers produits automatiquement : jamais analysés.
     ignores: ['**/dist', '**/out-tsc', '**/generated', '**/.next', '**/vitest.config.*.timestamp*'],
   },
   {

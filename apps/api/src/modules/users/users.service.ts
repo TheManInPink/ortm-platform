@@ -83,7 +83,13 @@ export class UsersService {
       this.prisma.client.user.findMany({
         where,
         select: USER_SELECT,
-        orderBy: { displayName: 'asc' },
+        // Par nom, par date de création ou par dernière connexion.
+        orderBy:
+          query.sort === 'recent'
+            ? [{ createdAt: 'desc' }]
+            : query.sort === 'connexion'
+              ? [{ lastLoginAt: { sort: 'desc', nulls: 'last' } }]
+              : [{ displayName: 'asc' }],
         ...pageArgs(query),
       }),
       this.prisma.client.user.count({ where }),

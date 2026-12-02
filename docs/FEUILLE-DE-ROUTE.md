@@ -14,7 +14,7 @@ Chaque prompt se termine par la même phrase, qu'il faut garder :
 
 ## Étape 1. Compléter les contrats d'API pour les fronts
 
-C'est la base des deux fronts, donc elle passe en premier.
+**Faite dans la PR #5.** Le prompt reste ici pour garder la trace de ce qui a été demandé.
 
 ```text
 Dans le dépôt ortm-platform, complète l'API avant le développement des fronts.

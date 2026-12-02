@@ -25,6 +25,7 @@ Pour une démonstration ou un rendu de cours, c'est suffisant. Pour la vraie pro
 | `PUBLIC_API_URL`                                                 | l'adresse du service, par exemple `https://ortm-api.onrender.com`                                                        |
 | `PUBLIC_WEB_URL` et `WEB_ORIGINS`                                | l'adresse du futur site Vercel, en HTTPS                                                                                 |
 | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_USERNAME`, `SEED_ADMIN_PASSWORD` | le Super-Admin créé au premier démarrage                                                                                 |
+| `DOCS_USER` et `DOCS_PASSWORD`                                   | les identifiants demandés pour ouvrir Swagger et GraphiQL (12 caractères au moins pour le mot de passe)                  |
 | `YOUTUBE_*`                                                      | à laisser vide tant que `LIVE_PROVIDER=fake`                                                                             |
 
 4. Valider. Le premier déploiement prend quelques minutes.

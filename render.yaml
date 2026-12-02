@@ -77,6 +77,11 @@ services:
       - key: RATE_LIMIT_ENABLED
         value: 'true'
       # Swagger et GraphiQL ouverts en démonstration, à fermer en production.
+      # Identifiants demandés par le navigateur pour ouvrir Swagger et GraphiQL.
+      - key: DOCS_USER
+        sync: false
+      - key: DOCS_PASSWORD
+        sync: false
       - key: SWAGGER_ENABLED
         value: 'true'
       - key: GRAPHQL_INTROSPECTION

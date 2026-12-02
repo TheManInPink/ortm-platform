@@ -219,5 +219,7 @@ export class HealthController {
   controllers: [PublicSiteController, AdminSiteController, HealthController],
   // Service.
   providers: [SiteService],
+  // Utilisé par GraphQL pour la requête « home ».
+  exports: [SiteService],
 })
 export class SiteModule {}

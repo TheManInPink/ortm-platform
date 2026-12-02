@@ -175,7 +175,11 @@ export class BroadcastService {
     const [rows, total] = await Promise.all([
       this.prisma.client.newscast.findMany({
         where,
-        orderBy: [{ airDate: 'desc' }, { slot: { time: 'desc' } }],
+        // Du plus récent au plus ancien, ou l'inverse.
+        orderBy:
+          query.sort === 'ancien'
+            ? [{ airDate: 'asc' }, { slot: { time: 'asc' } }]
+            : [{ airDate: 'desc' }, { slot: { time: 'desc' } }],
         include: NEWSCAST_INCLUDE,
         ...pageArgs(query),
       }),
@@ -256,7 +260,9 @@ export class BroadcastService {
     const [rows, total] = await Promise.all([
       this.prisma.client.program.findMany({
         where,
-        orderBy: [{ position: 'asc' }, { title: 'asc' }],
+        // Ordre choisi par la rédaction, ou ordre alphabétique.
+        orderBy:
+          query.sort === 'titre' ? [{ title: 'asc' }] : [{ position: 'asc' }, { title: 'asc' }],
         include: PROGRAM_INCLUDE,
         ...pageArgs(query),
       }),

@@ -4,22 +4,22 @@ Ce document compare la liste des attentes du projet avec ce qui existe vraiment 
 
 ## Les grandes briques
 
-| Brique                                                | État                   | Commentaire                                                                                                             |
-| ----------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Backend NestJS, REST, GraphQL, authentification, RBAC | Fait                   | 72 tests de bout en bout, 52 assertions Postman                                                                         |
-| Back-office Next.js 16                                | À faire                | Pas commencé, comme prévu : le back-end passait d'abord. On propose une application séparée (ADR 0010)                  |
-| Front-office Next.js 16                               | À faire                | Même raison                                                                                                             |
-| Docker et Compose                                     | Fait                   | Image construite, pile base + migrations + API démarrée en local                                                        |
-| GitHub Actions                                        | Fait                   | CI sur chaque PR, plus un test de fumée manuel après déploiement                                                        |
-| Render                                                | Prêt, pas déployé      | Le Blueprint est écrit et vérifié dans la doc de Render. La création du compte et la liaison à GitHub vous reviennent   |
-| Stockage S3                                           | Partiel                | Le code sait parler à tout service compatible S3, mais aucun n'est encore choisi ni configuré                           |
-| Redis et workers                                      | Volontairement reporté | Les tâches actuelles tiennent en SQL (ADR 0007). Il faudra une file pour l'envoi de la lettre d'information et l'import |
-| DNS, HTTPS, CDN, protection réseau                    | À faire                | Dépend du domaine de l'ORTM. On recommande Cloudflare (offre gratuite) devant Vercel et Render                          |
-| Supervision et alertes                                | À faire                | Les journaux sont déjà en JSON avec un `requestId`, mais rien ne les collecte encore                                    |
-| Sauvegardes                                           | Partiel                | La procédure est écrite, elle n'a pas encore été chronométrée                                                           |
-| Postman, Swagger, GraphiQL, Vitest                    | Fait                   |                                                                                                                         |
-| Playwright                                            | À faire                | Il sert surtout aux fronts                                                                                              |
-| Jest                                                  | Non retenu             | Vitest fait le même travail et marche avec NestJS 12 en modules ES. Garder deux outils de test n'apporterait rien       |
+| Brique                                                | État                          | Commentaire                                                                                                             |
+| ----------------------------------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Backend NestJS, REST, GraphQL, authentification, RBAC | Fait                          | 72 tests de bout en bout, 52 assertions Postman                                                                         |
+| Back-office Next.js 16                                | À faire                       | Pas commencé, comme prévu : le back-end passait d'abord. On propose une application séparée (ADR 0010)                  |
+| Front-office Next.js 16                               | À faire                       | Même raison                                                                                                             |
+| Docker et Compose                                     | Fait                          | Image construite, pile base + migrations + API démarrée en local                                                        |
+| GitHub Actions                                        | Fait                          | CI sur chaque PR, plus un test de fumée manuel après déploiement                                                        |
+| Render                                                | Prêt, pas déployé             | Le Blueprint est écrit et vérifié dans la doc de Render. La création du compte et la liaison à GitHub vous reviennent   |
+| Stockage S3                                           | Partiel                       | Le code sait parler à tout service compatible S3, mais aucun n'est encore choisi ni configuré                           |
+| Redis et workers                                      | Volontairement reporté        | Les tâches actuelles tiennent en SQL (ADR 0007). Il faudra une file pour l'envoi de la lettre d'information et l'import |
+| DNS, HTTPS, CDN, protection réseau                    | À faire                       | Dépend du domaine de l'ORTM. On recommande Cloudflare (offre gratuite) devant Vercel et Render                          |
+| Supervision et alertes                                | À faire                       | Les journaux sont déjà en JSON avec un `requestId`, mais rien ne les collecte encore                                    |
+| Sauvegardes                                           | Partiel                       | La procédure est écrite, elle n'a pas encore été chronométrée                                                           |
+| Postman, Swagger, GraphiQL, Vitest                    | Fait                          |                                                                                                                         |
+| Playwright                                            | À faire                       | Il sert surtout aux fronts                                                                                              |
+| Jest                                                  | Non retenu (décision validée) | Vitest fait le même travail et marche avec NestJS 12 en modules ES                                                      |
 
 ## Règles Nx
 
@@ -32,30 +32,30 @@ Ce document compare la liste des attentes du projet avec ce qui existe vraiment 
 
 ## Contrat REST
 
-| Attente                                                   | État                                                                                                                                                                |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/api/v1`, JSON, OpenAPI                                  | Fait                                                                                                                                                                |
-| Pagination bornée                                         | Fait, et plus stricte que demandé : 50 éléments au maximum par page au lieu de 100                                                                                  |
-| Tri autorisé                                              | À faire : chaque liste a aujourd'hui un ordre fixe. Prompt 1                                                                                                        |
-| Filtres documentés                                        | Fait : ils viennent des schémas Zod et apparaissent dans Swagger                                                                                                    |
-| Erreurs uniformes avec code, message, requestId et champs | Fait, au format RFC 9457 (`code`, `detail`, `errors`, `requestId`)                                                                                                  |
-| Statuts 400, 401, 403, 404, 409, 429                      | Fait et testé                                                                                                                                                       |
-| Statut 422                                                | Pas utilisé : toute donnée invalide renvoie 400. On propose de garder ce choix, plus simple pour les clients. Prompt 1 si l'ORTM préfère 422 pour les règles métier |
-| 500 sans trace d'exécution                                | Fait et testé                                                                                                                                                       |
+| Attente                                                   | État                                                                                                                                           |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/api/v1`, JSON, OpenAPI                                  | Fait                                                                                                                                           |
+| Pagination bornée                                         | Fait, et plus stricte que demandé : 50 éléments au maximum par page au lieu de 100                                                             |
+| Tri autorisé                                              | Fait (PR #5) : paramètre `sort` à liste fermée sur chaque liste, y compris la pertinence pour la recherche                                     |
+| Filtres documentés                                        | Fait : ils viennent des schémas Zod et apparaissent dans Swagger                                                                               |
+| Erreurs uniformes avec code, message, requestId et champs | Fait, au format RFC 9457 (`code`, `detail`, `errors`, `requestId`)                                                                             |
+| Statuts 400, 401, 403, 404, 409, 429                      | Fait et testé                                                                                                                                  |
+| Statut 422                                                | Pas utilisé, par choix : toute donnée invalide renvoie 400, ce qui reste plus simple pour les clients. À revoir seulement si l’ORTM le demande |
+| 500 sans trace d'exécution                                | Fait et testé                                                                                                                                  |
 
 ## Contrat GraphQL et intégration
 
-| Attente                                            | État                                                                                                                                                       |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Erreurs avec `extensions.code`                     | Fait                                                                                                                                                       |
-| Pas de logique métier en double                    | Fait : les résolveurs appellent les mêmes services que REST                                                                                                |
-| Swagger sur `/docs`, protégé hors développement    | Partiel : fermé en production, mais ouvert sans mot de passe en staging. Prompt 1                                                                          |
-| GraphQL sur `/graphql`, GraphiQL en dev et staging | Fait                                                                                                                                                       |
-| Postman avec des environnements sans secret        | Fait (PR #2)                                                                                                                                               |
-| Les deux API marchent sans front                   | Fait                                                                                                                                                       |
-| Types clients générés depuis les schémas           | À faire. Prompt 1                                                                                                                                          |
-| Ruptures de contrat détectées en CI                | Fait (PR #2)                                                                                                                                               |
-| Le site public agrège avec GraphQL                 | Partiel : GraphQL couvre les articles, directs, journaux et communiqués, mais pas encore l'accueil, les émissions, les documents ni les réglages. Prompt 1 |
+| Attente                                            | État                                                                                                         |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Erreurs avec `extensions.code`                     | Fait                                                                                                         |
+| Pas de logique métier en double                    | Fait : les résolveurs appellent les mêmes services que REST                                                  |
+| Swagger sur `/docs`, protégé hors développement    | Fait (PR #5) : mot de passe HTTP Basic en staging, fermé en production (l’API refuse de démarrer sinon)      |
+| GraphQL sur `/graphql`, GraphiQL en dev et staging | Fait                                                                                                         |
+| Postman avec des environnements sans secret        | Fait (PR #2)                                                                                                 |
+| Les deux API marchent sans front                   | Fait                                                                                                         |
+| Types clients générés depuis les schémas           | Fait (PR #5) : bibliothèque `@ortm/api-client`, types REST et GraphQL générés à chaque build                 |
+| Ruptures de contrat détectées en CI                | Fait (PR #2)                                                                                                 |
+| Le site public agrège avec GraphQL                 | Fait (PR #5) : accueil, réglages, émissions, documents, archives des communiqués, créneaux et page de direct |
 
 ## Étapes du projet
 

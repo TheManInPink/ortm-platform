@@ -69,15 +69,15 @@ export class SiteService {
       this.settings.publicSettings(),
       this.catalog.channels(),
       this.catalog.categories(),
-      this.articles.listPublic({ ...first(10), featured: true }),
-      this.articles.listPublic(first(12)),
+      this.articles.listPublic({ ...first(10), featured: true, sort: 'recent' }),
+      this.articles.listPublic({ ...first(12), sort: 'recent' }),
       this.lives.current(),
-      this.lives.replays(first(6)),
-      this.broadcast.newscasts({ ...first(6), date: today }),
-      this.broadcast.newscasts(first(6)),
-      this.institution.communiques(first(4)),
-      this.institution.documents({ ...first(4), type: 'APPEL_OFFRES' }),
-      this.broadcast.programs(first(24)),
+      this.lives.replays({ ...first(6), sort: 'recent' }),
+      this.broadcast.newscasts({ ...first(6), date: today, sort: 'recent' }),
+      this.broadcast.newscasts({ ...first(6), sort: 'recent' }),
+      this.institution.communiques({ ...first(4), sort: 'recent' }),
+      this.institution.documents({ ...first(4), type: 'APPEL_OFFRES', sort: 'recent' }),
+      this.broadcast.programs({ ...first(24), sort: 'ordre' }),
     ]);
     // Bandeau « À LA UNE » : articles prioritaires, complétés par les plus récents.
     const ticker = [
