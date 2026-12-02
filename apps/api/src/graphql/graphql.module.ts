@@ -16,10 +16,14 @@ import { BroadcastModule } from '../modules/broadcast/broadcast.module.js';
 import { CatalogModule } from '../modules/catalog/catalog.module.js';
 import { InstitutionModule } from '../modules/institution/institution.module.js';
 import { LivesModule } from '../modules/lives/lives.module.js';
+import { SettingsModule } from '../modules/settings/settings.module.js';
+import { SiteModule } from '../modules/site/site.module.js';
 // Protections.
 import { protectionPlugin } from './protection.js';
 // Résolveurs.
 import { EditorialResolver, PublicResolver } from './resolvers.js';
+// Requêtes du site public (accueil, émissions, documents...).
+import { SiteResolver } from './site.graphql.js';
 
 // Module GraphQL de l'application.
 @Module({})
@@ -36,6 +40,8 @@ export class OrtmGraphqlModule {
         CatalogModule,
         InstitutionModule,
         LivesModule,
+        SettingsModule,
+        SiteModule,
         // Moteur.
         GraphQLModule.forRoot<YogaDriverConfig>({
           driver: YogaDriver,
@@ -60,7 +66,7 @@ export class OrtmGraphqlModule {
         }),
       ],
       // Résolveurs.
-      providers: [PublicResolver, EditorialResolver],
+      providers: [PublicResolver, EditorialResolver, SiteResolver],
     };
   }
 }

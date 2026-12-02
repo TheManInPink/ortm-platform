@@ -127,7 +127,8 @@ export class InstitutionService {
     const [rows, total] = await Promise.all([
       this.prisma.client.communique.findMany({
         where,
-        orderBy: { sessionDate: 'desc' },
+        // Sessions les plus récentes d'abord, sauf demande contraire.
+        orderBy: { sessionDate: query.sort === 'ancien' ? 'asc' : 'desc' },
         include: COMMUNIQUE_INCLUDE,
         ...pageArgs(query),
       }),
@@ -263,7 +264,11 @@ export class InstitutionService {
     const [rows, total] = await Promise.all([
       this.prisma.client.institutionalDocument.findMany({
         where,
-        orderBy: [{ publishedAt: 'desc' }, { title: 'asc' }],
+        // Tri demandé (le titre départage les égalités).
+        orderBy:
+          query.sort === 'titre'
+            ? [{ title: 'asc' }]
+            : [{ publishedAt: query.sort === 'ancien' ? 'asc' : 'desc' }, { title: 'asc' }],
         include: DOCUMENT_INCLUDE,
         ...pageArgs(query),
       }),

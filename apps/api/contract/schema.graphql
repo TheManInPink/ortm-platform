@@ -92,10 +92,17 @@ type Channel {
 
 type Communique {
   body: String!
+  file: FileInfo
   id: ID!
   sessionDate: String!
   slug: String!
   title: String!
+}
+
+type CommuniqueArchiveEntry {
+  count: Int!
+  month: Int!
+  year: Int!
 }
 
 type CommuniquePage {
@@ -143,11 +150,81 @@ enum EditorialStatus {
   PUBLIE
 }
 
+type Episode {
+  airedAt: DateTime
+  description: String!
+  durationSec: Int
+  id: ID!
+  player: Player
+  slug: String!
+  title: String!
+  transcript: String
+}
+
+type EpisodePage {
+  items: [Episode!]!
+  page: Int!
+  pageCount: Int!
+  pageSize: Int!
+  total: Int!
+}
+
+type FileInfo {
+  downloadPath: String!
+  mimeType: String!
+  name: String!
+  sizeBytes: Int!
+}
+
+type HeroItem {
+  article: ArticleSummary
+  kind: String!
+  live: Live
+  newscast: Newscast
+}
+
+type Home {
+  categories: [Category!]!
+  channels: [Channel!]!
+  communiques: [Communique!]!
+  generatedAt: DateTime!
+  hero: [HeroItem!]!
+  latestArticles: [ArticleSummary!]!
+  liveNow: [Live!]!
+  newscasts: [Newscast!]!
+  programs: [Program!]!
+  replays: [Live!]!
+  settings: Settings!
+  tenders: [InstitutionalDocument!]!
+  ticker: [ArticleSummary!]!
+  today: String!
+}
+
 type Image {
   altText: String!
   credit: String!
   id: ID!
   url: String!
+}
+
+type InstitutionalDocument {
+  deadlineAt: DateTime
+  description: String!
+  file: FileInfo
+  id: ID!
+  publishedAt: DateTime
+  region: NamedRef
+  title: String!
+  type: String!
+  year: Int
+}
+
+type InstitutionalDocumentPage {
+  items: [InstitutionalDocument!]!
+  page: Int!
+  pageCount: Int!
+  pageSize: Int!
+  total: Int!
 }
 
 type Live {
@@ -207,7 +284,9 @@ type Newscast {
   channel: NamedRef!
   id: ID!
   player: Player
+  slot: NewscastSlotRef!
   summary: String!
+  thumbnail: Image
   title: String!
 }
 
@@ -219,25 +298,82 @@ type NewscastPage {
   total: Int!
 }
 
+type NewscastSlot {
+  channel: NamedRef!
+  id: ID!
+  label: String!
+  slug: String!
+  time: String!
+}
+
+type NewscastSlotRef {
+  label: String!
+  slug: String!
+  time: String!
+}
+
 type Player {
   kind: String!
   url: String!
   videoId: String
 }
 
+type Program {
+  channel: NamedRef!
+  cover: Image
+  description: String!
+  hostName: String
+  id: ID!
+  isSport: Boolean!
+  region: NamedRef
+  slug: String!
+  title: String!
+}
+
+type ProgramDetail {
+  channel: NamedRef!
+  cover: Image
+  description: String!
+  episodes: EpisodePage!
+  hostName: String
+  id: ID!
+  isSport: Boolean!
+  region: NamedRef
+  slug: String!
+  title: String!
+}
+
+type ProgramPage {
+  items: [Program!]!
+  page: Int!
+  pageCount: Int!
+  pageSize: Int!
+  total: Int!
+}
+
 type Query {
   adminArticle(id: ID!): AdminArticle!
   adminArticles(page: Int, status: EditorialStatus): AdminArticlePage!
   article(slug: String!): Article!
-  articles(category: String, page: Int, pageSize: Int, q: String, region: String): ArticlePage!
+  articles(category: String, page: Int, pageSize: Int, q: String, region: String, sort: String): ArticlePage!
   categories: [Category!]!
   channels: [Channel!]!
-  communiques(day: Int, month: Int, page: Int, year: Int): CommuniquePage!
+  communique(slug: String!): Communique!
+  communiqueArchive: [CommuniqueArchiveEntry!]!
+  communiques(day: Int, month: Int, page: Int, pageSize: Int, sort: String, year: Int): CommuniquePage!
   currentLives: [Live!]!
+  documents(page: Int, pageSize: Int, region: String, sort: String, type: String, year: Int): InstitutionalDocumentPage!
+  home: Home!
+  live(slug: String!): Live!
+  lives(channel: String, page: Int, pageSize: Int): LivePage!
   me: Me!
-  newscasts(channel: String, date: String, page: Int, slot: String): NewscastPage!
+  newscastSlots: [NewscastSlot!]!
+  newscasts(channel: String, date: String, page: Int, pageSize: Int, slot: String, sort: String): NewscastPage!
+  program(page: Int, pageSize: Int, slug: String!): ProgramDetail!
+  programs(channel: String, page: Int, pageSize: Int, region: String, sort: String, sport: Boolean): ProgramPage!
   regions: [Region!]!
-  replays(page: Int, pageSize: Int): LivePage!
+  replays(page: Int, pageSize: Int, sort: String): LivePage!
+  settings: Settings!
 }
 
 type Region {
@@ -246,6 +382,19 @@ type Region {
   name: String!
   slug: String!
   type: String!
+}
+
+type Settings {
+  address: String
+  communiquePhotoUrl: String
+  copyrightYear: Int!
+  email: String
+  facebook: String
+  logoUrl: String
+  phone: String
+  siteName: String
+  x: String
+  youtube: String
 }
 
 input TransitionGqlInput {

@@ -1,3 +1,4 @@
+# Environnement Postman pour l'API lancée avec « pnpm dev:api ». Aucun secret n'est enregistré ici.
 name: local
 values:
   - key: baseUrl

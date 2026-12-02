@@ -60,6 +60,23 @@ type PublicRow = Prisma.ArticleGetPayload<{ include: typeof PUBLIC_INCLUDE }>;
 // Article chargé pour le back-office.
 type AdminRow = Prisma.ArticleGetPayload<{ include: typeof ADMIN_INCLUDE }>;
 
+// Tris publics : chaque valeur autorisée correspond à un ordre précis (l'identifiant départage).
+const PUBLIC_SORTS: Record<
+  Exclude<ArticleQuery['sort'], 'pertinence'>,
+  Prisma.ArticleOrderByWithRelationInput[]
+> = {
+  recent: [{ publishedAt: 'desc' }, { id: 'desc' }],
+  ancien: [{ publishedAt: 'asc' }, { id: 'asc' }],
+  titre: [{ title: 'asc' }, { id: 'asc' }],
+};
+
+// Tris du back-office.
+const ADMIN_SORTS: Record<AdminArticleQuery['sort'], Prisma.ArticleOrderByWithRelationInput[]> = {
+  modifie: [{ updatedAt: 'desc' }, { id: 'desc' }],
+  cree: [{ createdAt: 'desc' }, { id: 'desc' }],
+  titre: [{ title: 'asc' }, { id: 'asc' }],
+};
+
 // Nombre maximal de résultats d'une recherche textuelle.
 const SEARCH_LIMIT = 500;
 
@@ -189,10 +206,21 @@ export class ArticlesService {
         query.q ? { id: { in: await this.searchIds(query.q) } } : {},
       ],
     };
-    // Priorité éditoriale pour la une, sinon chronologie inverse.
-    const orderBy: Prisma.ArticleOrderByWithRelationInput[] = query.featured
-      ? [{ featuredRank: 'desc' }, { publishedAt: 'desc' }]
-      : [{ publishedAt: 'desc' }, { id: 'desc' }];
+    // La pertinence n'a de sens qu'avec une recherche.
+    if (query.sort === 'pertinence') {
+      // Sans texte cherché, on ne sait pas classer.
+      if (!query.q)
+        throw badRequest('Le tri par pertinence demande une recherche', 'TRI_INVALIDE', [
+          { field: 'sort', message: 'Ajoutez le paramètre q ou choisissez un autre tri' },
+        ]);
+      // Classement fait par PostgreSQL, puis pagination en mémoire (500 résultats au plus).
+      return this.listByRelevance(where, query);
+    }
+    // À la une : l'ordre choisi par la rédaction passe avant le tri par défaut.
+    const orderBy: Prisma.ArticleOrderByWithRelationInput[] =
+      query.featured && query.sort === 'recent'
+        ? [{ featuredRank: 'desc' }, { publishedAt: 'desc' }]
+        : PUBLIC_SORTS[query.sort];
     // La page demandée et le nombre total.
     const [rows, total] = await Promise.all([
       this.prisma.client.article.findMany({
@@ -207,6 +235,35 @@ export class ArticlesService {
     return toPage(
       rows.map((row) => this.toSummary(row)),
       total,
+      query,
+    );
+  }
+
+  // Liste classée par pertinence : l'ordre vient de la recherche plein texte.
+  private async listByRelevance(where: Prisma.ArticleWhereInput, query: ArticleQuery) {
+    // Ordre de pertinence calculé par PostgreSQL.
+    const ranked = await this.searchIds(query.q ?? '');
+    // On garde seulement ceux qui passent les autres filtres (visibilité, catégorie...).
+    const allowed = new Set(
+      (await this.prisma.client.article.findMany({ where, select: { id: true } })).map(
+        (row) => row.id,
+      ),
+    );
+    // Identifiants dans l'ordre de pertinence.
+    const ids = ranked.filter((id) => allowed.has(id));
+    // Identifiants de la page demandée.
+    const { skip, take } = pageArgs(query);
+    const pageIds = ids.slice(skip, skip + take);
+    // Articles de la page, remis dans l'ordre de pertinence.
+    const rows = await this.prisma.client.article.findMany({
+      where: { id: { in: pageIds } },
+      include: PUBLIC_INCLUDE,
+    });
+    rows.sort((a, b) => pageIds.indexOf(a.id) - pageIds.indexOf(b.id));
+    // Même forme de page que les autres listes.
+    return toPage(
+      rows.map((row) => this.toSummary(row)),
+      ids.length,
       query,
     );
   }
@@ -275,7 +332,7 @@ export class ArticlesService {
     const [rows, total] = await Promise.all([
       this.prisma.client.article.findMany({
         where,
-        orderBy: { updatedAt: 'desc' },
+        orderBy: ADMIN_SORTS[query.sort],
         include: ADMIN_INCLUDE,
         ...pageArgs(query),
       }),

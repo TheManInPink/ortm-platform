@@ -54,6 +54,9 @@ describe('configuration', () => {
       { WEB_ORIGINS: 'https://*.example' },
       { JWT_SECRET: 'court' },
       { ENCRYPTION_KEY: 'abcd' },
+      // Swagger et GraphiQL restent fermés en production.
+      { SWAGGER_ENABLED: 'true' },
+      { GRAPHQL_INTROSPECTION: 'true' },
     ];
     // Chaque réglage.
     for (const change of dangerous)
@@ -76,6 +79,16 @@ describe('configuration', () => {
     expect(() => loadEnv({ ...staging, WEB_ORIGINS: 'http://x.example' })).toThrow(
       'Configuration invalide',
     );
+    // Documentation ouverte en ligne : un mot de passe est obligatoire.
+    const docs = { ...staging, SWAGGER_ENABLED: 'true', GRAPHQL_INTROSPECTION: 'true' };
+    expect(() => loadEnv(docs)).toThrow('Configuration invalide');
+    expect(() => loadEnv({ ...docs, DOCS_USER: 'recette', DOCS_PASSWORD: 'court' })).toThrow(
+      'Configuration invalide',
+    );
+    expect(
+      loadEnv({ ...docs, DOCS_USER: 'recette', DOCS_PASSWORD: 'une-phrase-assez-longue' })
+        .DOCS_USER,
+    ).toBe('recette');
   });
 
   // Aucune fuite.

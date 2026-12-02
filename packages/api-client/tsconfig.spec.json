@@ -1,0 +1,16 @@
+{
+  // Options communes du monorepo.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Les déclarations des tests vont dans un dossier à part.
+    "outDir": "./out-tsc/vitest",
+    // Fonctions globales de Vitest et types de Node.js.
+    "types": ["vitest/globals", "vitest/importMeta", "node", "vitest"],
+    // Refuse deux imports qui ne diffèrent que par la casse.
+    "forceConsistentCasingInFileNames": true
+  },
+  // Fichiers de test et configuration de Vitest.
+  "include": ["vitest.config.mts", "src/**/*.spec.ts", "src/**/*.test.ts", "src/**/*.d.ts"],
+  // Les tests s'appuient sur le code de la bibliothèque.
+  "references": [{ "path": "./tsconfig.lib.json" }]
+}
