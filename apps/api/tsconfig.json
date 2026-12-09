@@ -1,13 +1,6 @@
 {
-  // Options communes du monorepo.
   "extends": "../../tsconfig.base.json",
-  // Ce fichier ne compile rien lui-même : il pointe vers les configurations de l'application et des tests.
   "files": [],
   "include": [],
-  "references": [
-    // Code de l'application.
-    { "path": "./tsconfig.app.json" },
-    // Tests.
-    { "path": "./tsconfig.spec.json" }
-  ]
+  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.spec.json" }]
 }

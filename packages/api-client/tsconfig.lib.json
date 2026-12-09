@@ -1,24 +1,14 @@
 {
-  // Options communes du monorepo.
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    // Racine des sources.
     "rootDir": "src",
-    // Dossier de sortie.
     "outDir": "dist",
-    // Cache de compilation incrémentale.
     "tsBuildInfoFile": "dist/tsconfig.lib.tsbuildinfo",
-    // La bibliothèque produit du JavaScript, pas seulement des déclarations.
     "emitDeclarationOnly": false,
-    // Refuse deux imports qui ne diffèrent que par la casse (Windows ne voit pas la différence).
     "forceConsistentCasingInFileNames": true,
-    // Types de Node.js.
     "types": ["node"]
   },
-  // Sources compilées.
   "include": ["src/**/*.ts"],
-  // Aucune autre bibliothèque du dépôt n'est utilisée.
   "references": [],
-  // Les tests et la configuration de Vitest ne font pas partie du code livré.
   "exclude": ["vitest.config.mts", "src/**/*.spec.ts", "src/**/*.test.ts"]
 }

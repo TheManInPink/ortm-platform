@@ -88,7 +88,9 @@ Pour Render, le fichier `render.yaml` est réglé sur l'offre gratuite. Elle a d
 
 ## 9. Les commentaires du code
 
-Chaque instruction ou bloc de code a un commentaire en français, dans tous les fichiers qui acceptent les commentaires. Ce n'est pas possible dans les fichiers JSON (comme `package.json`), dont le format l'interdit.
+Chaque instruction ou bloc de code a un commentaire en français, dans tous les fichiers qui acceptent les commentaires. Le format JSON les interdit, donc les fichiers `.json` (`package.json`, `nx.json`, les `tsconfig`) n'en ont aucun. Leurs explications sont dans les README : celui de la racine pour les fichiers communs, et celui de chaque projet pour les siens.
+
+Au début, on avait quand même commenté `nx.json` et les `tsconfig`, parce que Nx et TypeScript l'acceptent. Mais l'éditeur affichait ces commentaires comme des erreurs, et les générateurs de Nx les effaçaient à chaque passage. Les README n'ont aucun de ces deux problèmes.
 
 ## 10. Les problèmes rencontrés
 
@@ -102,4 +104,6 @@ L'audit des dépendances a signalé une faille importante dans `effect`, utilis�
 
 En ajoutant le mode `staging`, une première version faisait que la production sans `APP_ENV` n'était plus protégée. Un test unitaire l'a détecté avant le commit, et on l'a corrigé.
 
-Enfin, un fichier de workflow GitHub contenait un YAML invalide. La CI de la pull request l'a signalé et on l'a corrigé.
+Un fichier de workflow GitHub contenait un YAML invalide. La CI de la pull request l'a signalé et on l'a corrigé.
+
+Enfin, l'éditeur (Cursor) affichait des erreurs sur des fichiers de configuration qui fonctionnaient pourtant. `.prettierrc` était écrit en YAML, mais l'éditeur le lisait comme du JSON : il s'appelle maintenant `.prettierrc.yaml`. Les schémas de `package.json` et des `tsconfig` ne se chargeaient pas, parce que Cursor désactive leur téléchargement par défaut : `.vscode/settings.json` le réactive pour ce projet. Le schéma que l'éditeur appliquait à `codegen.yml` était lui-même invalide : la configuration de GraphQL Code Generator est passée en TypeScript (`codegen.ts`), et c'est maintenant TypeScript qui vérifie ses options.
