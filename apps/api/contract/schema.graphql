@@ -355,24 +355,75 @@ type Query {
   adminArticle(id: ID!): AdminArticle!
   adminArticles(page: Int, status: EditorialStatus): AdminArticlePage!
   article(slug: String!): Article!
-  articles(category: String, page: Int, pageSize: Int, q: String, region: String, sort: String): ArticlePage!
+  articles(
+    category: String
+    page: Int
+    pageSize: Int
+    q: String
+    region: String
+
+    """Tri : recent, ancien, titre, pertinence (par défaut : recent)"""
+    sort: String
+  ): ArticlePage!
   categories: [Category!]!
   channels: [Channel!]!
   communique(slug: String!): Communique!
   communiqueArchive: [CommuniqueArchiveEntry!]!
-  communiques(day: Int, month: Int, page: Int, pageSize: Int, sort: String, year: Int): CommuniquePage!
+  communiques(
+    day: Int
+    month: Int
+    page: Int
+    pageSize: Int
+
+    """Tri : recent, ancien (par défaut : recent)"""
+    sort: String
+    year: Int
+  ): CommuniquePage!
   currentLives: [Live!]!
-  documents(page: Int, pageSize: Int, region: String, sort: String, type: String, year: Int): InstitutionalDocumentPage!
+  documents(
+    page: Int
+    pageSize: Int
+    region: String
+
+    """Tri : recent, ancien, titre (par défaut : recent)"""
+    sort: String
+    type: String
+    year: Int
+  ): InstitutionalDocumentPage!
   home: Home!
   live(slug: String!): Live!
   lives(channel: String, page: Int, pageSize: Int): LivePage!
   me: Me!
   newscastSlots: [NewscastSlot!]!
-  newscasts(channel: String, date: String, page: Int, pageSize: Int, slot: String, sort: String): NewscastPage!
+  newscasts(
+    channel: String
+    date: String
+    page: Int
+    pageSize: Int
+    slot: String
+
+    """Tri : recent, ancien (par défaut : recent)"""
+    sort: String
+  ): NewscastPage!
   program(page: Int, pageSize: Int, slug: String!): ProgramDetail!
-  programs(channel: String, page: Int, pageSize: Int, region: String, sort: String, sport: Boolean): ProgramPage!
+  programs(
+    channel: String
+    page: Int
+    pageSize: Int
+    region: String
+
+    """Tri : ordre, titre (par défaut : ordre)"""
+    sort: String
+    sport: Boolean
+  ): ProgramPage!
   regions: [Region!]!
-  replays(page: Int, pageSize: Int, sort: String): LivePage!
+  replays(
+    page: Int
+    pageSize: Int
+
+    """Tri : recent, ancien (par défaut : recent)"""
+    sort: String
+  ): LivePage!
   settings: Settings!
 }
 

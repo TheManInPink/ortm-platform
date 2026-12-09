@@ -14,7 +14,7 @@ Chaque prompt se termine par la même phrase, qu'il faut garder :
 
 ## Étape 1. Compléter les contrats d'API pour les fronts
 
-**Faite dans la PR #5.** Le prompt reste ici pour garder la trace de ce qui a été demandé.
+**Faite dans la PR #5**, arrivée dans `main` avec la PR #7. La PR #8 ajoute ce qui manquait : les valeurs de tri écrites dans le schéma GraphQL et le type `Sorts` du client. Le prompt reste ici pour garder la trace de ce qui a été demandé.
 
 ```text
 Dans le dépôt ortm-platform, complète l'API avant le développement des fronts.

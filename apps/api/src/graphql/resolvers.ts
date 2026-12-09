@@ -43,6 +43,7 @@ import {
   MeType,
   NewscastPageType,
   RegionGqlType,
+  sortArg,
   TransitionGqlInput,
   UpdateArticleGqlInput,
 } from './types.js';
@@ -74,7 +75,7 @@ export class PublicResolver {
     @Args('q', { type: () => String, nullable: true }) q?: string,
     @Args('category', { type: () => String, nullable: true }) category?: string,
     @Args('region', { type: () => String, nullable: true }) region?: string,
-    @Args('sort', { type: () => String, nullable: true }) sort?: string,
+    @Args('sort', sortArg(articleQuerySchema)) sort?: string,
   ) {
     // Même validation que REST.
     return this.articles.listPublic(
@@ -122,7 +123,7 @@ export class PublicResolver {
   replays(
     @Args('page', { type: () => Int, nullable: true }) page?: number,
     @Args('pageSize', { type: () => Int, nullable: true }) pageSize?: number,
-    @Args('sort', { type: () => String, nullable: true }) sort?: string,
+    @Args('sort', sortArg(liveQuerySchema)) sort?: string,
   ) {
     // On laisse le service faire le travail.
     return this.lives.replays(validate(liveQuerySchema, compact({ page, pageSize, sort })));
@@ -136,7 +137,7 @@ export class PublicResolver {
     @Args('slot', { type: () => String, nullable: true }) slot?: string,
     @Args('date', { type: () => String, nullable: true }) date?: string,
     @Args('pageSize', { type: () => Int, nullable: true }) pageSize?: number,
-    @Args('sort', { type: () => String, nullable: true }) sort?: string,
+    @Args('sort', sortArg(newscastQuerySchema)) sort?: string,
   ) {
     // Le service s’en occupe.
     return this.broadcast.newscasts(
@@ -152,7 +153,7 @@ export class PublicResolver {
     @Args('month', { type: () => Int, nullable: true }) month?: number,
     @Args('day', { type: () => Int, nullable: true }) day?: number,
     @Args('pageSize', { type: () => Int, nullable: true }) pageSize?: number,
-    @Args('sort', { type: () => String, nullable: true }) sort?: string,
+    @Args('sort', sortArg(communiqueQuerySchema)) sort?: string,
   ) {
     // On passe la main au service.
     return this.institution.communiques(

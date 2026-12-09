@@ -24,7 +24,7 @@ Le mot de passe du Super-Admin est la valeur `SEED_ADMIN_PASSWORD` du fichier `.
 
 Si vous préférez Docker, `pnpm docker:up` lance la base, les migrations et l'API dans des conteneurs, sur les ports 5434 et 3334.
 
-Une fois l'API lancée, on peut l'explorer sans aucun front : Swagger sur http://localhost:3333/docs, GraphiQL sur http://localhost:3333/graphql, et la base avec `pnpm db:studio` ou pgAdmin (hôte `127.0.0.1`, port `5433`, utilisateur `ortm`, base `ortm_dev`, mot de passe dans `DATABASE_URL`).
+Une fois l'API lancée, on peut l'explorer sans aucun front : Swagger sur http://localhost:3333/docs, GraphiQL sur http://localhost:3333/graphql (la description de chaque argument `sort` donne les tris permis), et la base avec `pnpm db:studio` ou pgAdmin (hôte `127.0.0.1`, port `5433`, utilisateur `ortm`, base `ortm_dev`, mot de passe dans `DATABASE_URL`).
 
 ## Les ports
 

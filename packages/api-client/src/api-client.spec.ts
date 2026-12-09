@@ -2,7 +2,7 @@
 // les lignes marquées @ts-expect-error doivent rester des erreurs de type.
 
 // Élément testé.
-import { createApiClient, type Gql } from './index.js';
+import { createApiClient, type Gql, type Sorts } from './index.js';
 
 // Construit un client dont les appels réseau sont simulés.
 function clientWithFakeFetch(body: unknown, status = 200) {
@@ -100,5 +100,37 @@ describe('types GraphQL', () => {
     };
     // Valeur attendue.
     expect(settings.copyrightYear).toBe(2026);
+  });
+
+  // Le schéma GraphQL déclare « sort » comme texte : le type vient du contrat OpenAPI.
+  it('type le tri des requêtes GraphQL avec la liste du contrat', () => {
+    // Toutes les valeurs permises pour les articles sont acceptées.
+    const allowed = ['recent', 'ancien', 'titre', 'pertinence'] satisfies Sorts['articles'][];
+    expect(allowed).toHaveLength(4);
+    // Variables d'une requête « articles », avec un tri vérifié.
+    const sort: Sorts['articles'] = 'titre';
+    const variables: Gql.QueryArticlesArgs = { sort };
+    expect(variables.sort).toBe('titre');
+    // Chaque liste accepte au moins une valeur : aucun type n'est vide.
+    const examples = {
+      articles: 'recent',
+      newscasts: 'recent',
+      programs: 'ordre',
+      documents: 'titre',
+      communiques: 'ancien',
+      replays: 'ancien',
+    } satisfies Sorts;
+    expect(Object.keys(examples)).toHaveLength(6);
+    // Fonction jamais exécutée : seule sa compilation compte.
+    const neverCalled = () => {
+      // @ts-expect-error : les journaux ne se trient pas par titre.
+      const wrong: Sorts['newscasts'] = 'titre';
+      // @ts-expect-error : ce tri n'existe pas pour les documents.
+      const unknown: Sorts['documents'] = 'popularite';
+      // On renvoie les deux pour éviter l'avertissement « variable inutilisée ».
+      return [wrong, unknown];
+    };
+    // La fonction existe bien.
+    expect(typeof neverCalled).toBe('function');
   });
 });

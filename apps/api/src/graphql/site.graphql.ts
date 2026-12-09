@@ -44,6 +44,7 @@ import {
   NewscastType,
   PageType,
   PlayerType,
+  sortArg,
 } from './types.js';
 
 // Coordonnées et réglages publics du site.
@@ -301,7 +302,7 @@ export class SiteResolver {
     @Args('channel', { type: () => String, nullable: true }) channel?: string,
     @Args('region', { type: () => String, nullable: true }) region?: string,
     @Args('sport', { type: () => Boolean, nullable: true }) sport?: boolean,
-    @Args('sort', { type: () => String, nullable: true }) sort?: string,
+    @Args('sort', sortArg(programQuerySchema)) sort?: string,
   ) {
     // Le schéma REST attend « sport » sous forme de texte.
     const input = { page, pageSize, channel, region, sort, sport: sport?.toString() };
@@ -330,7 +331,7 @@ export class SiteResolver {
     @Args('type', { type: () => String, nullable: true }) type?: string,
     @Args('year', { type: () => Int, nullable: true }) year?: number,
     @Args('region', { type: () => String, nullable: true }) region?: string,
-    @Args('sort', { type: () => String, nullable: true }) sort?: string,
+    @Args('sort', sortArg(documentQuerySchema)) sort?: string,
   ) {
     // Même validation que REST.
     return this.institution.documents(

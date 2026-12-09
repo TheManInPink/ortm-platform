@@ -2,6 +2,7 @@
 
 // Décorateurs GraphQL.
 import {
+  type ArgsOptions,
   Field,
   GraphQLISODateTime,
   ID,
@@ -12,6 +13,8 @@ import {
 } from '@nestjs/graphql';
 // Statuts et actions du domaine.
 import { EDITORIAL_ACTIONS, EDITORIAL_STATUSES, LIVE_STATUSES } from '@ortm/domain';
+// Type générique de schéma Zod.
+import type { z } from 'zod';
 
 // Convertit une liste de valeurs en énumération GraphQL.
 const toEnum = <T extends string>(values: readonly T[]) =>
@@ -27,6 +30,21 @@ export const LiveStatusEnum = toEnum(LIVE_STATUSES);
 registerEnumType(EditorialStatusEnum, { name: 'EditorialStatus' });
 registerEnumType(EditorialActionEnum, { name: 'EditorialAction' });
 registerEnumType(LiveStatusEnum, { name: 'LiveStatus' });
+
+// Options de l'argument « sort » d'une liste GraphQL.
+// L'argument reste un simple texte, mais sa description donne les valeurs permises et la valeur
+// par défaut. Le texte vient du schéma Zod partagé avec REST : les deux documentations disent
+// donc toujours la même chose, et une valeur hors liste est refusée de la même façon.
+export function sortArg(schema: { readonly shape: { readonly sort: z.ZodType } }) {
+  // Valeur obtenue quand le client n'envoie rien.
+  const fallback = String(schema.shape.sort.parse(undefined));
+  // Texte facultatif, avec sa documentation.
+  return {
+    type: () => String,
+    nullable: true,
+    description: `${schema.shape.sort.description} (par défaut : ${fallback})`,
+  } satisfies ArgsOptions;
+}
 
 // Image publique.
 @ObjectType('Image')

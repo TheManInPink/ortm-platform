@@ -1,5 +1,9 @@
 // Contrats utilisés par les fronts : tri des listes, requêtes GraphQL du site, documentation protégée.
 
+// Schéma GraphQL construit par l'application.
+import { GraphQLSchemaHost } from '@nestjs/graphql';
+// Valeurs de tri permises pour chaque liste.
+import { SORTS } from '@ortm/domain';
 // Outils de test.
 import { Harness, type TestUser } from './harness.js';
 
@@ -76,6 +80,26 @@ describe('tri des listes', () => {
     expect(refused.body.code).toBe('VALIDATION');
     // Même chose pour une autre liste.
     await h.http.get('/api/v1/newscasts?sort=titre').expect(400);
+  });
+
+  // GraphQL : même tri qu'en REST, et valeurs permises écrites dans le schéma.
+  it('documente et applique le tri dans GraphQL', async () => {
+    // Trois articles publiés dans cet ordre.
+    for (const title of ['Bamako', 'Ségou', 'Kayes']) await publish(title);
+    // Tri par titre demandé en GraphQL.
+    const response = await h.graphql('{ articles(sort: "titre") { items { title } } }').expect(200);
+    const sorted = response.body.data.articles.items.map((item: { title: string }) => item.title);
+    expect(sorted).toEqual(['Bamako', 'Kayes', 'Ségou']);
+    // Requêtes du schéma servi par l'application.
+    const fields = h.app.get(GraphQLSchemaHost).schema.getQueryType()?.getFields() ?? {};
+    // Texte d'aide de l'argument « sort » d'une requête.
+    const help = (name: string) =>
+      fields[name]?.args.find((arg) => arg.name === 'sort')?.description;
+    // Chaque liste annonce ses valeurs, puis sa valeur par défaut.
+    expect(help('articles')).toBe(`Tri : ${SORTS.articles.join(', ')} (par défaut : recent)`);
+    expect(help('newscasts')).toBe(`Tri : ${SORTS.newscasts.join(', ')} (par défaut : recent)`);
+    expect(help('documents')).toBe(`Tri : ${SORTS.documents.join(', ')} (par défaut : recent)`);
+    expect(help('programs')).toBe(`Tri : ${SORTS.programs.join(', ')} (par défaut : ordre)`);
   });
 });
 
