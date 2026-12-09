@@ -53,7 +53,7 @@ interface Playback {
 // Service audiovisuel.
 @Injectable()
 export class BroadcastService {
-  // Dépendances injectées.
+  // NestJS nous fournit ces services.
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
@@ -93,7 +93,7 @@ export class BroadcastService {
     }
     // Fichier téléversé : doit être un son public existant.
     const isId = /^[0-9a-f-]{36}$/i.test(input.mediaRef);
-    // Recherche.
+    // On cherche en base.
     const asset = isId
       ? await this.prisma.client.mediaAsset.findFirst({
           where: {
@@ -128,9 +128,7 @@ export class BroadcastService {
     return { kind: 'HLS', videoId: null, url: row.mediaRef };
   }
 
-  // -------------------------------------------------------------------------------------
   // Journaux télévisés
-  // -------------------------------------------------------------------------------------
 
   // Créneaux actifs.
   async slots() {
@@ -144,7 +142,7 @@ export class BroadcastService {
 
   // Représentation publique d'un journal.
   private toNewscast(row: Prisma.NewscastGetPayload<{ include: typeof NEWSCAST_INCLUDE }>) {
-    // Champs publics.
+    // Champs qu’on peut montrer au public.
     return {
       id: row.id,
       title: row.title,
@@ -161,7 +159,7 @@ export class BroadcastService {
 
   // Liste publique.
   async newscasts(query: NewscastQuery) {
-    // Filtres.
+    // Les filtres de la recherche.
     const where: Prisma.NewscastWhereInput = {
       status: 'PUBLIE',
       // Jour.
@@ -173,17 +171,21 @@ export class BroadcastService {
         ...(query.channel ? { channel: { slug: query.channel } } : {}),
       },
     };
-    // Éléments et total.
+    // La page demandée et le nombre total.
     const [rows, total] = await Promise.all([
       this.prisma.client.newscast.findMany({
         where,
-        orderBy: [{ airDate: 'desc' }, { slot: { time: 'desc' } }],
+        // Du plus récent au plus ancien, ou l'inverse.
+        orderBy:
+          query.sort === 'ancien'
+            ? [{ airDate: 'asc' }, { slot: { time: 'asc' } }]
+            : [{ airDate: 'desc' }, { slot: { time: 'desc' } }],
         include: NEWSCAST_INCLUDE,
         ...pageArgs(query),
       }),
       this.prisma.client.newscast.count({ where }),
     ]);
-    // Page.
+    // Page de résultats.
     return toPage(
       rows.map((row) => this.toNewscast(row)),
       total,
@@ -207,7 +209,7 @@ export class BroadcastService {
       status: input.status,
       ...playback,
     };
-    // Écriture.
+    // Écriture en base.
     const row = id
       ? await this.prisma.client.newscast.update({
           where: { id },
@@ -215,24 +217,22 @@ export class BroadcastService {
           include: NEWSCAST_INCLUDE,
         })
       : await this.prisma.client.newscast.create({ data, include: NEWSCAST_INCLUDE });
-    // Trace.
+    // Trace dans le journal d’audit.
     await this.audit.record({
       action: id ? 'journal.modifier' : 'journal.creer',
       entityType: 'Newscast',
       entityId: row.id,
       details: { statut: input.status },
     });
-    // Résultat.
+    // On renvoie le résultat.
     return this.toNewscast(row);
   }
 
-  // -------------------------------------------------------------------------------------
   // Émissions
-  // -------------------------------------------------------------------------------------
 
   // Représentation publique d'une émission.
   private toProgram(row: Prisma.ProgramGetPayload<{ include: typeof PROGRAM_INCLUDE }>) {
-    // Champs publics.
+    // Seulement les champs publics.
     return {
       id: row.id,
       slug: row.slug,
@@ -249,24 +249,26 @@ export class BroadcastService {
 
   // Liste publique.
   async programs(query: ProgramQuery) {
-    // Filtres.
+    // Les filtres de la recherche.
     const where: Prisma.ProgramWhereInput = {
       status: 'PUBLIE',
       channel: { isActive: true, ...(query.channel ? { slug: query.channel } : {}) },
       ...(query.sport === undefined ? {} : { isSport: query.sport }),
       ...(query.region ? { region: { slug: query.region } } : {}),
     };
-    // Éléments et total.
+    // La page demandée et le nombre total.
     const [rows, total] = await Promise.all([
       this.prisma.client.program.findMany({
         where,
-        orderBy: [{ position: 'asc' }, { title: 'asc' }],
+        // Ordre choisi par la rédaction, ou ordre alphabétique.
+        orderBy:
+          query.sort === 'titre' ? [{ title: 'asc' }] : [{ position: 'asc' }, { title: 'asc' }],
         include: PROGRAM_INCLUDE,
         ...pageArgs(query),
       }),
       this.prisma.client.program.count({ where }),
     ]);
-    // Page.
+    // Page de résultats.
     return toPage(
       rows.map((row) => this.toProgram(row)),
       total,
@@ -276,7 +278,7 @@ export class BroadcastService {
 
   // Émission publique et ses épisodes.
   async program(slug: string, query: Pagination) {
-    // Recherche.
+    // Recherche en base.
     const row = await this.prisma.client.program.findFirst({
       where: { slug, status: 'PUBLIE' },
       include: PROGRAM_INCLUDE,
@@ -294,7 +296,7 @@ export class BroadcastService {
       }),
       this.prisma.client.episode.count({ where }),
     ]);
-    // Résultat.
+    // On retourne ce qu’on a obtenu.
     return {
       ...this.toProgram(row),
       episodes: toPage(
@@ -327,24 +329,22 @@ export class BroadcastService {
           data: { ...data, slug: slugify(data.title) },
           include: PROGRAM_INCLUDE,
         });
-    // Trace.
+    // On note l’action dans l’audit.
     await this.audit.record({
       action: id ? 'emission.modifier' : 'emission.creer',
       entityType: 'Program',
       entityId: row.id,
       details: { statut: input.status },
     });
-    // Résultat.
+    // On retourne ce qu’on a obtenu.
     return this.toProgram(row);
   }
 
-  // -------------------------------------------------------------------------------------
   // Épisodes
-  // -------------------------------------------------------------------------------------
 
   // Représentation publique d'un épisode.
   private toEpisode(row: Prisma.EpisodeGetPayload<object>) {
-    // Champs publics.
+    // Champs qu’on peut montrer au public.
     return {
       id: row.id,
       slug: row.slug,
@@ -389,14 +389,14 @@ export class BroadcastService {
             slug: `${slugify(`${program.slug}-${data.title}`, 100)}-${randomSuffix()}`,
           },
         });
-    // Trace.
+    // Trace dans le journal d’audit.
     await this.audit.record({
       action: id ? 'episode.modifier' : 'episode.creer',
       entityType: 'Episode',
       entityId: row.id,
       details: { statut: input.status },
     });
-    // Résultat.
+    // On renvoie le résultat.
     return this.toEpisode(row);
   }
 }

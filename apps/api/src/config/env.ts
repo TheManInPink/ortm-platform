@@ -44,6 +44,9 @@ const envSchema = z
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
     // Secret partagé avec le BFF Next.js pour transmettre l'adresse IP réelle du visiteur.
     BFF_SHARED_SECRET: optional,
+    // Identifiants HTTP Basic qui protègent Swagger et GraphiQL quand ils sont ouverts en ligne.
+    DOCS_USER: optional,
+    DOCS_PASSWORD: optional,
     // Niveau de journalisation.
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
@@ -133,7 +136,19 @@ const envSchema = z
         fail('WEB_ORIGINS', 'Les origines doivent être en HTTPS en ligne');
     }
     // Garde-fous propres à la vraie production.
+    // En ligne, une documentation ouverte doit être protégée par un mot de passe solide.
+    if (deployed && (env.SWAGGER_ENABLED || env.GRAPHQL_INTROSPECTION)) {
+      // Il faut les deux, et un mot de passe long.
+      if (!env.DOCS_USER || !env.DOCS_PASSWORD || env.DOCS_PASSWORD.length < 12)
+        fail(
+          'DOCS_PASSWORD',
+          'DOCS_USER et DOCS_PASSWORD (12 caractères) protègent la documentation en ligne',
+        );
+    }
     if (appEnv === 'production') {
+      // En production, Swagger et GraphiQL restent fermés.
+      if (env.SWAGGER_ENABLED || env.GRAPHQL_INTROSPECTION)
+        fail('SWAGGER_ENABLED', 'Swagger et l’introspection GraphQL sont fermés en production');
       // Pas de direct simulé en production.
       if (env.LIVE_PROVIDER === 'fake')
         fail('LIVE_PROVIDER', 'Le fournisseur simulé est interdit en production');
@@ -164,6 +179,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const details = result.error.issues
     .map((issue) => `  - ${issue.path.join('.')} : ${issue.message}`)
     .join('\n');
-  // Arrêt du démarrage.
+  // On arrête le démarrage.
   throw new Error(`Configuration invalide :\n${details}`);
 }

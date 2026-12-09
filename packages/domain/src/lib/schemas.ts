@@ -7,9 +7,7 @@ import { PERMISSION_CODES, ROLE_CODES, type PermissionCode } from './permissions
 // Statuts éditoriaux.
 import { EDITORIAL_STATUSES } from './editorial.js';
 
-// ---------------------------------------------------------------------------------------
 // Briques réutilisables
-// ---------------------------------------------------------------------------------------
 
 // Identifiant UUID.
 export const idSchema = z.uuid('Identifiant invalide');
@@ -62,9 +60,30 @@ export const paginationSchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(50).default(12),
 });
 
-// ---------------------------------------------------------------------------------------
+// Tri des listes : une valeur prise dans une liste fermée, avec une valeur par défaut.
+// Une valeur inconnue est refusée (400), donc on ne trie jamais sur une colonne choisie par le client.
+const sortParam = <const T extends readonly [string, ...string[]]>(
+  values: T,
+  fallback: T[number],
+) =>
+  z
+    .enum(values)
+    .default(fallback)
+    .describe(`Tri : ${values.join(', ')}`);
+
+// Tris proposés pour chaque liste (exportés pour les fronts et la documentation).
+export const SORTS = {
+  articles: ['recent', 'ancien', 'titre', 'pertinence'],
+  adminArticles: ['modifie', 'cree', 'titre'],
+  newscasts: ['recent', 'ancien'],
+  programs: ['ordre', 'titre'],
+  lives: ['recent', 'ancien'],
+  communiques: ['recent', 'ancien'],
+  documents: ['recent', 'ancien', 'titre'],
+  users: ['nom', 'recent', 'connexion'],
+} as const;
+
 // Authentification et comptes
-// ---------------------------------------------------------------------------------------
 
 // Connexion par adresse électronique OU nom d'utilisateur.
 export const loginSchema = z.object({
@@ -97,7 +116,7 @@ export const reauthSchema = z.object({
   password: z.string().min(1).max(128),
   otp: z.string().trim().min(6).max(20),
 });
-// Création d'un compte par un administrateur (une invitation est envoyée).
+// Compte créé par un administrateur : la personne reçoit une invitation par courriel.
 export const createUserSchema = z.object({
   email: emailSchema,
   username: usernameSchema,
@@ -105,7 +124,7 @@ export const createUserSchema = z.object({
   jobTitle: z.string().trim().max(100).optional(),
   role: z.enum(ROLE_CODES),
 });
-// Modification d'un compte.
+// Changement d’un compte existant (seuls les champs envoyés sont modifiés).
 export const updateUserSchema = z
   .object({
     email: emailSchema,
@@ -139,11 +158,10 @@ export const userQuerySchema = paginationSchema.extend({
   q: z.string().trim().max(100).optional(),
   role: z.enum(ROLE_CODES).optional(),
   status: z.enum(['ACTIF', 'SUSPENDU', 'INVITE']).optional(),
+  sort: sortParam(['nom', 'recent', 'connexion'], 'nom'),
 });
 
-// ---------------------------------------------------------------------------------------
 // Articles
-// ---------------------------------------------------------------------------------------
 
 // Champs rédactionnels.
 const articleFields = {
@@ -155,7 +173,7 @@ const articleFields = {
   regionId: idSchema.nullable().optional(),
   categoryIds: z.array(idSchema).max(5).default([]),
 };
-// Création d'un brouillon.
+// Nouveau brouillon d’article.
 export const createArticleSchema = z.object(articleFields);
 // Modification : la version lue est obligatoire (verrouillage optimiste → 409 en cas de conflit).
 export const updateArticleSchema = z.object({
@@ -216,17 +234,17 @@ export const articleQuerySchema = paginationSchema.extend({
   featured: queryBoolean.optional(),
   from: daySchema.optional(),
   to: daySchema.optional(),
+  sort: sortParam(['recent', 'ancien', 'titre', 'pertinence'], 'recent'),
 });
-// Recherche du back-office.
+// Filtres de la liste du back-office.
 export const adminArticleQuerySchema = paginationSchema.extend({
   q: z.string().trim().min(2).max(100).optional(),
   status: z.enum(EDITORIAL_STATUSES).optional(),
   mine: queryBoolean.optional(),
+  sort: sortParam(['modifie', 'cree', 'titre'], 'modifie'),
 });
 
-// ---------------------------------------------------------------------------------------
 // Référentiels
-// ---------------------------------------------------------------------------------------
 
 // Catégorie.
 export const categorySchema = z.object({
@@ -255,9 +273,7 @@ export const channelUpdateSchema = z
   })
   .partial();
 
-// ---------------------------------------------------------------------------------------
 // Audiovisuel
-// ---------------------------------------------------------------------------------------
 
 // Statut de publication simple, pour les contenus sans relecture.
 export const publicationStatusSchema = z.enum(['BROUILLON', 'PUBLIE', 'ARCHIVE']);
@@ -281,6 +297,7 @@ export const newscastQuerySchema = paginationSchema.extend({
   channel: slugSchema.optional(),
   slot: slugSchema.optional(),
   date: daySchema.optional(),
+  sort: sortParam(['recent', 'ancien'], 'recent'),
 });
 // Émission.
 export const programSchema = z.object({
@@ -299,6 +316,7 @@ export const programQuerySchema = paginationSchema.extend({
   channel: slugSchema.optional(),
   sport: queryBoolean.optional(),
   region: slugSchema.optional(),
+  sort: sortParam(['ordre', 'titre'], 'ordre'),
 });
 // Épisode d'une émission.
 export const episodeSchema = z.object({
@@ -310,7 +328,7 @@ export const episodeSchema = z.object({
   status: publicationStatusSchema.default('BROUILLON'),
   ...playbackFields,
 });
-// Planification d'un direct.
+// Direct à planifier.
 export const createLiveSchema = z.object({
   title: shortText(100),
   description: z.string().trim().max(4000).default(''),
@@ -321,11 +339,10 @@ export const createLiveSchema = z.object({
 // Recherche de directs et de replays.
 export const liveQuerySchema = paginationSchema.extend({
   channel: slugSchema.optional(),
+  sort: sortParam(['recent', 'ancien'], 'recent'),
 });
 
-// ---------------------------------------------------------------------------------------
 // Institution
-// ---------------------------------------------------------------------------------------
 
 // Communiqué du Conseil des ministres.
 export const communiqueSchema = z.object({
@@ -340,6 +357,7 @@ export const communiqueQuerySchema = paginationSchema.extend({
   year: z.coerce.number().int().min(1960).max(2100).optional(),
   month: z.coerce.number().int().min(1).max(12).optional(),
   day: z.coerce.number().int().min(1).max(31).optional(),
+  sort: sortParam(['recent', 'ancien'], 'recent'),
 });
 // Types de documents de la Direction.
 // Les résultats du BAC et du DEF et les CV ont été retirés du projet à la demande de l'ORTM :
@@ -361,11 +379,10 @@ export const documentQuerySchema = paginationSchema.extend({
   type: z.enum(DOCUMENT_TYPES).optional(),
   year: z.coerce.number().int().min(1960).max(2100).optional(),
   region: slugSchema.optional(),
+  sort: sortParam(['recent', 'ancien', 'titre'], 'recent'),
 });
 
-// ---------------------------------------------------------------------------------------
 // Site
-// ---------------------------------------------------------------------------------------
 
 // Métadonnées d'un téléversement.
 export const mediaMetaSchema = z.object({
@@ -423,9 +440,7 @@ export const auditQuerySchema = paginationSchema.extend({
   entityId: z.string().trim().max(60).optional(),
 });
 
-// ---------------------------------------------------------------------------------------
 // Types déduits des schémas
-// ---------------------------------------------------------------------------------------
 
 // Pagination validée.
 export type Pagination = z.output<typeof paginationSchema>;

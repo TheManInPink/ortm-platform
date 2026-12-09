@@ -1,0 +1,26 @@
+# Le tri par titre et le refus d'un tri inconnu.
+$kind: http-request
+name: 'Tri des articles par titre'
+# Après les émissions sportives.
+order: 6000
+method: GET
+url: '{{baseUrl}}/api/v1/articles?sort=titre&pageSize=50'
+# Paramètres d'URL.
+queryParams:
+  - key: sort
+    value: titre
+  - key: pageSize
+    value: '50'
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Statut attendu.
+      pm.test('statut 200', () => pm.response.to.have.status(200));
+      // Les titres sont dans l'ordre alphabétique français.
+      pm.test('ordre alphabétique', () => {
+        const titres = pm.response.json().items.map((item) => item.title);
+        const tries = [...titres].sort((a, b) => a.localeCompare(b, 'fr'));
+        pm.expect(titres).to.eql(tries);
+      });

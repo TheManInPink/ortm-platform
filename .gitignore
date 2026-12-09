@@ -1,12 +1,12 @@
-# --- Sorties de compilation --------------------------------------------------------------
+# Sorties de compilation
 dist
 tmp
 out-tsc
 
-# --- Dépendances -------------------------------------------------------------------------
+# Dépendances
 node_modules
 
-# --- Éditeurs ----------------------------------------------------------------------------
+# Éditeurs
 /.idea
 .project
 .classpath
@@ -19,45 +19,45 @@ node_modules
 !.vscode/launch.json
 !.vscode/extensions.json
 
-# --- Journaux et couverture --------------------------------------------------------------
+# Journaux et couverture
 *.log
 /coverage
 test-output
 playwright-report
 test-results
 
-# --- Fichiers système --------------------------------------------------------------------
+# Fichiers système
 .DS_Store
 Thumbs.db
 
-# --- Nx ----------------------------------------------------------------------------------
+# Nx
 .nx/cache
 .nx/workspace-data
 .nx/polygraph
 .nx/self-healing
 .nx/migrate-runs
 
-# --- Outils d'assistance -----------------------------------------------------------------
+# Outils d'assistance
 .claude/worktrees
 .claude/settings.local.json
 
-# --- Secrets locaux : jamais versionnés (seul .env.example l'est) ------------------------
+# Secrets locaux : jamais versionnés (seul .env.example l'est)
 .env
 .env.*
 !.env.example
 
-# --- Données locales (PostgreSQL privé, médias de développement) -------------------------
+# Données locales (PostgreSQL privé, médias de développement)
 .local
 
-# --- Code généré à chaque build ----------------------------------------------------------
+# Code généré à chaque build
 packages/database/src/generated
 .next
 next-env.d.ts
 
-# --- Archives des modèles de rapport (déjà décompressées à côté) -------------------------
+# Archives des modèles de rapport (déjà décompressées à côté)
 /*.zip
 
-# --- Fichiers auxiliaires produits par LaTeX ---------------------------------------------
+# Fichiers auxiliaires produits par LaTeX
 *.aux
 *.bbl
 *.blg
@@ -68,3 +68,10 @@ next-env.d.ts
 *.toc
 vitest.config.*.timestamp*
 .vitest
+docs/rapport-latex/figures/.puppeteer.json
+# Fichiers produits par LaTeX
+docs/rapport-latex/*.log
+docs/rapport-latex/*.out
+docs/rapport-latex/*.thm
+# Types générés par « nx run api-client:generate ».
+packages/api-client/src/generated

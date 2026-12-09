@@ -37,12 +37,16 @@
 %\begin{minipage}{0.4\hsize}
 \begin{flushleft} \large
 \textit{\textsc{\textbf{Étudiant(e) :}}}\\
-\reportauthorOne \\ %~(Matricule: \cidOne)\\ % 
-\reportauthorTwo \\
-\reportauthorThree \\
+\reportauthorOne \\ %~(Matricule: \cidOne)\\ %
+% Les autres auteurs ne s'affichent que s'ils sont renseignés.
+\ifx\reportauthorTwo\empty\else \reportauthorTwo \\ \fi
+\ifx\reportauthorThree\empty\else \reportauthorThree \\ \fi
+% Le bloc « Professeur » reste caché tant que le nom est vide.
+\ifx\reportProfessor\empty\else
 \vspace{0.5cm}
 \textit{\textsc{\textbf{Professeur :}}}\\
 \reportProfessor
+\fi
 \end{flushleft}
 % \vspace{3.5cm}
 \vfill

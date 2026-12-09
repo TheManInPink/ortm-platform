@@ -84,7 +84,7 @@ const server = createServer(async (request, response) => {
 
 // Adresse de retour, connue une fois le port attribué.
 let redirectUri = '';
-// Démarrage du serveur.
+// On démarre le serveur.
 server.listen(0, '127.0.0.1', () => {
   // Port choisi par le système.
   const { port } = server.address();

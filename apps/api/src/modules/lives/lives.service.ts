@@ -52,7 +52,7 @@ export class LivesService {
   // Journal technique.
   private readonly logger = new Logger('Directs');
 
-  // Dépendances injectées.
+  // Services injectés par NestJS.
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
@@ -64,7 +64,7 @@ export class LivesService {
   private toPublic(row: LiveRow) {
     // Le lecteur n'existe que lorsqu'il y a quelque chose à lire.
     const playable = row.status === 'EN_DIRECT' || row.status === 'REPLAY_DISPONIBLE';
-    // Champs publics.
+    // Seulement les champs publics.
     return {
       id: row.id,
       slug: row.slug,
@@ -111,9 +111,7 @@ export class LivesService {
     };
   }
 
-  // -------------------------------------------------------------------------------------
   // Consultation publique
-  // -------------------------------------------------------------------------------------
 
   // Liste paginée commune.
   private async page(where: Prisma.LiveEventWhereInput, query: LiveQuery) {
@@ -121,17 +119,18 @@ export class LivesService {
     const filter: Prisma.LiveEventWhereInput = {
       AND: [where, query.channel ? { channel: { slug: query.channel } } : {}],
     };
-    // Éléments et total.
+    // On lit la page et le total en même temps.
     const [rows, total] = await Promise.all([
       this.prisma.client.liveEvent.findMany({
         where: filter,
-        orderBy: { scheduledStartAt: 'desc' },
+        // Plus récents d'abord par défaut.
+        orderBy: { scheduledStartAt: query.sort === 'ancien' ? 'asc' : 'desc' },
         include: INCLUDE,
         ...pageArgs(query),
       }),
       this.prisma.client.liveEvent.count({ where: filter }),
     ]);
-    // Page.
+    // On renvoie la page.
     return toPage(
       rows.map((row) => this.toPublic(row)),
       total,
@@ -141,19 +140,19 @@ export class LivesService {
 
   // Directs en cours.
   async current() {
-    // Lecture.
+    // On lit.
     const rows = await this.prisma.client.liveEvent.findMany({
       where: { status: 'EN_DIRECT' },
       orderBy: { startedAt: 'desc' },
       include: INCLUDE,
     });
-    // Représentation.
+    // Forme renvoyée au client.
     return rows.map((row) => this.toPublic(row));
   }
 
   // Directs en cours et annoncés.
   upcoming(query: LiveQuery) {
-    // Délégation.
+    // On réutilise la méthode commune.
     return this.page(
       {
         OR: [
@@ -171,7 +170,7 @@ export class LivesService {
 
   // Replays : un direct y figure dès sa fin.
   replays(query: LiveQuery) {
-    // Délégation.
+    // On réutilise la méthode commune.
     return this.page({ status: { in: [...REPLAY_STATUSES] } }, query);
   }
 
@@ -182,15 +181,13 @@ export class LivesService {
       where: { slug, status: { in: [...PUBLIC_LIVE_STATUSES] } },
       include: INCLUDE,
     });
-    // Absent.
+    // Rien trouvé.
     if (!row) throw notFound('Direct introuvable');
-    // Représentation.
+    // On renvoie la version à afficher.
     return this.toPublic(row);
   }
 
-  // -------------------------------------------------------------------------------------
   // Régie (back-office)
-  // -------------------------------------------------------------------------------------
 
   // Liste de régie : ses directs, ou tous avec le droit de gestion.
   async listAdmin(actor: AuthenticatedActor, query: LiveQuery) {
@@ -198,7 +195,7 @@ export class LivesService {
     const where: Prisma.LiveEventWhereInput = can(actor, 'live:manage')
       ? {}
       : { createdById: actor.id };
-    // Éléments et total.
+    // La page demandée et le nombre total.
     const [rows, total] = await Promise.all([
       this.prisma.client.liveEvent.findMany({
         where,
@@ -208,7 +205,7 @@ export class LivesService {
       }),
       this.prisma.client.liveEvent.count({ where }),
     ]);
-    // Page.
+    // Page de résultats.
     return toPage(
       rows.map((row) => this.toAdmin(row)),
       total,
@@ -241,7 +238,7 @@ export class LivesService {
       description,
       scheduledStartAt: providerStart,
     });
-    // Enregistrement.
+    // On enregistre.
     const row = await this.prisma.transaction(async (tx) => {
       // Direct.
       const live = await tx.liveEvent.create({
@@ -258,7 +255,7 @@ export class LivesService {
         },
         include: INCLUDE,
       });
-      // Trace.
+      // On note l’action dans l’audit.
       await this.audit.record(
         { action: 'direct.planifier', entityType: 'LiveEvent', entityId: live.id },
         tx,
@@ -266,18 +263,18 @@ export class LivesService {
       // Direct créé.
       return live;
     });
-    // Représentation.
+    // Forme renvoyée au client.
     return this.toAdmin(row);
   }
 
   // Charge un direct que l'acteur a le droit d'opérer.
   private async operable(actor: AuthenticatedActor, id: string): Promise<LiveRow> {
-    // Recherche.
+    // On cherche en base.
     const row = await this.prisma.client.liveEvent.findUnique({
       where: { id },
       include: INCLUDE,
     });
-    // Absent.
+    // Rien trouvé.
     if (!row) throw notFound('Direct introuvable');
     // Contrôle au niveau de la ressource : le sien, ou droit de gestion.
     if (row.createdById !== actor.id && !can(actor, 'live:manage')) throw forbidden();
@@ -296,7 +293,7 @@ export class LivesService {
 
   // Remet l'adresse et la clé d'envoi ; chaque consultation est tracée.
   async ingest(actor: AuthenticatedActor, id: string) {
-    // Contrôle.
+    // On vérifie les droits.
     const row = await this.operable(actor, id);
     // Inutile après la fin.
     if (!['PLANIFIE', 'EN_TEST', 'EN_DIRECT'].includes(row.status))
@@ -337,7 +334,7 @@ export class LivesService {
       });
       // Déjà traité par un autre appel.
       if (count === 0) return false;
-      // Trace.
+      // On note l’action dans l’audit.
       await this.audit.record(
         {
           action,
@@ -355,18 +352,18 @@ export class LivesService {
 
   // Recharge un direct.
   private async reload(id: string) {
-    // Lecture.
+    // On lit.
     const row = await this.prisma.client.liveEvent.findUniqueOrThrow({
       where: { id },
       include: INCLUDE,
     });
-    // Représentation.
+    // Forme renvoyée au client.
     return this.toAdmin(row);
   }
 
   // Passe en test privé.
   async test(actor: AuthenticatedActor, id: string) {
-    // Contrôle.
+    // On vérifie les droits.
     const row = await this.operable(actor, id);
     // Transition permise.
     this.assertTransition(row.status, 'EN_TEST');
@@ -377,7 +374,7 @@ export class LivesService {
       throw conflict('Aucune image reçue : démarrez l’encodeur', 'FLUX_ABSENT');
     // Fournisseur.
     await this.provider.test(ref.externalId);
-    // Enregistrement.
+    // On enregistre.
     await this.move(row, 'EN_TEST', {}, 'direct.tester');
     // État à jour.
     return this.reload(id);
@@ -385,7 +382,7 @@ export class LivesService {
 
   // Lance la diffusion publique.
   async start(actor: AuthenticatedActor, id: string) {
-    // Contrôle.
+    // On vérifie les droits.
     const row = await this.operable(actor, id);
     // Transition permise.
     this.assertTransition(row.status, 'EN_DIRECT');
@@ -396,7 +393,7 @@ export class LivesService {
       throw conflict('Aucune image reçue : démarrez l’encodeur', 'FLUX_ABSENT');
     // Fournisseur.
     await this.provider.start(ref.externalId);
-    // Enregistrement.
+    // On enregistre.
     await this.move(
       row,
       'EN_DIRECT',
@@ -409,13 +406,13 @@ export class LivesService {
 
   // Termine la diffusion : le replay apparaît aussitôt dans la liste publique.
   async end(actor: AuthenticatedActor, id: string) {
-    // Contrôle.
+    // On vérifie les droits.
     const row = await this.operable(actor, id);
     // Transition permise.
     this.assertTransition(row.status, 'TERMINE');
     // Fournisseur.
     await this.provider.complete(this.ref(row).externalId);
-    // Enregistrement.
+    // On enregistre.
     await this.move(row, 'TERMINE', { endedAt: new Date() }, 'direct.terminer');
     // État à jour.
     return this.reload(id);
@@ -423,21 +420,19 @@ export class LivesService {
 
   // Annule un direct jamais diffusé.
   async cancel(actor: AuthenticatedActor, id: string) {
-    // Contrôle.
+    // On vérifie les droits.
     const row = await this.operable(actor, id);
     // Transition permise (impossible après le début).
     this.assertTransition(row.status, 'ANNULE');
     // Fournisseur.
     if (row.externalId) await this.provider.cancel(row.externalId);
-    // Enregistrement.
+    // Écriture en base.
     await this.move(row, 'ANNULE', {}, 'direct.annuler');
     // État à jour.
     return this.reload(id);
   }
 
-  // -------------------------------------------------------------------------------------
   // Rapprochement automatique avec le fournisseur
-  // -------------------------------------------------------------------------------------
 
   // Vérifie périodiquement chaque direct : c'est la garantie du replay obligatoire.
   async reconcile(now = new Date()): Promise<number> {
@@ -485,7 +480,7 @@ export class LivesService {
           data: { lastError: message, checkedAt: now },
         });
       }
-    // Résultat.
+    // On retourne ce qu’on a obtenu.
     return changes;
   }
 
@@ -520,7 +515,7 @@ export class LivesService {
           // Message de régie.
           const lastError =
             'Durée proche de 12 h : terminez ce direct puis ouvrez-en un autre, sinon YouTube ne conservera pas de replay.';
-          // Enregistrement.
+          // On enregistre.
           await this.prisma.client.liveEvent.update({
             where: { id: row.id },
             data: { lastError, checkedAt: now },

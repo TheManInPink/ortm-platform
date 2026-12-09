@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 292 60" role="img" aria-label="CHAÎNE 2">
+  <title>CHAÎNE 2 (logo provisoire)</title>
+  <rect x="12" y="0" width="280" height="54" rx="11" fill="#d9262c"/>
+  <rect x="6" y="3" width="280" height="54" rx="11" fill="#f6d11f"/>
+  <rect x="0" y="6" width="280" height="54" rx="11" fill="#3aab3f"/>
+  <g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round">
+    <circle cx="22" cy="33" r="3" fill="#fff" stroke="none"/>
+    <path d="M 30 25 a 11 11 0 0 1 0 16"/>
+    <path d="M 36 19 a 19 19 0 0 1 0 28"/>
+  </g>
+  <text x="58" y="33" dominant-baseline="central" fill="#fff"
+        font-family="'Arial Black', 'Segoe UI Black', 'Helvetica Neue', Arial, sans-serif" font-weight="900" font-style="italic" font-size="36"
+        textLength="208" lengthAdjust="spacingAndGlyphs">CHAÎNE 2</text>
+</svg>

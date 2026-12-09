@@ -1,0 +1,30 @@
+%% Déploiement visé : site sur Vercel, API et base sur Render, médias sur un stockage S3.
+flowchart LR
+  subgraph Internet
+    N([Navigateur])
+    M([Application mobile, plus tard])
+  end
+  subgraph Vercel
+    W[Site public Next.js]
+    AD[Back-office Next.js]
+  end
+  subgraph Render[Render, réseau privé]
+    API[API NestJS]
+    DB[(PostgreSQL 18)]
+  end
+  S3[(Stockage S3 : R2, Garage…)]
+  YT[YouTube Data API]
+  SMTP[Serveur SMTP]
+  GH[GitHub Actions]
+
+  N -- HTTPS --> W
+  N -- HTTPS --> AD
+  M -- HTTPS + jeton --> API
+  W -- HTTPS --> API
+  AD -- HTTPS --> API
+  API --> DB
+  API --> S3
+  API --> YT
+  API --> SMTP
+  GH -- CI verte --> Render
+  GH -- CI verte --> Vercel

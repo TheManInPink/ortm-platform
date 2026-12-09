@@ -85,7 +85,7 @@ export class StorageService {
     }
     // Chemin local.
     const path = this.localPath(key);
-    // Création du sous-dossier.
+    // On crée le sous-dossier.
     await mkdir(dirname(path), { recursive: true });
     // Écriture ; échoue si le fichier existe déjà.
     await writeFile(path, data, { flag: 'wx' });
@@ -101,7 +101,7 @@ export class StorageService {
       );
       // Corps absent.
       if (!result.Body) throw notFound('Fichier introuvable');
-      // Flux.
+      // On envoie le fichier en flux.
       return result.Body as Readable;
     }
     // Chemin local.
@@ -111,7 +111,7 @@ export class StorageService {
       // Fichier absent.
       throw notFound('Fichier introuvable');
     });
-    // Flux.
+    // On envoie le fichier en flux.
     return createReadStream(path);
   }
 
@@ -119,7 +119,7 @@ export class StorageService {
   async remove(key: string): Promise<void> {
     // Mode S3.
     if (this.s3) {
-      // Suppression.
+      // On supprime.
       await this.s3.send(new DeleteObjectCommand({ Bucket: this.env.S3_BUCKET, Key: key }));
       // Fin.
       return;

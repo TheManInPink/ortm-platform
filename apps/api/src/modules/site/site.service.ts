@@ -33,7 +33,7 @@ const first = (pageSize: number): Pagination => ({ page: 1, pageSize });
 // Service du site.
 @Injectable()
 export class SiteService {
-  // Dépendances injectées.
+  // Services injectés par NestJS.
   constructor(
     @Inject(ENV) private readonly env: Env,
     private readonly prisma: PrismaService,
@@ -69,22 +69,22 @@ export class SiteService {
       this.settings.publicSettings(),
       this.catalog.channels(),
       this.catalog.categories(),
-      this.articles.listPublic({ ...first(10), featured: true }),
-      this.articles.listPublic(first(12)),
+      this.articles.listPublic({ ...first(10), featured: true, sort: 'recent' }),
+      this.articles.listPublic({ ...first(12), sort: 'recent' }),
       this.lives.current(),
-      this.lives.replays(first(6)),
-      this.broadcast.newscasts({ ...first(6), date: today }),
-      this.broadcast.newscasts(first(6)),
-      this.institution.communiques(first(4)),
-      this.institution.documents({ ...first(4), type: 'APPEL_OFFRES' }),
-      this.broadcast.programs(first(24)),
+      this.lives.replays({ ...first(6), sort: 'recent' }),
+      this.broadcast.newscasts({ ...first(6), date: today, sort: 'recent' }),
+      this.broadcast.newscasts({ ...first(6), sort: 'recent' }),
+      this.institution.communiques({ ...first(4), sort: 'recent' }),
+      this.institution.documents({ ...first(4), type: 'APPEL_OFFRES', sort: 'recent' }),
+      this.broadcast.programs({ ...first(24), sort: 'ordre' }),
     ]);
     // Bandeau « À LA UNE » : articles prioritaires, complétés par les plus récents.
     const ticker = [
       ...headline.items,
       ...latest.items.filter((article) => !headline.items.some((item) => item.id === article.id)),
     ].slice(0, 10);
-    // Résultat.
+    // On retourne ce qu’on a obtenu.
     return {
       generatedAt: new Date(),
       today,
@@ -108,9 +108,7 @@ export class SiteService {
     };
   }
 
-  // -------------------------------------------------------------------------------------
   // Lettre d'information
-  // -------------------------------------------------------------------------------------
 
   // Inscription avec double consentement ; la réponse ne révèle jamais si l'adresse est connue.
   async subscribe(input: { email: string; website?: string | undefined }): Promise<void> {
@@ -141,7 +139,7 @@ export class SiteService {
       consentAt: new Date(),
       unsubscribedAt: null,
     };
-    // Écriture.
+    // Écriture en base.
     await this.prisma.client.newsletterSubscriber.upsert({
       where: { email: input.email },
       create: { email: input.email, ...data },
@@ -191,7 +189,7 @@ export class SiteService {
 
   // Liste des abonnés.
   async subscribers(query: Pagination) {
-    // Éléments et total.
+    // La page demandée et le nombre total.
     const [items, total] = await Promise.all([
       this.prisma.client.newsletterSubscriber.findMany({
         orderBy: { consentAt: 'desc' },
@@ -200,13 +198,11 @@ export class SiteService {
       }),
       this.prisma.client.newsletterSubscriber.count(),
     ]);
-    // Page.
+    // On renvoie la page.
     return toPage(items, total, query);
   }
 
-  // -------------------------------------------------------------------------------------
   // Redirections
-  // -------------------------------------------------------------------------------------
 
   // Recherche la redirection d'une ancienne adresse.
   async resolveRedirect(path: string) {
@@ -222,7 +218,7 @@ export class SiteService {
 
   // Liste des redirections.
   async redirects(query: Pagination) {
-    // Éléments et total.
+    // On lit la page et le total en même temps.
     const [items, total] = await Promise.all([
       this.prisma.client.redirect.findMany({
         orderBy: { fromPath: 'asc' },
@@ -230,7 +226,7 @@ export class SiteService {
       }),
       this.prisma.client.redirect.count(),
     ]);
-    // Page.
+    // Page de résultats.
     return toPage(items, total, query);
   }
 
@@ -252,28 +248,28 @@ export class SiteService {
       // Fin de chaîne si aucune.
       path = next?.toPath;
     }
-    // Écriture.
+    // On écrit en base.
     const redirect = await this.prisma.client.redirect.upsert({
       where: { fromPath: input.fromPath },
       create: input,
       update: { toPath: input.toPath, permanent: input.permanent },
     });
-    // Trace.
+    // On note l’action dans l’audit.
     await this.audit.record({
       action: 'redirection.enregistrer',
       entityType: 'Redirect',
       entityId: redirect.id,
       details: { de: input.fromPath, vers: input.toPath },
     });
-    // Résultat.
+    // On retourne ce qu’on a obtenu.
     return redirect;
   }
 
   // Supprime une redirection.
   async removeRedirect(id: string): Promise<void> {
-    // Suppression.
+    // On supprime.
     await this.prisma.client.redirect.delete({ where: { id } });
-    // Trace.
+    // On note l’action dans l’audit.
     await this.audit.record({
       action: 'redirection.supprimer',
       entityType: 'Redirect',
@@ -281,20 +277,18 @@ export class SiteService {
     });
   }
 
-  // -------------------------------------------------------------------------------------
   // Journal d'audit
-  // -------------------------------------------------------------------------------------
 
   // Consultation filtrée.
   async auditLogs(query: AuditQuery) {
-    // Filtres.
+    // Les filtres de la recherche.
     const where = {
       ...(query.actorId ? { actorId: query.actorId } : {}),
       ...(query.action ? { action: { startsWith: query.action } } : {}),
       ...(query.entityType ? { entityType: query.entityType } : {}),
       ...(query.entityId ? { entityId: query.entityId } : {}),
     };
-    // Éléments et total.
+    // La page demandée et le nombre total.
     const [rows, total] = await Promise.all([
       this.prisma.client.auditLog.findMany({
         where,

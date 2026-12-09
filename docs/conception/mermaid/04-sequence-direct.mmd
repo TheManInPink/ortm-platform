@@ -1,0 +1,33 @@
+%% Séquence d'un direct YouTube et de son replay.
+sequenceDiagram
+  autonumber
+  actor O as Opérateur
+  participant OBS as Encodeur (OBS)
+  participant API as API NestJS
+  participant YT as YouTube
+  participant DB as PostgreSQL
+  actor V as Visiteur
+
+  O->>API: POST /admin/lives (titre, heure)
+  API->>YT: créer le direct + le flux, les relier
+  API->>DB: LiveEvent PLANIFIE (videoId, jamais la clé)
+  O->>API: GET /admin/lives/{id}/ingest
+  API->>YT: lire l'adresse et la clé
+  API-->>O: adresse + clé (consultation auditée)
+  O->>OBS: coller la clé, lancer l'envoi
+  OBS->>YT: flux RTMPS
+  O->>API: POST /start
+  API->>YT: transition « live »
+  API->>DB: EN_DIRECT
+  V->>API: GET /lives/{slug}
+  API-->>V: lecteur YouTube (youtube-nocookie)
+  O->>API: POST /end
+  API->>YT: transition « complete »
+  API->>DB: TERMINE (visible tout de suite dans /replays)
+  loop chaque minute
+    API->>YT: état de la vidéo ?
+    YT-->>API: traitée, publique, intégrable
+    API->>DB: REPLAY_DISPONIBLE
+  end
+  V->>API: GET /lives/{slug} (même adresse)
+  API-->>V: replay

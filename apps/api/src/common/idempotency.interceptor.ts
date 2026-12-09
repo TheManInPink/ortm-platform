@@ -35,7 +35,7 @@ export const Idempotent = () => SetMetadata(IDEMPOTENT_KEY, true);
 // Intercepteur global, inactif sans le décorateur ou sans l'en-tête.
 @Injectable()
 export class IdempotencyInterceptor implements NestInterceptor {
-  // Dépendances injectées.
+  // NestJS nous fournit ces services.
   constructor(
     private readonly reflector: Reflector,
     private readonly prisma: PrismaService,

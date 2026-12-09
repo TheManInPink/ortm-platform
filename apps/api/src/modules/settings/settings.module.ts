@@ -15,7 +15,7 @@ import { SettingsService } from './settings.service.js';
 @ApiTags('Paramètres')
 @Controller()
 export class SettingsController {
-  // Dépendance injectée.
+  // NestJS nous fournit le service.
   constructor(private readonly settings: SettingsService) {}
 
   // Paramètres publics (logo, coordonnées, réseaux).
@@ -24,7 +24,7 @@ export class SettingsController {
   @Header('cache-control', 'public, max-age=60')
   @ApiOperation({ summary: 'Paramètres publics du site' })
   publicSettings() {
-    // Délégation.
+    // Le service s’en occupe.
     return this.settings.publicSettings();
   }
 
@@ -34,22 +34,22 @@ export class SettingsController {
   @Get('admin/settings')
   @ApiOperation({ summary: 'Tous les paramètres' })
   all() {
-    // Délégation.
+    // On laisse le service faire le travail.
     return this.settings.all();
   }
 
-  // Modification.
+  // On modifie.
   @RequirePermissions('settings:manage')
   @ApiBearerAuth()
   @Patch('admin/settings')
   @ApiOperation({ summary: 'Modifier des paramètres' })
   update(@Body({ schema: settingsUpdateSchema }) body: SettingsUpdate) {
-    // Délégation.
+    // On laisse le service faire le travail.
     return this.settings.update(body);
   }
 }
 
-// Déclaration du module.
+// On déclare le module.
 @Module({
   // Points d'accès.
   controllers: [SettingsController],

@@ -1,3 +1,4 @@
+# Environnement Postman pour l'API de la pile Docker (« pnpm docker:up »). Aucun secret n'est enregistré ici.
 name: docker
 values:
   - key: baseUrl

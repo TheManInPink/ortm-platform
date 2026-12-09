@@ -25,7 +25,7 @@ export function pageArgs(query: Pagination): { skip: number; take: number } {
 
 // Assemble une page de résultats.
 export function toPage<T>(items: T[], total: number, query: Pagination): Page<T> {
-  // Calcul du nombre de pages.
+  // On calcule le nombre de pages.
   return {
     items,
     total,

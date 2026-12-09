@@ -1,179 +1,105 @@
-# Rapport technique — back-end ORTM
+# Rapport technique du back-end
 
-Ce rapport explique **ce qui a été fait, pourquoi, comment, et au détriment de quelles alternatives**.
+Ce rapport explique comment le back-end est construit et pourquoi on a fait ces choix. Les décisions importantes sont aussi détaillées une par une dans `docs/adr`.
 
-## 1. Versions retenues
+## 1. Les versions
 
-Règle suivie : dernière version **stable** qui ne crée **aucun conflit** avec les autres. Les versions ont
-été relevées dans le registre npm le 1er décembre 2026.
+On voulait les dernières versions stables, mais sans conflit entre elles. On a relevé les versions dans le registre npm le 1er décembre 2026, et il a fallu faire quelques exceptions.
 
-| Outil      | Retenu     | « latest »  | Pourquoi ne pas prendre « latest »                                                                       |
-| ---------- | ---------- | ----------- | -------------------------------------------------------------------------------------------------------- |
-| Node.js    | 26 LTS     | 26          | —                                                                                                        |
-| Nx         | 24.1.0     | 24.1.0      | —                                                                                                        |
-| NestJS     | 12.6       | 12.6        | —                                                                                                        |
-| TypeScript | **6.0.3**  | 7.0.2       | Nx 24, `@nestjs/graphql`, `@nestjs/swagger` et `typescript-eslint` exigent `< 6.1`                       |
-| Prisma     | **7.10.1** | 8.0.0-rc.36 | L'étiquette « latest » de la CLI désigne une _release candidate_ ; client et CLI doivent être identiques |
-| graphql    | **16.15**  | 17.1        | Version la plus largement prise en charge par l'outillage                                                |
-| pnpm       | **10.33**  | 12.25       | Version installée et celle du gabarit officiel Nx 24                                                     |
-| Vitest     | 5.0        | 5.1         | Version fixée par le générateur Nx ; mise à jour mineure possible                                        |
-| Zod        | 4          | 4           | —                                                                                                        |
-| PostgreSQL | 18         | 18          | —                                                                                                        |
+TypeScript 7 venait de sortir, mais Nx 24, les modules GraphQL et Swagger de NestJS et typescript-eslint n'acceptent pas encore plus que la 6.0. On est donc resté sur TypeScript 6.0.3.
 
-Le client et la CLI Prisma sont **figés** sans `^` : une mise à jour est une décision, pas un hasard.
+Pour Prisma, l'étiquette « latest » de la ligne de commande pointait vers une version candidate de la 8, alors que le client était en 7.10.1. Comme les deux doivent avoir exactement la même version, on a figé les deux sur 7.10.1.
 
-`nestjs-zod` a été écarté : sa version 5.6 ne déclare pas NestJS 12. Il n'est plus nécessaire, NestJS 12
-validant directement les schémas Zod.
+GraphQL 17 existe, mais beaucoup d'outils attendent encore la 16. On a pris la 16.15. Pour pnpm, on a gardé la version 10.33 installée sur le poste, qui est aussi celle du gabarit Nx 24.
 
-## 2. Architecture
+Le reste est à jour : Node.js 26 LTS, Nx 24.1, NestJS 12.6, Zod 4, PostgreSQL 18, Vitest 5.
 
-```text
-Navigateur ──► Next.js (phase 2, BFF, cookies HttpOnly) ──► API NestJS ──► PostgreSQL (réseau privé)
-Mobile     ───────────── jeton porteur ───────────────────►     │
-                                                                ├──► Stockage S3
-                                                                ├──► SMTP
-                                                                └──► YouTube Data API
-```
+## 2. L'architecture
 
-**Monolithe modulaire** plutôt que microservices : une équipe réduite, une seule base, des transactions
-simples. Chaque module (`articles`, `lives`, `institution`…) possède son service et ses routes, et pourra être
-extrait plus tard.
+L'API est une seule application NestJS, découpée en modules : articles, directs, comptes, médias, institution, site. On a écarté les microservices, qui auraient compliqué le travail d'une petite équipe sans rien apporter au départ. Un module pourra être extrait plus tard si besoin, parce qu'il ne parle aux autres qu'à travers leurs services.
 
-| Projet Nx            | Rôle                                   | Peut dépendre de       |
-| -------------------- | -------------------------------------- | ---------------------- |
-| `packages/domain`    | Règles pures, permissions, schémas Zod | rien                   |
-| `packages/database`  | Schéma, migrations, client Prisma      | `domain`               |
-| `apps/api`           | REST, GraphQL, tâches                  | `domain`, `database`   |
-| `apps/web` (phase 2) | Site et back-office                    | `domain` **seulement** |
+Les règles métier pures (cycle éditorial, permissions, schémas de validation) sont dans `packages/domain`. Cette bibliothèque ne dépend ni de la base ni de NestJS, ce qui permet de la tester seule et de la réutiliser dans les fronts. L'accès à la base est dans `packages/database`.
 
-Ces frontières sont **vérifiées par ESLint** (`@nx/enforce-module-boundaries`) : le site ne pourra jamais
-importer l'accès à la base de données.
+Les deux futurs fronts seront des applications séparées : `apps/web` pour le public et `apps/admin` pour le back-office. Des règles Nx, vérifiées par ESLint, empêchent un front d'importer la base ou le code de l'API.
 
-**Webpack retiré** : proposé par le générateur Nx, il n'apporte rien à un serveur Node.js en modules ES. La
-compilation se fait avec `tsc`, donc le code exécuté correspond ligne à ligne au code écrit.
+On a retiré Webpack, que le générateur Nx proposait. Il n'apporte rien à un serveur Node.js en modules ES. On compile avec `tsc`, donc le code qui tourne correspond ligne à ligne à ce qu'on a écrit.
 
-## 3. Base de données
+## 3. La base de données
 
-Schéma commenté : `packages/database/prisma/schema.prisma`. Choix principaux :
+Le schéma est dans `packages/database/prisma/schema.prisma`, avec un commentaire sur chaque champ. Les identifiants sont des UUID v7 : impossibles à deviner, mais triés par date, ce qui garde les index efficaces. Toutes les dates sont stockées en UTC, et c'est l'interface qui les affiche à l'heure locale.
 
-| Choix                           | Pourquoi                                                            |
-| ------------------------------- | ------------------------------------------------------------------- |
-| UUID v7                         | Non devinables, mais triés par date : index efficaces               |
-| `timestamptz` en UTC            | Aucune ambiguïté ; l'affichage local revient à l'interface          |
-| Contraintes SQL en plus du code | La base refuse un état incohérent même en cas de bug                |
-| `super_admin_slot` unique       | Vaut `TRUE` ou `NULL` : PostgreSQL garantit **un seul** Super-Admin |
-| Déclencheur sur `audit_logs`    | Journal en ajout seulement : il sert de preuve                      |
-| Déclencheur sur `live_events`   | Un direct diffusé **ne peut pas être supprimé**                     |
-| Recherche plein texte native    | Français, sans accents obligatoires ; évite Elasticsearch           |
-| Suppression logique             | Historique et signatures conservés                                  |
+Certaines règles sont écrites directement en SQL dans les migrations, en plus du code. Ainsi, la base refuse un état incohérent même si le programme a un bug. Par exemple, il ne peut y avoir qu'un seul Super-Admin : la colonne `super_admin_slot` vaut `TRUE` pour lui et `NULL` pour tous les autres, et elle est unique. Le journal d'audit est protégé par un déclencheur qui refuse toute modification et toute suppression. Un direct déjà diffusé ne peut pas être supprimé, ce qui garantit que son replay reste sur le site.
 
-La CI compare les migrations au schéma et échoue en cas de dérive.
+La recherche se fait avec la recherche plein texte de PostgreSQL, en français et sans tenir compte des accents. On évite ainsi un moteur de recherche séparé.
 
-## 4. Sécurité
+La CI compare les migrations au schéma à chaque pull request et échoue s'ils ne correspondent plus.
 
-### 4.1 Refus par défaut
+## 4. La sécurité
 
-Un garde global refuse toute route qui ne déclare pas sa politique (`@Public`, `@Authenticated`,
-`@RequirePermissions`). Un test parcourt **toutes** les routes d'OpenAPI et échoue si l'une d'elles devient
-publique sans figurer dans une liste explicite.
+Toutes les routes sont fermées par défaut. Un garde global refuse une route qui ne dit pas explicitement qui peut l'utiliser. Un test parcourt toutes les routes de la documentation OpenAPI et échoue si l'une d'elles devient publique sans être dans une liste prévue.
 
-### 4.2 Contrôle au niveau de la ressource
+Le contrôle se fait aussi au niveau de chaque ressource. Un journaliste qui demande l'article d'un autre reçoit une erreur 404, pour ne même pas savoir que l'article existe. Un opérateur ne gère que ses propres directs. Et si un client envoie des champs comme `authorId` ou `status`, ils sont simplement ignorés.
 
-- Un journaliste ne voit pas l'article d'un autre : réponse **404**, pour ne pas en révéler l'existence.
-- Un opérateur habilité ne gère que **ses** directs.
-- Les champs `authorId`, `status`, `publishedAt` envoyés par un client sont ignorés.
+Personne ne peut se donner plus de droits qu'il n'en a. On ne gère que des comptes de rang inférieur, on n'accorde que des permissions qu'on possède, et le rôle Super-Admin ne s'obtient par aucun formulaire. Son transfert demande le mot de passe, un code de double authentification et un destinataire lui aussi protégé.
 
-### 4.3 Élévation de privilèges
+Pour les sessions, le jeton d'accès dure 15 minutes et ne contient aucun droit : les droits sont relus en base à chaque requête. Une suspension ou une déconnexion prend donc effet tout de suite. Le jeton de renouvellement ne sert qu'une fois. Si un ancien jeton revient, c'est probablement un vol, et la session est fermée. L'API n'utilise aucun cookie, ce qui la protège des attaques CSRF.
 
-On ne gère que des comptes de rang strictement inférieur ; on n'accorde que des permissions que l'on détient ;
-le rôle Super-Admin n'est attribuable par aucun formulaire. Son transfert exige mot de passe, code à usage unique
-et un destinataire protégé par double authentification ; il ferme les sessions des deux comptes.
+Le reste est plus classique : mots de passe hachés avec Argon2id, blocage de 15 minutes après 5 échecs, même message d'erreur pour un compte inconnu ou un mauvais mot de passe, double authentification TOTP avec un secret chiffré, limitation du nombre de requêtes, CORS limité aux adresses exactes du site, HTML nettoyé, type réel des fichiers vérifié, requêtes GraphQL limitées en taille et en profondeur, erreurs sans détails internes, journaux sans jeton ni données personnelles.
 
-### 4.4 Sessions
+Enfin, l'API refuse de démarrer en production si un réglage est dangereux (double authentification désactivée, adresse en HTTP, disque local, directs simulés). Le mode `staging`, utilisé pour les démonstrations, garde la sécurité mais permet les services simulés.
 
-| Mécanisme                       | Détail                                                                           |
-| ------------------------------- | -------------------------------------------------------------------------------- |
-| Jeton d'accès JWT, 15 min       | Ne contient **aucun droit** : ils sont relus en base à chaque requête            |
-| Jeton de renouvellement         | Aléatoire, à usage unique, seule son empreinte est conservée                     |
-| Réutilisation d'un ancien jeton | Session fermée (vol probable), avec 10 s de tolérance pour les appels simultanés |
-| Suspension, déconnexion         | Effet **immédiat**                                                               |
-| Cookies                         | Aucun sur l'API : pas de CSRF possible à ce niveau                               |
+## 5. La rédaction
 
-_Coût assumé_ : une requête SQL par appel authentifié, en échange d'une révocation immédiate.
+Le cycle d'un article est une machine à états, dans `packages/domain/src/lib/editorial.ts`, testée sans base de données. On n'approuve pas son propre article (règle des quatre yeux, réglable). Si deux personnes modifient le même article en même temps, la seconde reçoit une erreur 409 au lieu d'écraser le travail de la première. Une même requête envoyée deux fois avec la même clé `Idempotency-Key` ne crée pas de doublon, ce qui compte sur un réseau lent.
 
-### 4.5 Autres protections
+La publication planifiée est une seule requête SQL qui ne touche que les articles arrivés à échéance. Même avec deux serveurs, un article n'est publié qu'une fois. L'auteur d'un article reste toujours le même, même quand un éditeur le corrige, et chaque version garde le nom de la personne qui l'a enregistrée.
 
-Argon2id ; blocage 15 min après 5 échecs ; message unique contre l'énumération ; MFA TOTP avec secret chiffré
-(AES-256-GCM), code non rejouable et codes de secours ; limitation de débit ; CORS par origine exacte ; HTML
-assaini par liste blanche ; type réel des fichiers vérifié (SVG refusé) ; GraphQL borné en profondeur, champs et
-jetons ; erreurs RFC 9457 sans détail interne ; journaux sans jeton, corps ni paramètre d'URL.
+## 6. Les directs et le replay
 
-**La production refuse de démarrer** avec un réglage dangereux (MFA désactivée, origine HTTP, disque local, direct
-simulé…).
+Un direct et son replay sont la même fiche, à la même adresse. Quand l'opérateur termine le direct, la vidéo apparaît tout de suite dans la liste des replays avec la mention « en cours de préparation ». Ensuite, une tâche vérifie chaque minute l'état de la vidéo chez YouTube et la passe en « replay disponible » dès qu'elle est prête. Cette tâche rattrape aussi un direct lancé ou arrêté directement dans YouTube Studio.
 
-## 5. Règles éditoriales
+La clé de diffusion n'est jamais enregistrée chez nous. On la demande à YouTube au moment où l'opérateur en a besoin, et chaque consultation est notée dans le journal d'audit.
 
-Machine à états pure dans `packages/domain/src/lib/editorial.ts`, testée sans base de données. Points notables :
+Il reste une limite : on ne peut pas empêcher quelqu'un de supprimer la vidéo dans YouTube Studio. Dans ce cas, la page reste en ligne avec un message, et une alerte apparaît en régie. Garder une copie des enregistrements ailleurs reste une bonne idée.
 
-- **Quatre yeux** : on n'approuve pas son propre article (réglable).
-- **Verrouillage optimiste** : deux modifications concurrentes → 409, jamais d'écrasement silencieux.
-- **Idempotence** : `Idempotency-Key` évite les doublons sur réseau lent.
-- **Planification** : un seul `UPDATE` conditionnel ; deux instances simultanées ne publient qu'une fois.
-- **Auteur conservé** lors d'une correction ; chaque version garde son correcteur.
+L'adaptateur YouTube est testé avec des réponses simulées. Un essai réel est possible avec un compte personnel, en suivant `docs/runbooks/essai-youtube.md`.
 
-## 6. Directs et replay obligatoire
+## 6 bis. Les contrats pour les fronts
 
-Le direct et son replay sont **le même enregistrement, à la même adresse**. Quatre garanties :
+Chaque liste accepte un paramètre `sort` qui prend une valeur dans une liste fermée (par exemple `recent`, `ancien` ou `titre`). Une autre valeur est refusée : le client ne peut donc jamais choisir lui-même une colonne de tri. Pour la recherche, le tri `pertinence` reprend le classement de PostgreSQL.
 
-1. La machine à états ne permet qu'une sortie de `EN_DIRECT` : `TERMINE`.
-2. Dès `TERMINE`, la vidéo figure dans `/replays` avec la mention « en cours de préparation ».
-3. Chaque minute, un rapprochement compare l'état à YouTube : il rattrape un direct démarré ou arrêté depuis
-   YouTube Studio et constate la disponibilité du replay.
-4. La base interdit la suppression d'un direct diffusé ; si YouTube perd la vidéo, la page reste avec un message
-   et une alerte est visible en régie.
+GraphQL couvre maintenant tout ce que le site public affichera : la page d'accueil en une seule requête, les réglages, les émissions avec leurs épisodes, les documents, les mois qui contiennent des communiqués, les créneaux des journaux et la page d'un direct. Les résolveurs appellent les mêmes services que REST, donc il n'y a toujours aucune règle en double.
 
-La clé de diffusion n'est **jamais enregistrée** : elle est lue chez YouTube à la demande, et chaque consultation
-est auditée.
+La bibliothèque `@ortm/api-client` génère les types à partir des contrats à chaque build : `openapi-typescript` pour REST et GraphQL Code Generator pour GraphQL. Si l'API change sans que le front suive, c'est la compilation qui échoue. On l'a vérifié : un test contient un appel avec un tri qui n'existe pas, et TypeScript doit le refuser. Petite remarque : `openapi-typescript` déclare attendre TypeScript 5. On l'a essayé avec notre TypeScript 6 et le résultat est correct, mais il faudra surveiller ses prochaines versions. Pour l'instant, les réponses REST ne sont pas encore décrites dans OpenAPI : côté REST, seuls les paramètres et les corps envoyés sont typés, alors que GraphQL type aussi les réponses. Le site public passera donc surtout par GraphQL.
 
-_Limite_ : la plateforme ne peut pas empêcher une suppression faite dans YouTube Studio. Conserver une copie
-indépendante des enregistrements reste recommandé.
+En ligne, Swagger et GraphiQL demandent un mot de passe (HTTP Basic) en staging, et ils sont fermés en production. L'API refuse de démarrer si cette règle n'est pas respectée. Les appels GraphQL eux-mêmes ne sont pas bloqués.
 
-**Non vérifié à ce jour** : l'adaptateur YouTube est testé avec des réponses simulées. Un essai réel exige les
-identifiants Google de l'ORTM.
+## 7. Les tests
 
-## 7. Tests
+On a quatre niveaux de tests. Les tests unitaires du domaine (23) vérifient les cycles, les permissions et la validation. Ceux de l'API (21) vérifient la configuration, le chiffrement, le nettoyage du HTML, les limites GraphQL et l'adaptateur YouTube avec des réponses simulées. Ceux du client typé (5) vérifient les appels construits et, à la compilation, le refus des appels qui ne respectent pas le contrat. Les tests de bout en bout (81) lancent l'application complète sur une vraie base PostgreSQL. Enfin, la collection Postman (38 requêtes) se lance contre un serveur démarré.
 
-| Niveau            | Nombre | Portée                                                    |
-| ----------------- | ------ | --------------------------------------------------------- |
-| Unitaires domaine | 23     | Cycles, permissions, validation, dates                    |
-| Unitaires API     | 20     | Chiffrement, configuration, HTML, GraphQL, YouTube simulé |
-| Bout en bout      | 72     | Application complète sur PostgreSQL réel                  |
-| Postman           | 49     | Assertions, 35 requêtes, contre un serveur lancé          |
+La base de test doit avoir un nom qui finit par `_test`. Sans ça, les tests refusent de se lancer, pour ne jamais vider une autre base par erreur.
 
-La base de test doit se terminer par `_test` : les tests refusent de vider toute autre base.
+## 8. Le déploiement
 
-## 8. Déploiement
+L'image Docker est construite en plusieurs étapes. La dernière ne contient que l'application et ses dépendances de production, et elle tourne avec un utilisateur sans privilège. On l'a construite et lancée en local avec `docker-compose.yml`, qui enchaîne la base, les migrations et l'API.
 
-`render.yaml` décrit API et base ; `apps/api/Dockerfile` produit une image sans outils de développement, exécutée
-par un compte non privilégié. La base n'a **aucune adresse publique** (`ipAllowList: []`). Une offre sans mise en
-veille est nécessaire : une API endormie ne publie pas les articles planifiés et ne suit pas les directs (un
-rattrapage a lieu au réveil).
+Pour Render, le fichier `render.yaml` est réglé sur l'offre gratuite. Elle a des limites importantes, qu'on a vérifiées dans la documentation de Render : la base expire après 30 jours, le service s'endort après 15 minutes sans visite, et il n'y a ni commande de pré-déploiement ni shell. Les migrations passent donc au démarrage. La base n'a pas d'adresse publique, et le déploiement n'a lieu que si la CI GitHub est verte. Le détail est dans `docs/runbooks/deploiement-render.md`.
 
-**Non vérifié à ce jour** : construction de l'image Docker (Docker Desktop arrêté) et déploiement Render. L'artefact
-de production équivalent (`pnpm deploy`) a été construit et démarré avec succès.
+## 9. Les commentaires du code
 
-## 9. Convention de commentaires
+Chaque instruction ou bloc de code a un commentaire en français, dans tous les fichiers qui acceptent les commentaires. Ce n'est pas possible dans les fichiers JSON (comme `package.json`), dont le format l'interdit.
 
-Chaque déclaration, instruction et bloc est précédé d'un commentaire en français. Exceptions : accolades
-fermantes, suites d'une instruction déjà commentée, `package.json` et autres JSON stricts (le format interdit les
-commentaires), migration initiale générée par Prisma.
+## 10. Les problèmes rencontrés
 
-## 10. Problèmes rencontrés
+Le port 5432 était déjà pris par un PostgreSQL installé sur le poste. On a créé une instance propre au projet sur le port 5433, avec les outils de PostgreSQL déjà présents.
 
-| Symptôme                                          | Cause                                                 | Solution                                             |
-| ------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------- |
-| Port 5432 occupé                                  | PostgreSQL déjà installé                              | Instance privée au projet sur 5433                   |
-| GraphQL en erreur dans les tests seulement        | Vitest chargeait `graphql` en double                  | Alias vers le fichier utilisé par Node.js            |
-| Tests très lents                                  | `TRUNCATE CASCADE` vidait les référentiels            | Suppressions ciblées                                 |
-| Vulnérabilité « high » (`effect`, via Prisma CLI) | Dépendance indirecte                                  | `overrides` dans `pnpm-workspace.yaml`               |
-| Avertissement de Prisma sur Node 26               | Script de préinstallation, `engines` étant compatible | Sans effet : migrations, génération et tests réussis |
+GraphQL plantait seulement dans les tests. Vitest chargeait la bibliothèque `graphql` en deux exemplaires, ce que Node.js ne fait pas. Un alias dans la configuration de Vitest a réglé le problème.
+
+Les tests de bout en bout prenaient plus de quatre minutes. Le nettoyage de la base entre deux tests vidait aussi les données de référence, qu'il fallait recharger à chaque fois. Avec un nettoyage plus ciblé, on est descendu à une vingtaine de secondes.
+
+L'audit des dépendances a signalé une faille importante dans `effect`, utilisée par la ligne de commande de Prisma. On a imposé la version corrigée dans `pnpm-workspace.yaml`.
+
+En ajoutant le mode `staging`, une première version faisait que la production sans `APP_ENV` n'était plus protégée. Un test unitaire l'a détecté avant le commit, et on l'a corrigé.
+
+Enfin, un fichier de workflow GitHub contenait un YAML invalide. La CI de la pull request l'a signalé et on l'a corrigé.

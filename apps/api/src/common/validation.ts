@@ -1,4 +1,4 @@
-// Validation des entrées par schémas Zod (Standard Schema), pour REST comme pour GraphQL.
+// On valide les entrées par schémas Zod (Standard Schema), pour REST comme pour GraphQL.
 
 // Validation native de NestJS 12.
 import { StandardSchemaValidationPipe } from '@nestjs/common';

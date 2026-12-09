@@ -27,7 +27,7 @@ export class JobsService implements OnApplicationBootstrap {
   // Tâches en cours : évite qu'une tâche lente se chevauche elle-même.
   private readonly running = new Set<string>();
 
-  // Dépendances injectées.
+  // NestJS nous fournit ces services.
   constructor(
     @Inject(ENV) private readonly env: Env,
     private readonly prisma: PrismaService,
@@ -64,7 +64,7 @@ export class JobsService implements OnApplicationBootstrap {
   // Chaque minute.
   @Cron(CronExpression.EVERY_MINUTE)
   async everyMinute(): Promise<void> {
-    // Publication des articles planifiés.
+    // On publie les articles planifiés.
     await this.run('publication', () => this.articles.publishDue());
     // Suivi des directs et des replays.
     await this.run('directs', () => this.lives.reconcile());
@@ -106,7 +106,7 @@ export class JobsService implements OnApplicationBootstrap {
   }
 }
 
-// Déclaration du module.
+// On déclare le module.
 @Module({
   // Services exécutés.
   imports: [ArticlesModule, LivesModule],

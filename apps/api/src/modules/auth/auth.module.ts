@@ -10,7 +10,7 @@ import { MfaService } from './mfa.service.js';
 import { PasswordService } from './password.service.js';
 import { TokenService } from './token.service.js';
 
-// Déclaration du module.
+// On déclare le module.
 @Module({
   // Points d'accès.
   controllers: [AuthController],

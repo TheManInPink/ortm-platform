@@ -158,7 +158,7 @@ export class AdminArticleType extends ArticleSummaryType {
 
 // Informations de pagination.
 @ObjectType({ isAbstract: true })
-abstract class PageType {
+export abstract class PageType {
   // Total.
   @Field(() => Int) total!: number;
   // Page.
@@ -231,6 +231,30 @@ export class LivePageType extends PageType {
 }
 
 // Journal télévisé.
+// Créneau d'un journal, tel qu'il est rattaché à une édition.
+@ObjectType('NewscastSlotRef')
+export class NewscastSlotRefType {
+  // Identifiant d'URL.
+  @Field(() => String) slug!: string;
+  // Libellé (« Journal de 20H »).
+  @Field(() => String) label!: string;
+  // Heure de Bamako.
+  @Field(() => String) time!: string;
+}
+
+// Fichier téléchargeable : on donne le chemin contrôlé par l'API, jamais l'emplacement réel.
+@ObjectType('FileInfo')
+export class FileInfoType {
+  // Nom d'origine.
+  @Field(() => String) name!: string;
+  // Type du fichier.
+  @Field(() => String) mimeType!: string;
+  // Poids en octets.
+  @Field(() => Int) sizeBytes!: number;
+  // Chemin de téléchargement.
+  @Field(() => String) downloadPath!: string;
+}
+
 @ObjectType('Newscast')
 export class NewscastType {
   // Identifiant.
@@ -245,6 +269,10 @@ export class NewscastType {
   @Field(() => NamedRefType) channel!: NamedRefType;
   // Lecteur.
   @Field(() => PlayerType, { nullable: true }) player!: PlayerType | null;
+  // Créneau.
+  @Field(() => NewscastSlotRefType) slot!: NewscastSlotRefType;
+  // Vignette.
+  @Field(() => ImageType, { nullable: true }) thumbnail!: ImageType | null;
 }
 
 // Page de journaux.
@@ -267,6 +295,8 @@ export class CommuniqueType {
   @Field(() => String) sessionDate!: string;
   // Corps.
   @Field(() => String) body!: string;
+  // Pièce jointe.
+  @Field(() => FileInfoType, { nullable: true }) file!: FileInfoType | null;
 }
 
 // Page de communiqués.

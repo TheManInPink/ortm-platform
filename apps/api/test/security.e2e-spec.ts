@@ -7,16 +7,16 @@ import { generate } from 'otplib';
 // Outils de test.
 import { Harness, PASSWORD, type TestUser } from './harness.js';
 
-// Environnement.
+// L’environnement de test.
 let h: Harness;
-// Démarrage unique.
+// On démarre l’application une seule fois.
 beforeAll(async () => {
   // Application.
   h = await Harness.start();
 });
 // Arrêt.
 afterAll(() => h?.stop());
-// Données neuves.
+// On repart de données propres.
 beforeEach(() => h.reset());
 
 // Seules routes ouvertes sans authentification : toute nouvelle route publique doit être ajoutée ici
@@ -88,7 +88,7 @@ describe('refus par défaut', () => {
     for (const { method, path } of routes) {
       // Sans jeton.
       const response = await h.http[method](concrete(path)).send({});
-      // Refus.
+      // Sinon, c’est refusé.
       expect(`${method} ${path} ${response.status}`).toBe(`${method} ${path} 401`);
     }
   });
@@ -116,7 +116,7 @@ describe('refus par défaut', () => {
     for (const { method, path } of routes) {
       // Avec un jeton valide mais sans droit.
       const response = await h.as(staff)[method](concrete(path)).send({});
-      // Refus.
+      // On refuse.
       expect(`${method} ${path} ${response.status}`).toBe(`${method} ${path} 403`);
     }
   });
@@ -258,14 +258,14 @@ describe('sessions', () => {
 
   // Suspension.
   it('coupe l’accès immédiatement après suspension', async () => {
-    // Comptes.
+    // Les comptes de test.
     const [admin, user] = [await h.user('ADMIN'), await h.user('JOURNALISTE')];
     await h
       .as(admin)
       .patch(`/api/v1/admin/users/${user.id}`)
       .send({ status: 'SUSPENDU' })
       .expect(200);
-    // Refus.
+    // Sinon, c’est refusé.
     await h.as(user).get('/api/v1/auth/me').expect(401);
     await h.http.post('/api/v1/auth/refresh').send({ refreshToken: user.refreshToken }).expect(401);
   });
@@ -401,7 +401,7 @@ describe('double authentification', () => {
     // Application configurée comme en production.
     const strict = await Harness.start({ MFA_REQUIRED: 'true' });
     try {
-      // Comptes.
+      // Les comptes de test.
       const admin = await strict.user('ADMIN');
       const writer = await strict.user('JOURNALISTE');
       // Administrateur bloqué.
@@ -427,7 +427,7 @@ describe('double authentification', () => {
 
 // Élévation de privilèges.
 describe('élévation de privilèges impossible', () => {
-  // Comptes.
+  // Les comptes de test.
   let root: TestUser, admin: TestUser;
   // Données.
   beforeEach(async () => {
@@ -582,7 +582,7 @@ describe('protections HTTP', () => {
     expect(ok.headers['access-control-allow-origin']).toBe('http://localhost:3000');
     // Origines refusées, dont une imitation.
     for (const origin of ['https://evil.example', 'http://localhost:3000.evil.example', 'null']) {
-      // Appel.
+      // On fait l’appel.
       const refused = await h.http.get('/api/v1/regions').set('origin', origin);
       expect(refused.headers['access-control-allow-origin']).toBeUndefined();
     }

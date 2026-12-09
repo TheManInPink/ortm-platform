@@ -1,26 +1,28 @@
-% Rapport du projet ORTM-PLATFORM, fondé sur le modèle fourni (dossier « Modele de Rapport »).
-% Compilation : pdflatex rapport, bibtex rapport, pdflatex rapport (deux fois).
+% Rapport du projet ORTM-PLATFORM, écrit à partir du modèle fourni (dossier « Modele de Rapport »).
+% Compilation : pdflatex rapport, bibtex rapport, puis pdflatex rapport deux fois.
 
-% Classe et format d'origine du modèle.
+% Classe et format du modèle.
 \documentclass[12pt,twoside,letterpaper]{article}
 
-% Titre affiché sur la page de garde.
+% Titre de la page de garde.
 \newcommand{\reporttitle}{{\huge \textsc{Rapport} \\ \vspace{0.5cm} {\Large Plateforme numérique de l'ORTM}}}
-% Auteurs : à compléter avec vos informations.
-\newcommand{\reportauthorOne}{Ibrahim Soumaila Cissé }
-% Deuxième auteur : laisser vide si travail individuel.
+% Auteur du rapport.
+\newcommand{\reportauthorOne}{Ibrahim Soumaila Cissé}
+% Deuxième auteur : vide pour un travail individuel.
 \newcommand{\reportauthorTwo}{}
-% Troisième auteur : laisser vide si travail individuel.
+% Troisième auteur : vide pour un travail individuel.
 \newcommand{\reportauthorThree}{}
-% Professeur : à compléter.
-\newcommand{\reportProfessor}{Nom du professeur}
+% Professeur : à ajouter quand il sera connu (tant que c'est vide, le bloc est caché).
+\newcommand{\reportProfessor}{}
 % Type de document.
 \newcommand{\reporttype}{Projet}
-% Style de bibliographie.
+% Style de la bibliographie.
 \bibliographystyle{plain}
 
-% Paquets et macros du modèle.
+% Paquets et réglages du modèle.
 \input{includes}
+% Dossier des images (diagrammes générés par « pnpm diagrams »).
+\graphicspath{{figures/}}
 
 \begin{document}
 % Page de garde.
@@ -32,82 +34,202 @@
 
 % ---------------------------------------------------------------------------------------
 \section{Introduction}
-L'Office de Radio et Télévision du Mali (ORTM) dispose d'un site d'actualités. Ce projet le remplace par une
-véritable plateforme de diffusion audiovisuelle, de gestion éditoriale et de publication institutionnelle. Ce
-rapport présente la première phase : le back-end, autonome et testé indépendamment de toute interface.
+L'Office de Radio et Télévision du Mali (ORTM) a déjà un site d'actualités. Dans ce projet, on ne
+voulait pas seulement le refaire : on voulait une plateforme qui gère aussi le travail de la
+rédaction, les directs et leurs replays, et les publications officielles comme les communiqués du
+Conseil des ministres.
+
+Ce rapport présente la première partie du travail, le back-end. C'est une API qu'on peut utiliser
+et tester sans aucune interface, et sur laquelle s'appuieront ensuite le site public et le
+back-office. Le code est disponible sur GitHub~\cite{depot}.
 
 % ---------------------------------------------------------------------------------------
 \section{Analyse des besoins}
-\subsection{Acteurs}
-% Liste des rôles et de leurs droits.
-\begin{itemize}
-  \item \textbf{Visiteur} : consulte librement les contenus publiés, sans compte.
-  \item \textbf{Journaliste} : rédige et soumet ses propres articles.
-  \item \textbf{Éditeur} : corrige et relit ; ne gère pas les comptes.
-  \item \textbf{Administrateur} : publie, gère les contenus et les comptes de rang inférieur.
-  \item \textbf{Super-Admin} : unique ; gère rôles et paramètres, jamais le code source.
-  \item \textbf{Autre personnel} : aucun droit par défaut, permissions explicites.
-\end{itemize}
-\subsection{Parcours prioritaire}
-Un journaliste rédige un article, un éditeur l'approuve, un administrateur le publie, un visiteur le consulte.
+
+\subsection{Les utilisateurs}
+Les visiteurs lisent librement tout ce qui est publié, sans créer de compte. Le personnel, lui, se
+connecte. Le journaliste rédige ses articles et les soumet. L'éditeur corrige et relit.
+L'administrateur publie et gère les comptes moins élevés que le sien. Le Super-Admin est unique : il
+gère les rôles et les réglages, mais jamais le code. Les autres membres du personnel n'ont aucun
+droit au départ, on leur donne des permissions au cas par cas. La figure~\ref{fig:cas} résume qui
+peut faire quoi.
+
+\begin{figure}[H]
+  \centering
+  % Cas d'utilisation.
+  \includegraphics[width=\linewidth]{01-cas-utilisation}
+  \caption{Cas d'utilisation de la plateforme}
+  \label{fig:cas}
+\end{figure}
+
+\subsection{Le parcours prioritaire}
+Le cahier des charges demandait de réussir d'abord un parcours complet : un journaliste rédige un
+article, un administrateur le publie, puis un visiteur le lit. On a ajouté une relecture par un
+éditeur entre les deux. Tout le reste du projet s'appuie sur ce parcours.
+
+\subsection{Ce qu'on a retiré}
+Le cahier des charges prévoyait de publier les résultats du BAC et du DEF et les CV des agents. Ce
+sont des données personnelles, souvent de mineurs. Avec l'accord de l'ORTM, cette partie a été
+retirée du projet.
 
 % ---------------------------------------------------------------------------------------
 \section{Conception}
-\subsection{Architecture}
-Le projet est un monorepo Nx~\cite{nx} géré exclusivement par pnpm. L'API repose sur NestJS~\cite{nest}. Les
-règles métier sont isolées dans une bibliothèque sans dépendance technique, partagée avec le futur site
-Next.js~\cite{next}. Un monolithe modulaire a été préféré aux microservices.
+
+\subsection{Organisation du code}
+Le projet est un monorepo Nx~\cite{nx}, géré uniquement avec pnpm. On y trouve l'API, écrite avec
+NestJS~\cite{nest}, et deux bibliothèques. La première contient les règles métier pures : le cycle
+éditorial, les permissions et les schémas de validation Zod. Elle ne dépend ni de la base ni de
+NestJS, ce qui permet de la tester seule et de la réutiliser dans les fronts. La seconde contient
+l'accès à la base avec Prisma~\cite{prisma}.
+
+On aurait pu partir sur des microservices, comme le suggérait le cahier des charges. Pour une
+petite équipe et une seule base, ça aurait surtout compliqué le travail. L'API est donc une seule
+application, découpée en modules qu'on pourra séparer plus tard si besoin.
+
 \subsection{Base de données}
-PostgreSQL est manipulé avec Prisma~\cite{prisma}. Des contraintes et déclencheurs SQL complètent le code :
-unicité du Super-Admin, journal d'audit en ajout seulement, direct diffusé impossible à supprimer.
-\subsection{Cycle éditorial}
-% Suite des statuts.
-\texttt{BROUILLON} $\rightarrow$ \texttt{EN\_RELECTURE} $\rightarrow$ \texttt{APPROUVE} (ou
-\texttt{A\_CORRIGER}) $\rightarrow$ \texttt{PUBLIE} (ou \texttt{PLANIFIE}) $\rightarrow$ \texttt{ARCHIVE}.
+La figure~\ref{fig:erd} montre les principales tables. Les règles que Prisma ne sait pas exprimer
+sont écrites en SQL dans les migrations. Par exemple, la base n'accepte qu'un seul Super-Admin,
+elle refuse toute modification du journal d'audit, et elle interdit de supprimer un direct déjà
+diffusé.
+
+\begin{figure}[H]
+  \centering
+  % Modèle entité-association.
+  \includegraphics[width=\linewidth]{02-erd}
+  \caption{Modèle entité-association simplifié}
+  \label{fig:erd}
+\end{figure}
+
+\subsection{Cycle de vie d'un article}
+Un article passe par plusieurs statuts (figure~\ref{fig:etats-article}). Un relecteur peut le
+renvoyer en correction avec un commentaire. Une fois approuvé, il est publié tout de suite ou à une
+date choisie. Pour le modifier après publication, il faut le dépublier, ce qui le renvoie en
+relecture.
+
+\begin{figure}[H]
+  \centering
+  % États d'un article.
+  \includegraphics[width=0.85\linewidth]{05-etats-article}
+  \caption{Statuts d'un article}
+  \label{fig:etats-article}
+\end{figure}
+
+La figure~\ref{fig:seq-article} montre les échanges entre les acteurs et l'API pendant le parcours
+prioritaire.
+
+\begin{figure}[H]
+  \centering
+  % Séquence du parcours éditorial.
+  \includegraphics[width=\linewidth]{03-sequence-editoriale}
+  \caption{Séquence du parcours de publication}
+  \label{fig:seq-article}
+\end{figure}
+
+\subsection{Directs et replays}
+Un direct et son replay sont la même fiche, à la même adresse (figure~\ref{fig:etats-direct}). Un
+direct en cours ne peut que se terminer : il ne peut donc jamais disparaître du site. Dès sa fin, il
+apparaît dans la liste des replays avec la mention « en cours de préparation ». La
+figure~\ref{fig:seq-direct} détaille les échanges avec YouTube.
+
+\begin{figure}[H]
+  \centering
+  % États d'un direct.
+  \includegraphics[width=0.85\linewidth]{06-etats-direct}
+  \caption{Statuts d'un direct}
+  \label{fig:etats-direct}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  % Séquence d'un direct.
+  \includegraphics[width=\linewidth]{04-sequence-direct}
+  \caption{Séquence d'un direct YouTube et de son replay}
+  \label{fig:seq-direct}
+\end{figure}
 
 % ---------------------------------------------------------------------------------------
 \section{Réalisation}
-\subsection{API REST et GraphQL}
-Les deux interfaces partagent services, validations et contrôles d'accès. Swagger documente l'API REST, GraphiQL
-permet d'explorer GraphQL.
-\subsection{Directs YouTube}
-Le direct et son replay sont un même enregistrement, à une même adresse. Dès la fin de la diffusion, la vidéo
-figure dans la liste des replays ; un rapprochement automatique avec YouTube garantit la cohérence.
+
+\subsection{Deux API pour les mêmes services}
+L'API répond en REST, documentée avec Swagger, et en GraphQL, qu'on peut explorer avec GraphiQL.
+Les deux passent par les mêmes services, les mêmes validations et les mêmes contrôles d'accès : une
+règle n'est jamais écrite deux fois. Les contrats (OpenAPI et schéma GraphQL) sont enregistrés
+dans le dépôt, et la CI signale toute modification qui casserait un client.
+
+\subsection{Choix des versions}
+On a pris les dernières versions stables, sauf quand elles entraient en conflit. TypeScript 7
+n'était pas encore accepté par Nx et NestJS, on est donc resté en 6.0. La version « latest » de
+Prisma était une version candidate de la 8, on a figé la 7.10.1. Ces choix sont détaillés dans les
+décisions d'architecture du dépôt.
 
 % ---------------------------------------------------------------------------------------
 \section{Sécurité}
-% Principales mesures, selon l'OWASP.
-\begin{itemize}
-  \item Refus par défaut, vérifié automatiquement sur toutes les routes.
-  \item Contrôle au niveau de la ressource contre le \emph{Broken Access Control}~\cite{owasp}.
-  \item Sessions révocables immédiatement, rotation des jetons, double authentification.
-  \item Mots de passe hachés avec Argon2id.
-  \item Validation des entrées, assainissement du HTML, vérification du contenu réel des fichiers.
-\end{itemize}
+On s'est appuyé sur le classement de l'OWASP~\cite{owasp}, en particulier sur le contrôle d'accès,
+qui est le premier risque de la liste.
+
+Toutes les routes sont fermées par défaut, et un test vérifie qu'aucune ne s'ouvre par erreur. Les
+droits sont vérifiés pour chaque ressource : un journaliste ne voit pas les brouillons des autres.
+Personne ne peut se donner plus de droits qu'il n'en a.
+
+Les sessions sont révocables tout de suite. Le jeton d'accès ne dure que 15 minutes et ne contient
+aucun droit, qui sont relus en base à chaque requête. Le jeton de renouvellement ne sert qu'une
+fois, et sa réutilisation ferme la session (figure~\ref{fig:session}). Les mots de passe sont
+hachés avec Argon2id, et la double authentification est obligatoire pour les administrateurs en
+ligne.
+
+\begin{figure}[H]
+  \centering
+  % Séquence de session.
+  \includegraphics[width=\linewidth]{07-sequence-session}
+  \caption{Connexion et renouvellement des jetons}
+  \label{fig:session}
+\end{figure}
 
 % ---------------------------------------------------------------------------------------
 \section{Tests}
-% Résultats obtenus.
+Les tests de bout en bout lancent l'application complète sur une vraie base PostgreSQL. Ils
+couvrent les cas normaux, mais aussi les données invalides, les conflits de version, les ressources
+absentes et les tentatives d'accès non autorisé.
+
 \begin{center}
 \begin{tabular}{|l|r|l|}
   \hline
-  \textbf{Niveau} & \textbf{Nombre} & \textbf{Résultat} \\ \hline
-  Tests unitaires & 43 & Réussis \\ \hline
-  Tests de bout en bout & 72 & Réussis \\ \hline
-  Assertions Postman & 49 & Réussies \\ \hline
+  \textbf{Type de test} & \textbf{Nombre} & \textbf{Résultat} \\ \hline
+  Tests unitaires (domaine, API, client) & 49 & Réussis \\ \hline
+  Tests de bout en bout & 81 & Réussis \\ \hline
+  Requêtes Postman & 38 & Réussies \\ \hline
 \end{tabular}
 \end{center}
 
 % ---------------------------------------------------------------------------------------
-\section{Limites et perspectives}
-L'adaptateur YouTube reste à essayer avec les identifiants réels de l'ORTM ; l'image Docker et l'hébergement
-n'ont pas encore été déployés. La phase suivante concerne le site Next.js : portail public, tableau de bord,
-accessibilité WCAG 2.2 AA et référencement.
+\section{Déploiement}
+L'image Docker a été construite et lancée en local, avec la base et les migrations
+(figure~\ref{fig:deploiement}). Pour la mise en ligne, on a préparé Render en offre gratuite. Elle
+suffit pour une démonstration, mais la base y expire au bout de 30 jours, et le service s'endort
+après 15 minutes sans visite. Le site public sera déployé sur Vercel.
+
+\begin{figure}[H]
+  \centering
+  % Déploiement.
+  \includegraphics[width=\linewidth]{08-deploiement}
+  \caption{Architecture de déploiement visée}
+  \label{fig:deploiement}
+\end{figure}
+
+% ---------------------------------------------------------------------------------------
+\section{Limites et suite du projet}
+L'adaptateur YouTube a été testé avec des réponses simulées. Un essai réel est prévu avec un compte
+personnel, puis avec celui de l'ORTM. La mise en ligne sur Render reste à faire.
+
+La suite du projet concerne le site public et le back-office en Next.js~\cite{next}. Ils seront
+faits en deux applications séparées, pour que le code de l'administration ne soit jamais envoyé
+aux visiteurs.
 
 % ---------------------------------------------------------------------------------------
 \section{Conclusion}
-La chaîne rédaction, relecture, publication et consultation est fonctionnelle et testée. Les autres modules
-reposent sur les mêmes fondations, sans reconstruction nécessaire.
+Le parcours principal, de la rédaction à la lecture publique, fonctionne et il est testé. Les autres
+modules (journaux, émissions, directs, communiqués, documents) reposent sur les mêmes bases. On peut
+donc passer aux interfaces sans avoir à reprendre les fondations.
 
 \newpage
 % Bibliographie.

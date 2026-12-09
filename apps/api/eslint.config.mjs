@@ -6,5 +6,5 @@ import baseConfig from '../../eslint.config.mjs';
 // Aucune règle supplémentaire pour l'instant.
 const eslintConfig = [...baseConfig];
 
-// Exporte la configuration.
+// On exporte la configuration.
 export default eslintConfig;

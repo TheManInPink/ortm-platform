@@ -54,7 +54,7 @@ export class TokenService {
         issuer: ISSUER,
         audience: AUDIENCE,
       });
-      // Contrôle de la forme.
+      // On contrôle la forme.
       if (typeof payload.sub !== 'string' || typeof payload['sid'] !== 'string') return null;
       // Identifiants extraits.
       return { userId: payload.sub, sessionId: payload['sid'] };
