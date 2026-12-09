@@ -3,7 +3,7 @@
 Le client que les fronts utiliseront pour appeler l'API. Ses types sont générés à partir des contrats publiés dans `apps/api/contract` : `openapi-typescript` pour REST et GraphQL Code Generator pour GraphQL. Si l'API change sans que le front suive, c'est la compilation du front qui échoue.
 
 ```ts
-import { createApiClient, type Gql } from '@ortm/api-client';
+import { createApiClient, type Gql, type Sorts } from '@ortm/api-client';
 
 // Client REST : la route, les paramètres et le tri sont vérifiés par TypeScript.
 const api = createApiClient({ baseUrl: 'http://127.0.0.1:3333' });
@@ -13,7 +13,12 @@ const { data, error } = await api.GET('/api/v1/articles', {
 
 // Types GraphQL, pour typer les réponses des requêtes.
 type Article = Gql.Article;
+
+// Tri d'une requête GraphQL : le schéma le déclare comme texte, Sorts donne la vraie liste.
+const variables: Gql.QueryArticlesArgs = { sort: 'titre' satisfies Sorts['articles'] };
 ```
+
+Le type `Sorts` existe parce que GraphQL Code Generator ne recopie pas les descriptions des arguments. Dans le schéma GraphQL, `sort` est un simple texte dont la description donne les valeurs permises. L'API applique la même liste qu'en REST, alors on lit cette liste dans le contrat OpenAPI.
 
 Les réponses REST ne sont pas encore décrites dans OpenAPI. Côté REST, seuls les paramètres et les corps envoyés sont typés, alors que les types GraphQL couvrent aussi les réponses.
 

@@ -154,7 +154,8 @@ figure~\ref{fig:seq-direct} détaille les échanges avec YouTube.
 L'API répond en REST, documentée avec Swagger, et en GraphQL, qu'on peut explorer avec GraphiQL.
 Les deux passent par les mêmes services, les mêmes validations et les mêmes contrôles d'accès : une
 règle n'est jamais écrite deux fois. Les contrats (OpenAPI et schéma GraphQL) sont enregistrés
-dans le dépôt, et la CI signale toute modification qui casserait un client.
+dans le dépôt, et la CI signale toute modification qui casserait un client. Les listes se trient
+avec une valeur prise dans une liste fermée, et cette liste est écrite dans les deux contrats.
 
 \subsection{Choix des versions}
 On a pris les dernières versions stables, sauf quand elles entraient en conflit. TypeScript 7
@@ -195,8 +196,8 @@ absentes et les tentatives d'accès non autorisé.
 \begin{tabular}{|l|r|l|}
   \hline
   \textbf{Type de test} & \textbf{Nombre} & \textbf{Résultat} \\ \hline
-  Tests unitaires (domaine, API, client) & 49 & Réussis \\ \hline
-  Tests de bout en bout & 81 & Réussis \\ \hline
+  Tests unitaires (domaine, API, client) & 50 & Réussis \\ \hline
+  Tests de bout en bout & 82 & Réussis \\ \hline
   Requêtes Postman & 38 & Réussies \\ \hline
 \end{tabular}
 \end{center}

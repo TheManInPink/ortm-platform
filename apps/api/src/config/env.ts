@@ -135,7 +135,6 @@ const envSchema = z
       if (env.WEB_ORIGINS.some((origin) => !origin.startsWith('https://')))
         fail('WEB_ORIGINS', 'Les origines doivent être en HTTPS en ligne');
     }
-    // Garde-fous propres à la vraie production.
     // En ligne, une documentation ouverte doit être protégée par un mot de passe solide.
     if (deployed && (env.SWAGGER_ENABLED || env.GRAPHQL_INTROSPECTION)) {
       // Il faut les deux, et un mot de passe long.
@@ -145,6 +144,7 @@ const envSchema = z
           'DOCS_USER et DOCS_PASSWORD (12 caractères) protègent la documentation en ligne',
         );
     }
+    // Garde-fous propres à la vraie production.
     if (appEnv === 'production') {
       // En production, Swagger et GraphiQL restent fermés.
       if (env.SWAGGER_ENABLED || env.GRAPHQL_INTROSPECTION)
