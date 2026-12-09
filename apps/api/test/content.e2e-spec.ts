@@ -266,63 +266,54 @@ describe('médias', () => {
 
 // Documents.
 describe('documents de la Direction', () => {
-  // Données personnelles.
-  it('protège les documents contenant des données personnelles', async () => {
-    // Fichier privé.
-    const { body: file } = await upload(admin, PDF, 'bac 2026.pdf', {
-      visibility: 'PRIVE',
-    }).expect(201);
-    // Jamais servi directement.
-    await h.http.get(`/api/v1/media/${file.id}/content`).expect(404);
-    // Document.
-    const document = {
-      type: 'RESULTAT_BAC',
-      title: 'Résultats du BAC 2026',
+  // Appels d'offres et tarifs.
+  it('ne sert un document qu’une fois publié, en téléchargement', async () => {
+    // Fichier PDF.
+    const { body: file } = await upload(admin, PDF, 'appel 2026.pdf').expect(201);
+    // Appel d'offres en brouillon.
+    const tender = {
+      type: 'APPEL_OFFRES',
+      title: 'Achat de caméras',
       year: 2026,
-      stream: 'TSE',
       mediaId: file.id,
+      deadlineAt: '2026-12-31T17:00:00Z',
     };
-    // Gestionnaire sans la permission spéciale.
-    const manager = await h.user('PERSONNEL', ['document:manage']);
-    await h
-      .as(manager)
-      .post('/api/v1/admin/documents')
-      .send({ ...document, status: 'PUBLIE' })
-      .expect(403);
-    // Brouillon permis, mais invisible.
     const { body: draft } = await h
-      .as(manager)
+      .as(admin)
       .post('/api/v1/admin/documents')
-      .send(document)
+      .send(tender)
       .expect(201);
+    // Tant qu'il est en brouillon, personne ne peut le télécharger.
     await h.http.get(`/api/v1/documents/${draft.id}/download`).expect(404);
-    // Décision formelle.
+    // Publication.
     await h
       .as(admin)
       .put(`/api/v1/admin/documents/${draft.id}`)
-      .send({ ...document, status: 'PUBLIE' })
+      .send({ ...tender, status: 'PUBLIE' })
       .expect(200);
-    // Téléchargement non indexable et non mis en cache.
+    // Le fichier part en pièce jointe, jamais affiché dans la page.
     const download = await h.http.get(`/api/v1/documents/${draft.id}/download`).expect(200);
-    expect(download.headers['x-robots-tag']).toContain('noindex');
-    expect(download.headers['cache-control']).toBe('private, no-store');
     expect(download.headers['content-disposition']).toContain('attachment');
-    // Signalé au site.
-    const list = await h.http.get('/api/v1/documents?type=RESULTAT_BAC&year=2026').expect(200);
-    expect(list.body.items[0].noindex).toBe(true);
+    expect(download.headers['x-content-type-options']).toBe('nosniff');
+    // Il apparaît dans la liste filtrée.
+    const list = await h.http.get('/api/v1/documents?type=APPEL_OFFRES&year=2026').expect(200);
+    expect(list.body.items[0]).toMatchObject({
+      title: 'Achat de caméras',
+      file: { mimeType: 'application/pdf' },
+    });
   });
 
-  // Fichier public interdit pour un document sensible.
-  it('refuse un fichier public pour un document sensible', async () => {
-    // Fichier public.
-    const { body: file } = await upload(admin, PDF, 'cv.pdf').expect(201);
-    // Refus.
-    const refused = await h
-      .as(admin)
+  // Types retirés.
+  it('refuse les anciens types BAC, DEF et CV, retirés du projet', async () => {
+    // Chaque ancien type.
+    for (const type of ['RESULTAT_BAC', 'RESULTAT_DEF', 'CV_AGENT'])
+      await h.as(admin).post('/api/v1/admin/documents').send({ type, title: 'x' }).expect(400);
+    // Un rédacteur sans droit ne crée pas de document.
+    await h
+      .as(journalist)
       .post('/api/v1/admin/documents')
-      .send({ type: 'CV_AGENT', title: 'CV', mediaId: file.id, status: 'PUBLIE' })
-      .expect(400);
-    expect(refused.body.code).toBe('MEDIA_PUBLIC');
+      .send({ type: 'TARIF', title: 'x' })
+      .expect(403);
   });
 
   // Communiqués.

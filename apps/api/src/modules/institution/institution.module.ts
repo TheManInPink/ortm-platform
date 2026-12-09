@@ -35,10 +35,8 @@ import type { MediaAsset } from '@ortm/database';
 import type { Response } from 'express';
 // Type déduit.
 import type { z } from 'zod';
-// Acteur.
-import type { AuthenticatedActor } from '../../common/actor.js';
 // Politiques d'accès.
-import { CurrentActor, Public, RequirePermissions } from '../../common/decorators.js';
+import { Public, RequirePermissions } from '../../common/decorators.js';
 // Médias.
 import { MediaModule } from '../media/media.module.js';
 // Service.
@@ -50,7 +48,7 @@ type IdParam = z.output<typeof idParamSchema>;
 type SlugParam = z.output<typeof slugParamSchema>;
 
 // Prépare les en-têtes d'un téléchargement.
-function download(response: Response, asset: MediaAsset, sensitive: boolean): void {
+function download(response: Response, asset: MediaAsset): void {
   // Nom simplifié pour les anciens navigateurs.
   const ascii = asset.originalName.replace(/[^\w.-]+/g, '_');
   // En-têtes.
@@ -58,9 +56,8 @@ function download(response: Response, asset: MediaAsset, sensitive: boolean): vo
     // Toujours téléchargé, jamais exécuté dans la page.
     'content-disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(asset.originalName)}`,
     'x-content-type-options': 'nosniff',
-    // Un document sensible n'est ni mis en cache partagé ni indexé.
-    'cache-control': sensitive ? 'private, no-store' : 'public, max-age=300',
-    ...(sensitive ? { 'x-robots-tag': 'noindex, nofollow, noarchive' } : {}),
+    // Cinq minutes de cache : une correction du document apparaît vite.
+    'cache-control': 'public, max-age=300',
   });
 }
 
@@ -112,7 +109,7 @@ export class InstitutionController {
     // Ouverture contrôlée.
     const { asset, stream } = await this.institution.communiqueFile(params.slug);
     // En-têtes.
-    download(response, asset, false);
+    download(response, asset);
     // Flux.
     return new StreamableFile(stream, { type: asset.mimeType, length: asset.sizeBytes });
   }
@@ -159,9 +156,9 @@ export class InstitutionController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<StreamableFile> {
     // Ouverture contrôlée.
-    const { asset, stream, sensitive } = await this.institution.documentFile(params.id);
+    const { asset, stream } = await this.institution.documentFile(params.id);
     // En-têtes.
-    download(response, asset, sensitive);
+    download(response, asset);
     // Flux.
     return new StreamableFile(stream, { type: asset.mimeType, length: asset.sizeBytes });
   }
@@ -171,12 +168,9 @@ export class InstitutionController {
   @ApiBearerAuth()
   @Post('admin/documents')
   @ApiOperation({ summary: 'Créer un document' })
-  createDocument(
-    @CurrentActor() actor: AuthenticatedActor,
-    @Body({ schema: documentSchema }) body: DocumentInput,
-  ) {
+  createDocument(@Body({ schema: documentSchema }) body: DocumentInput) {
     // Délégation.
-    return this.institution.saveDocument(actor, null, body);
+    return this.institution.saveDocument(null, body);
   }
 
   // Modification d'un document.
@@ -185,12 +179,11 @@ export class InstitutionController {
   @Put('admin/documents/:id')
   @ApiOperation({ summary: 'Modifier un document' })
   updateDocument(
-    @CurrentActor() actor: AuthenticatedActor,
     @Param({ schema: idParamSchema }) params: IdParam,
     @Body({ schema: documentSchema }) body: DocumentInput,
   ) {
     // Délégation.
-    return this.institution.saveDocument(actor, params.id, body);
+    return this.institution.saveDocument(params.id, body);
   }
 }
 

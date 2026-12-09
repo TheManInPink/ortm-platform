@@ -22,6 +22,8 @@ export interface YouTubeCredentials {
   clientSecret: string;
   // Jeton de rafraîchissement.
   refreshToken: string;
+  // Visibilité des directs créés (« unlisted » pour un essai avec un compte personnel).
+  privacy?: 'public' | 'unlisted';
 }
 
 // Adresse de l'API.
@@ -179,7 +181,10 @@ export class YouTubeLiveProvider implements LiveProvider {
           description: input.description,
           scheduledStartTime: input.scheduledStartAt.toISOString(),
         },
-        status: { privacyStatus: 'public', selfDeclaredMadeForKids: false },
+        status: {
+          privacyStatus: this.credentials.privacy ?? 'public',
+          selfDeclaredMadeForKids: false,
+        },
         contentDetails: {
           // Enregistrement dès le début : condition du replay obligatoire.
           recordFromStart: true,

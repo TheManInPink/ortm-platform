@@ -169,14 +169,8 @@ enum PlaybackProvider {
 enum DocumentType {
   /// Avis d'appel à concurrence.
   APPEL_OFFRES
-  /// CV d'un agent (données personnelles).
-  CV_AGENT
   /// Tarifs des prestations.
   TARIF
-  /// Résultats du baccalauréat (données personnelles).
-  RESULTAT_BAC
-  /// Résultats du DEF (données personnelles).
-  RESULTAT_DEF
   /// Notice d'un ancien directeur général.
   BIOGRAPHIE_DG
 
@@ -1014,12 +1008,8 @@ model InstitutionalDocument {
   year        Int?
   /// Région.
   regionId    String?           @map("region_id") @db.Uuid
-  /// Filière du baccalauréat.
-  stream      String?
   /// Date limite d'un appel d'offres.
   deadlineAt  DateTime?         @map("deadline_at") @db.Timestamptz(3)
-  /// Contient des données personnelles : permission spéciale et noindex.
-  isSensitive Boolean           @default(false) @map("is_sensitive")
   /// Statut.
   status      PublicationStatus @default(BROUILLON)
   /// Publication.

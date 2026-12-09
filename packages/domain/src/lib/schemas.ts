@@ -342,14 +342,9 @@ export const communiqueQuerySchema = paginationSchema.extend({
   day: z.coerce.number().int().min(1).max(31).optional(),
 });
 // Types de documents de la Direction.
-export const DOCUMENT_TYPES = [
-  'APPEL_OFFRES',
-  'CV_AGENT',
-  'TARIF',
-  'RESULTAT_BAC',
-  'RESULTAT_DEF',
-  'BIOGRAPHIE_DG',
-] as const;
+// Les résultats du BAC et du DEF et les CV ont été retirés du projet à la demande de l'ORTM :
+// ce sont des données personnelles (souvent de mineurs) qui n'ont pas leur place sur le site.
+export const DOCUMENT_TYPES = ['APPEL_OFFRES', 'TARIF', 'BIOGRAPHIE_DG'] as const;
 // Document institutionnel.
 export const documentSchema = z.object({
   type: z.enum(DOCUMENT_TYPES),
@@ -358,7 +353,6 @@ export const documentSchema = z.object({
   mediaId: idSchema.nullable().default(null),
   year: z.number().int().min(1960).max(2100).nullable().default(null),
   regionId: idSchema.nullable().default(null),
-  stream: z.string().trim().max(60).nullable().default(null),
   deadlineAt: instantSchema.nullable().default(null),
   status: publicationStatusSchema.default('BROUILLON'),
 });
@@ -367,7 +361,6 @@ export const documentQuerySchema = paginationSchema.extend({
   type: z.enum(DOCUMENT_TYPES).optional(),
   year: z.coerce.number().int().min(1960).max(2100).optional(),
   region: slugSchema.optional(),
-  stream: z.string().trim().max(60).optional(),
 });
 
 // ---------------------------------------------------------------------------------------

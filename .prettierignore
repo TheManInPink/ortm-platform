@@ -14,3 +14,5 @@ ulthese
 docs/rapport-latex
 # Géré par Postman.
 postman
+# Contrats générés par « pnpm contract ».
+apps/api/contract

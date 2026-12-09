@@ -28,7 +28,6 @@ export const PERMISSIONS = {
   // --- Institution ---
   'communique:manage': 'Gérer les communiqués du Conseil des ministres',
   'document:manage': 'Gérer les documents de la Direction',
-  'document:publish-sensitive': 'Publier un document contenant des données personnelles',
   // --- Site ---
   'newsletter:manage': 'Gérer les abonnés à la lettre d’information',
   'redirect:manage': 'Gérer les redirections des anciennes adresses',
