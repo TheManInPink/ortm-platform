@@ -2,6 +2,12 @@
 dist
 out-tsc
 coverage
+# Sorties de Next.js et de Playwright.
+.next
+next-env.d.ts
+test-output
+playwright-report
+test-results
 .nx
 .local
 pnpm-lock.yaml

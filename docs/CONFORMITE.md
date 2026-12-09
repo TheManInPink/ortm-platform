@@ -4,31 +4,31 @@ Ce document compare la liste des attentes du projet avec ce qui existe vraiment 
 
 ## Les grandes briques
 
-| Brique                                                | État                          | Commentaire                                                                                                             |
-| ----------------------------------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Backend NestJS, REST, GraphQL, authentification, RBAC | Fait                          | 72 tests de bout en bout, 52 assertions Postman                                                                         |
-| Back-office Next.js 16                                | À faire                       | Pas commencé, comme prévu : le back-end passait d'abord. On propose une application séparée (ADR 0010)                  |
-| Front-office Next.js 16                               | À faire                       | Même raison                                                                                                             |
-| Docker et Compose                                     | Fait                          | Image construite, pile base + migrations + API démarrée en local                                                        |
-| GitHub Actions                                        | Fait                          | CI sur chaque PR, plus un test de fumée manuel après déploiement                                                        |
-| Render                                                | Prêt, pas déployé             | Le Blueprint est écrit et vérifié dans la doc de Render. La création du compte et la liaison à GitHub vous reviennent   |
-| Stockage S3                                           | Partiel                       | Le code sait parler à tout service compatible S3, mais aucun n'est encore choisi ni configuré                           |
-| Redis et workers                                      | Volontairement reporté        | Les tâches actuelles tiennent en SQL (ADR 0007). Il faudra une file pour l'envoi de la lettre d'information et l'import |
-| DNS, HTTPS, CDN, protection réseau                    | À faire                       | Dépend du domaine de l'ORTM. On recommande Cloudflare (offre gratuite) devant Vercel et Render                          |
-| Supervision et alertes                                | À faire                       | Les journaux sont déjà en JSON avec un `requestId`, mais rien ne les collecte encore                                    |
-| Sauvegardes                                           | Partiel                       | La procédure est écrite, elle n'a pas encore été chronométrée                                                           |
-| Postman, Swagger, GraphiQL, Vitest                    | Fait                          |                                                                                                                         |
-| Playwright                                            | À faire                       | Il sert surtout aux fronts                                                                                              |
-| Jest                                                  | Non retenu (décision validée) | Vitest fait le même travail et marche avec NestJS 12 en modules ES                                                      |
+| Brique                                                | État                          | Commentaire                                                                                                                                |
+| ----------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Backend NestJS, REST, GraphQL, authentification, RBAC | Fait                          | 72 tests de bout en bout, 52 assertions Postman                                                                                            |
+| Back-office Next.js 16                                | Partiel (PR #9)               | Application créée (ADR 0010), jamais indexée, avec une page d'accueil qui appelle l'API. La connexion et la rédaction arrivent à l'étape 3 |
+| Front-office Next.js 16                               | Partiel (PR #9)               | Application créée avec une page d'accueil qui appelle l'API. Le portail arrive à l'étape 4                                                 |
+| Docker et Compose                                     | Fait                          | Images de l'API et des deux fronts construites. La pile base + migrations + API + fronts (profil `fronts`) a été démarrée en local         |
+| GitHub Actions                                        | Fait                          | CI sur chaque PR, plus un test de fumée manuel après déploiement                                                                           |
+| Render                                                | Prêt, pas déployé             | Le Blueprint est écrit et vérifié dans la doc de Render. La création du compte et la liaison à GitHub vous reviennent                      |
+| Stockage S3                                           | Partiel                       | Le code sait parler à tout service compatible S3, mais aucun n'est encore choisi ni configuré                                              |
+| Redis et workers                                      | Volontairement reporté        | Les tâches actuelles tiennent en SQL (ADR 0007). Il faudra une file pour l'envoi de la lettre d'information et l'import                    |
+| DNS, HTTPS, CDN, protection réseau                    | À faire                       | Dépend du domaine de l'ORTM. On recommande Cloudflare (offre gratuite) devant Vercel et Render                                             |
+| Supervision et alertes                                | À faire                       | Les journaux sont déjà en JSON avec un `requestId`, mais rien ne les collecte encore                                                       |
+| Sauvegardes                                           | Partiel                       | La procédure est écrite, elle n'a pas encore été chronométrée                                                                              |
+| Postman, Swagger, GraphiQL, Vitest                    | Fait                          |                                                                                                                                            |
+| Playwright                                            | Fait (PR #9)                  | Un projet de tests par front, lancé en CI dans Chromium. Les vérifications d'accessibilité avec axe arrivent à l'étape 4                   |
+| Jest                                                  | Non retenu (décision validée) | Vitest fait le même travail et marche avec NestJS 12 en modules ES                                                                         |
 
 ## Règles Nx
 
-| Attente                                                           | État                                                                                                                                  |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Tags `scope:web`, `scope:admin`, `scope:api`, `scope:shared`      | Fait (PR #2)                                                                                                                          |
-| Tags `type:ui`, `type:data`, `type:domain`                        | Fait (PR #2), plus `type:app` pour les applications                                                                                   |
-| Les fronts ne peuvent pas importer Prisma, la base ou les secrets | Fait : règle de frontières Nx, plus une interdiction directe de `@ortm/database`, `@prisma/*` et `pg` dans `apps/web` et `apps/admin` |
-| Versions fixées et lockfile commun                                | Fait : un seul `pnpm-lock.yaml`, installé avec `--frozen-lockfile` en CI. Prisma est figé à la version exacte                         |
+| Attente                                                           | État                                                                                                                                                                                                                                     |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tags `scope:web`, `scope:admin`, `scope:api`, `scope:shared`      | Fait (PR #2)                                                                                                                                                                                                                             |
+| Tags `type:ui`, `type:data`, `type:domain`                        | Fait (PR #2), plus `type:app` pour les applications et `type:e2e` pour les tests Playwright (PR #9)                                                                                                                                      |
+| Les fronts ne peuvent pas importer Prisma, la base ou les secrets | Fait : règle de frontières Nx, plus une interdiction directe de `@ortm/database`, `@prisma/*` et `pg`. La PR #9 a corrigé cette interdiction, qui ne s'appliquait pas, et vérifié chaque règle avec des imports volontairement interdits |
+| Versions fixées et lockfile commun                                | Fait : un seul `pnpm-lock.yaml`, installé avec `--frozen-lockfile` en CI. Prisma est figé à la version exacte                                                                                                                            |
 
 ## Contrat REST
 
@@ -59,34 +59,34 @@ Ce document compare la liste des attentes du projet avec ce qui existe vraiment 
 
 ## Étapes du projet
 
-| Étape                                                           | État                                                                                                           |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Inventaire, UML, ERD, ADR                                       | Fait (PR #3)                                                                                                   |
-| Dépôt Nx, Git, Node LTS, lint, CI, Compose                      | Fait pour l'API. Les deux applications Next.js restent à générer (prompt 2)                                    |
-| Articles et publication en REST et GraphQL                      | Fait côté API. Le parcours avec les écrans reste à faire (prompts 3 et 4)                                      |
-| Chaînes, programmes, JT, épisodes, régions, directs             | Fait côté API, avec les données de référence                                                                   |
-| Communiqués, appels d'offres, réglages, médias                  | Fait côté API. L'invalidation du cache du site reste à faire (prompt 4)                                        |
-| Direction, lettre d'information, redirections                   | Fait côté API. File d'envoi et import de l'ancien site à faire (prompt 7)                                      |
-| Staging, tests de charge et de sécurité, supervision, recette   | À faire (prompts 8 à 10)                                                                                       |
-| Tests CRUD, invalides, conflits, absents, permissions croisées  | Fait sur une vraie base PostgreSQL. L'expiration naturelle du jeton d'accès (15 minutes) n'a pas de test dédié |
-| Publication planifiée, recherche, pagination, visibilité, audit | Fait et testé                                                                                                  |
-| Téléversements malveillants, secrets                            | Fait pour les fichiers. La recherche automatique de secrets dans le code (gitleaks) reste à ajouter (prompt 9) |
-| CI verte, build, test de fumée                                  | Fait pour l'API. Le front viendra avec ses applications                                                        |
-| Sauvegarde restaurée et chronométrée, alertes testées           | À faire (prompt 8)                                                                                             |
+| Étape                                                           | État                                                                                                                                                              |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Inventaire, UML, ERD, ADR                                       | Fait (PR #3)                                                                                                                                                      |
+| Dépôt Nx, Git, Node LTS, lint, CI, Compose                      | Fait, y compris les deux applications Next.js (PR #9)                                                                                                             |
+| Articles et publication en REST et GraphQL                      | Fait côté API. Le parcours avec les écrans reste à faire (prompts 3 et 4)                                                                                         |
+| Chaînes, programmes, JT, épisodes, régions, directs             | Fait côté API, avec les données de référence                                                                                                                      |
+| Communiqués, appels d'offres, réglages, médias                  | Fait côté API. L'invalidation du cache du site reste à faire (prompt 4)                                                                                           |
+| Direction, lettre d'information, redirections                   | Fait côté API. File d'envoi et import de l'ancien site à faire (prompt 7)                                                                                         |
+| Staging, tests de charge et de sécurité, supervision, recette   | À faire (prompts 8 à 10)                                                                                                                                          |
+| Tests CRUD, invalides, conflits, absents, permissions croisées  | Fait sur une vraie base PostgreSQL. L'expiration naturelle du jeton d'accès (15 minutes) n'a pas de test dédié                                                    |
+| Publication planifiée, recherche, pagination, visibilité, audit | Fait et testé                                                                                                                                                     |
+| Téléversements malveillants, secrets                            | Fait pour les fichiers. La recherche automatique de secrets dans le code (gitleaks) reste à ajouter (prompt 9)                                                    |
+| CI verte, build, test de fumée                                  | Fait pour l'API. Les fronts sont compilés, testés et construits en image Docker à chaque PR. Leur test de fumée après déploiement viendra avec Vercel (prompt 10) |
+| Sauvegarde restaurée et chronométrée, alertes testées           | À faire (prompt 8)                                                                                                                                                |
 
 ## Livrables
 
-| Livrable                                | Où le trouver                                                                     |
-| --------------------------------------- | --------------------------------------------------------------------------------- |
-| Dépôt GitHub, README, branches, PR      | https://github.com/TheManInPink/ortm-platform                                     |
-| Diagrammes UML et ERD                   | `docs/conception/diagrammes.md` (et les images dans `docs/rapport-latex/figures`) |
-| Migrations et données de référence      | `packages/database/prisma`                                                        |
-| OpenAPI et schéma GraphQL               | `apps/api/contract`                                                               |
-| Collection et environnements Postman    | `postman/`                                                                        |
-| `.env.example`                          | racine du dépôt                                                                   |
-| Dockerfile et Compose                   | `apps/api/Dockerfile`, `docker-compose.yml`                                       |
-| Workflows CI/CD                         | `.github/workflows`                                                               |
-| Runbooks                                | `docs/runbooks`                                                                   |
-| Décisions d'architecture                | `docs/adr`                                                                        |
-| Rapport LaTeX                           | `docs/rapport-latex/rapport.tex` et `rapport.pdf`                                 |
-| `pnpm test` qui regroupe tous les tests | Fait (`nx run-many -t test`), cibles listées dans le README                       |
+| Livrable                                | Où le trouver                                                                               |
+| --------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Dépôt GitHub, README, branches, PR      | https://github.com/TheManInPink/ortm-platform                                               |
+| Diagrammes UML et ERD                   | `docs/conception/diagrammes.md` (et les images dans `docs/rapport-latex/figures`)           |
+| Migrations et données de référence      | `packages/database/prisma`                                                                  |
+| OpenAPI et schéma GraphQL               | `apps/api/contract`                                                                         |
+| Collection et environnements Postman    | `postman/`                                                                                  |
+| `.env.example`                          | racine du dépôt                                                                             |
+| Dockerfile et Compose                   | `apps/api/Dockerfile`, `apps/web/Dockerfile`, `apps/admin/Dockerfile`, `docker-compose.yml` |
+| Workflows CI/CD                         | `.github/workflows`                                                                         |
+| Runbooks                                | `docs/runbooks`                                                                             |
+| Décisions d'architecture                | `docs/adr`                                                                                  |
+| Rapport LaTeX                           | `docs/rapport-latex/rapport.tex` et `rapport.pdf`                                           |
+| `pnpm test` qui regroupe tous les tests | Fait (`nx run-many -t test`), cibles listées dans le README                                 |

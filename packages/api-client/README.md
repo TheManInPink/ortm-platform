@@ -20,6 +20,8 @@ const variables: Gql.QueryArticlesArgs = { sort: 'titre' satisfies Sorts['articl
 
 Le type `Sorts` existe parce que GraphQL Code Generator ne recopie pas les descriptions des arguments. Dans le schéma GraphQL, `sort` est un simple texte dont la description donne les valeurs permises. L'API applique la même liste qu'en REST, alors on lit cette liste dans le contrat OpenAPI.
 
+La fonction `checkApiHealth(client)` demande à l'API si elle est prête (`/api/v1/health/ready`, base de données comprise) et renvoie `'ok'` ou `'unavailable'`. Elle ne lève jamais d'erreur : un serveur éteint, un délai dépassé (3 secondes par défaut) ou une réponse 503 donnent tous `'unavailable'`. On peut lui passer un identifiant de requête, envoyé dans l'en-tête `x-request-id` pour que l'API l'écrive dans son journal. Le site public et le back-office s'en servent sur leur page d'accueil.
+
 Les réponses REST ne sont pas encore décrites dans OpenAPI. Côté REST, seuls les paramètres et les corps envoyés sont typés, alors que les types GraphQL couvrent aussi les réponses.
 
 ## Le bloc `nx` de `package.json`

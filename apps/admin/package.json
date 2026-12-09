@@ -1,0 +1,73 @@
+{
+  "name": "@ortm/admin",
+  "version": "0.0.1",
+  "private": true,
+  "nx": {
+    "name": "admin",
+    "sourceRoot": "apps/admin/src",
+    "tags": [
+      "scope:admin",
+      "type:app"
+    ],
+    "targets": {
+      "typecheck": {
+        "executor": "nx:run-commands",
+        "cache": true,
+        "dependsOn": [
+          "^typecheck"
+        ],
+        "inputs": [
+          "default",
+          "^production",
+          {
+            "externalDependencies": [
+              "typescript"
+            ]
+          }
+        ],
+        "options": {
+          "cwd": "apps/admin",
+          "parallel": false,
+          "commands": [
+            "tsc -p tsconfig.json",
+            "tsc -p tsconfig.spec.json"
+          ]
+        }
+      },
+      "build": {
+        "dependsOn": [
+          "^build",
+          "^typecheck"
+        ],
+        "options": {
+          "env": {
+            "NODE_ENV": "production"
+          }
+        }
+      },
+      "dev": {
+        "dependsOn": [
+          "^build"
+        ],
+        "options": {
+          "command": "next dev --port 3001"
+        }
+      },
+      "start": {
+        "options": {
+          "command": "next start --port 3001",
+          "env": {
+            "NODE_ENV": "production"
+          }
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "@ortm/api-client": "workspace:*",
+    "@ortm/ui": "workspace:*",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

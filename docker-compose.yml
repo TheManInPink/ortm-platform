@@ -1,8 +1,10 @@
-# Pile Docker complète : base, migrations, API, et outils facultatifs.
-# Elle utilise ses propres ports (5434 et 3334) pour ne pas gêner « pnpm db:start » et « pnpm dev:api ».
+# Pile Docker complète : base, migrations, API, les deux fronts, et des outils facultatifs.
+# Elle utilise ses propres ports (5434, 3334, 3010 et 3011) pour ne pas gêner « pnpm db:start »,
+# « pnpm dev:api », « pnpm dev:web » et « pnpm dev:admin ».
 #
 # Base seule      : docker compose up -d postgres
-# Pile complète   : docker compose --profile api up -d --build
+# Base et API     : docker compose --profile api up -d --build
+# Avec les fronts : docker compose --profile api --profile fronts up -d --build
 # Outils en plus  : docker compose --profile outils up -d   (pgAdmin, Mailpit)
 services:
   # Base de données.
@@ -74,6 +76,46 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+
+  # Site public, construit avec la sortie autonome de Next.js.
+  web:
+    profiles: [fronts]
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    environment:
+      # Adresse de l'API dans le réseau Docker : le serveur Next.js l'appelle directement.
+      API_URL: http://api:3333
+    ports:
+      # http://localhost:3010
+      - '127.0.0.1:3010:3000'
+    depends_on:
+      api:
+        # On attend que la sonde de l'API réponde.
+        condition: service_healthy
+        # Sans le profil « api », le site démarre quand même et affiche « L'API ne répond pas ».
+        required: false
+
+  # Back-office, construit de la même façon.
+  admin:
+    profiles: [fronts]
+    build:
+      context: .
+      dockerfile: apps/admin/Dockerfile
+    restart: unless-stopped
+    environment:
+      # Adresse de l'API dans le réseau Docker.
+      API_URL: http://api:3333
+    ports:
+      # http://localhost:3011
+      - '127.0.0.1:3011:3001'
+    depends_on:
+      api:
+        # On attend que la sonde de l'API réponde.
+        condition: service_healthy
+        # Même règle que pour le site.
+        required: false
 
   # Administration graphique de la base.
   pgadmin:

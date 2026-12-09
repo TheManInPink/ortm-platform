@@ -1,0 +1,29 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./out-tsc/vitest",
+    "noEmit": true,
+    "emitDeclarationOnly": false,
+    "lib": ["es2025", "dom", "dom.iterable"],
+    "types": ["vitest/globals", "vitest/importMeta", "vite/client", "node", "vitest"],
+    "jsx": "react-jsx",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "tsBuildInfoFile": "out-tsc/vitest/tsconfig.tsbuildinfo"
+  },
+  "include": [
+    "next.config.ts",
+    "vitest.config.mts",
+    "vitest.setup.ts",
+    "src/**/*.ts",
+    "src/**/*.tsx"
+  ],
+  "references": [
+    {
+      "path": "../../packages/ui"
+    },
+    {
+      "path": "../../packages/api-client"
+    }
+  ]
+}

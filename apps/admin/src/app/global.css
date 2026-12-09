@@ -1,0 +1,6 @@
+/* Styles globaux du back-office. */
+
+/* Tailwind CSS 4 : remise à zéro des styles du navigateur et classes utilitaires. */
+@import 'tailwindcss';
+/* Couleurs, polices et contour de focus communs de l'ORTM (packages/ui). */
+@import '@ortm/ui/theme.css';

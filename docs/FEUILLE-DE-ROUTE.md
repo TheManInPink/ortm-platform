@@ -34,6 +34,8 @@ Dans le dépôt ortm-platform, complète l'API avant le développement des front
 
 ## Étape 2. Créer les deux applications Next.js
 
+**Faite dans la PR #9.** Les deux applications ont une page d'accueil qui appelle l'API, la bibliothèque `packages/ui` porte le thème aux couleurs des logos (contrastes vérifiés par un test), et la CI lance les tests Playwright et construit les images Docker. Le prompt reste ici pour garder la trace de ce qui a été demandé.
+
 ```text
 Dans ortm-platform, génère deux applications Next.js 16 avec @nx/next : apps/web (site public,
 tags scope:web, type:app, port 3000) et apps/admin (back-office, tags scope:admin, type:app,

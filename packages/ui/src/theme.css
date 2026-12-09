@@ -1,0 +1,58 @@
+/* Thème commun de l'ORTM pour Tailwind CSS 4, importé par le site public et le back-office.
+   Les couleurs de base viennent des logos (images/logos) : vert #3aab3f, jaune #f6d11f et
+   rouge #d9262c. Le vert et le jaune des logos sont trop clairs pour écrire du texte sur du
+   blanc, alors on ajoute des teintes plus foncées. Le test theme.spec.ts recalcule chaque
+   contraste et échoue si une association de texte passe sous le niveau WCAG AA (4,5:1). */
+
+/* Tailwind cherche aussi les classes utilisées dans les composants de cette bibliothèque. */
+@source "./";
+
+@theme {
+  /* On retire les couleurs par défaut de Tailwind : seules les couleurs vérifiées existent. */
+  --color-*: initial;
+
+  /* Vert des logos. Le 500 sert au décor (pastilles, filets), jamais au texte (2,97:1). */
+  --color-vert-50: #ebf7ec;
+  --color-vert-500: #3aab3f;
+  /* Vert foncé pour les liens, les boutons et le contour de focus (5,50:1 sur blanc). */
+  --color-vert-700: #29782c;
+  /* Vert très foncé pour le texte posé sur un fond vert clair. */
+  --color-vert-900: #174419;
+
+  /* Jaune des logos. Le 400 sert de fond, toujours avec un texte couleur encre (11,4:1). */
+  --color-jaune-50: #fefae9;
+  --color-jaune-400: #f6d11f;
+  /* Jaune foncé, seule teinte jaune lisible en texte sur du blanc (7,5:1). */
+  --color-jaune-800: #62540c;
+
+  /* Rouge des logos, déjà lisible sur du blanc (4,93:1). */
+  --color-rouge-50: #fbe9ea;
+  --color-rouge-600: #d9262c;
+  /* Rouge plus foncé pour le survol et les messages d'erreur. */
+  --color-rouge-700: #ae1e23;
+  /* Rouge très foncé pour le texte posé sur un fond rouge clair. */
+  --color-rouge-900: #6d1316;
+
+  /* Couleurs neutres : texte principal, texte secondaire, blanc et fond de page. */
+  --color-encre: #1a1d1b;
+  --color-encre-douce: #4a514c;
+  --color-papier: #ffffff;
+  --color-fond: #f6f7f4;
+
+  /* Polices du système : rien à télécharger, et aucune requête vers un service extérieur. */
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+@layer base {
+  /* Couleurs par défaut de toutes les pages. */
+  html {
+    color: var(--color-encre);
+    background-color: var(--color-fond);
+  }
+
+  /* Contour de focus bien visible au clavier, sur tous les éléments. */
+  :focus-visible {
+    outline: 3px solid var(--color-vert-700);
+    outline-offset: 2px;
+  }
+}

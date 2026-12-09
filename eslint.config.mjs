@@ -3,6 +3,25 @@
 // Greffon Nx : contrôle notamment les frontières entre modules.
 import nx from '@nx/eslint-plugin';
 
+// Règle propre aux fronts : ils n'importent jamais la base, Prisma ou le client PostgreSQL.
+// Chaque front l'ajoute dans son propre eslint.config.mjs. Un motif « apps/web/** » écrit ici
+// ne marcherait pas : ESLint lit les motifs depuis le dossier du projet qui lance l'analyse.
+export const frontendRestrictions = {
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          {
+            group: ['@ortm/database', '@prisma/*', 'prisma', 'pg'],
+            message: 'Un front passe toujours par l’API, jamais directement par la base.',
+          },
+        ],
+      },
+    ],
+  },
+};
+
 // Liste de configurations appliquées dans l'ordre.
 const eslintConfig = [
   // Base Nx.
@@ -13,7 +32,15 @@ const eslintConfig = [
   ...nx.configs['flat/javascript'],
   {
     // Fichiers produits automatiquement : jamais analysés.
-    ignores: ['**/dist', '**/out-tsc', '**/generated', '**/.next', '**/vitest.config.*.timestamp*'],
+    ignores: [
+      '**/dist',
+      '**/out-tsc',
+      '**/generated',
+      '**/.next',
+      '**/next-env.d.ts',
+      '**/vitest.config.*.timestamp*',
+      '**/test-output',
+    ],
   },
   {
     // Fichiers concernés par les frontières.
@@ -50,6 +77,17 @@ const eslintConfig = [
               onlyDependOnLibsWithTags: ['scope:shared'],
             },
             {
+              // Une application (API, site, back-office) n'importe que des bibliothèques,
+              // jamais une autre application.
+              sourceTag: 'type:app',
+              onlyDependOnLibsWithTags: ['type:data', 'type:domain', 'type:ui'],
+            },
+            {
+              // Les tests Playwright passent par le navigateur : ils n'importent aucun projet.
+              sourceTag: 'type:e2e',
+              onlyDependOnLibsWithTags: [],
+            },
+            {
               // Le domaine reste pur : aucune base, aucun cadriciel.
               sourceTag: 'type:domain',
               onlyDependOnLibsWithTags: ['type:domain'],
@@ -63,25 +101,6 @@ const eslintConfig = [
               // Les composants d'interface ne touchent ni la base ni les secrets.
               sourceTag: 'type:ui',
               onlyDependOnLibsWithTags: ['type:ui', 'type:domain'],
-            },
-          ],
-          // Paquets interdits partout, sauf dans l'API : les fronts ne doivent jamais embarquer
-          // la base de données, Prisma ou un accès aux secrets du serveur.
-        },
-      ],
-    },
-  },
-  {
-    // Fronts : interdiction d'importer la base, Prisma ou le client PostgreSQL.
-    files: ['apps/web/**/*', 'apps/admin/**/*'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: ['@ortm/database', '@prisma/*', 'prisma', 'pg'],
-              message: 'Un front passe toujours par l’API, jamais directement par la base.',
             },
           ],
         },

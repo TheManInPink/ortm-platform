@@ -9,6 +9,9 @@
 **/out-tsc
 **/test-output
 **/generated
+**/.next
+**/playwright-report
+**/test-results
 Modele de Rapport
 project-report
 ulthese
