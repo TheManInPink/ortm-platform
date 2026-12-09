@@ -2,7 +2,7 @@
 // les lignes marquées @ts-expect-error doivent rester des erreurs de type.
 
 // Élément testé.
-import { createApiClient, type Gql, type Sorts } from './index.js';
+import { checkApiHealth, createApiClient, type Gql, type Sorts } from './index.js';
 
 // Construit un client dont les appels réseau sont simulés.
 function clientWithFakeFetch(body: unknown, status = 200) {
@@ -132,5 +132,43 @@ describe('types GraphQL', () => {
     };
     // La fonction existe bien.
     expect(typeof neverCalled).toBe('function');
+  });
+});
+
+// État de l'API, affiché par les deux fronts.
+describe('checkApiHealth', () => {
+  // Cas normal.
+  it('renvoie « ok » quand l’API répond 200 et transmet l’identifiant de requête', async () => {
+    // L'API répond qu'elle est prête.
+    const { client, requests } = clientWithFakeFetch({ status: 'ok' });
+    // Vérification avec un identifiant de corrélation.
+    const health = await checkApiHealth(client, { requestId: 'req-12345678' });
+    // L'API est prête.
+    expect(health).toBe('ok');
+    // La bonne route a été appelée, avec l'identifiant.
+    expect(new URL(requests[0]?.url ?? '').pathname).toBe('/api/v1/health/ready');
+    expect(requests[0]?.headers.get('x-request-id')).toBe('req-12345678');
+  });
+
+  // La base de données ne répond pas.
+  it('renvoie « unavailable » quand l’API répond 503', async () => {
+    // L'API signale qu'elle n'est pas prête.
+    const { client } = clientWithFakeFetch({ code: 'INDISPONIBLE' }, 503);
+    // Résultat attendu.
+    expect(await checkApiHealth(client)).toBe('unavailable');
+  });
+
+  // Le serveur est éteint ou injoignable.
+  it('renvoie « unavailable » sans lever d’erreur quand le réseau échoue', async () => {
+    // Faux fetch qui échoue comme un serveur éteint.
+    const client = createApiClient({
+      baseUrl: 'http://api.test',
+      fetch: async () => {
+        // Même erreur que fetch quand la connexion est refusée.
+        throw new TypeError('fetch failed');
+      },
+    });
+    // Aucune exception : juste l'état « unavailable ».
+    expect(await checkApiHealth(client)).toBe('unavailable');
   });
 });

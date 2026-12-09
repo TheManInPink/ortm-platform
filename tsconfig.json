@@ -4,9 +4,14 @@
   "files": [],
   "references": [
     { "path": "./apps/api" },
+    { "path": "./apps/web" },
+    { "path": "./apps/web-e2e" },
+    { "path": "./apps/admin" },
+    { "path": "./apps/admin-e2e" },
     { "path": "./packages/domain" },
     { "path": "./packages/database" },
-    { "path": "./packages/api-client" }
+    { "path": "./packages/api-client" },
+    { "path": "./packages/ui" }
   ],
   "compilerOptions": {}
 }

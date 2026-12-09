@@ -8,6 +8,7 @@
       "!{projectRoot}/eslint.config.mjs",
       "!{projectRoot}/vitest.config.mts",
       "!{projectRoot}/vitest.e2e.config.mts",
+      "!{projectRoot}/vitest.setup.ts",
       "!{projectRoot}/test/**/*",
       "!{projectRoot}/**/?(*.)+(spec|test).[jt]s?(x)?(.snap)",
       "!{projectRoot}/tsconfig.spec.json"
@@ -34,11 +35,34 @@
     {
       "plugin": "@nx/vitest",
       "options": { "testTargetName": "test", "ciTargetName": "test-ci" }
+    },
+    {
+      "plugin": "@nx/next/plugin",
+      "options": {
+        "startTargetName": "start",
+        "buildTargetName": "build",
+        "devTargetName": "dev",
+        "serveStaticTargetName": "serve-static",
+        "buildDepsTargetName": "build-deps",
+        "watchDepsTargetName": "watch-deps"
+      }
+    },
+    {
+      "plugin": "@nx/playwright/plugin",
+      "options": { "targetName": "e2e" }
     }
   ],
   "analytics": false,
   "targetDefaults": {
     "test": { "dependsOn": ["^build"] },
     "build": { "dependsOn": ["^build"], "cache": true }
+  },
+  "generators": {
+    "@nx/next": {
+      "application": { "style": "css", "linter": "eslint" }
+    },
+    "@nx/react": {
+      "library": { "unitTestRunner": "vitest" }
+    }
   }
 }

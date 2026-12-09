@@ -48,3 +48,39 @@ export function createApiClient(options: ApiClientOptions) {
 
 // Type du client, pratique pour l'injecter dans des composants ou des tests.
 export type ApiClient = ReturnType<typeof createApiClient>;
+
+// État de l'API vu par un front : elle répond, ou elle ne répond pas.
+export type ApiHealth = 'ok' | 'unavailable';
+
+// Réglages de la vérification.
+export interface ApiHealthOptions {
+  // Attente maximale en millisecondes (3 secondes par défaut).
+  timeoutMs?: number;
+  // Identifiant de corrélation : l'API le reprend dans son journal (en-tête x-request-id).
+  requestId?: string;
+}
+
+// Demande à l'API si elle peut traiter des requêtes, base de données comprise (/health/ready).
+// La fonction ne lève jamais d'erreur. Une panne réseau, un délai dépassé ou une réponse 503
+// donnent tous « unavailable », et la page peut l'afficher simplement.
+export async function checkApiHealth(
+  client: ApiClient,
+  options: ApiHealthOptions = {},
+): Promise<ApiHealth> {
+  try {
+    // Appel typé : la route vient du contrat OpenAPI.
+    const { response } = await client.GET('/api/v1/health/ready', {
+      // On abandonne si l'API met trop de temps à répondre.
+      signal: AbortSignal.timeout(options.timeoutMs ?? 3000),
+      // L'identifiant n'est envoyé que s'il existe.
+      headers: options.requestId ? { 'x-request-id': options.requestId } : {},
+      // L'état change d'une minute à l'autre : jamais de cache.
+      cache: 'no-store',
+    });
+    // Seule une réponse 2xx veut dire que l'API est prête.
+    return response.ok ? 'ok' : 'unavailable';
+  } catch {
+    // Réseau coupé, adresse fausse ou délai dépassé.
+    return 'unavailable';
+  }
+}

@@ -106,6 +106,8 @@ const lines = [
   'DATABASE_POOL_SIZE=10',
   // Comptes de démonstration locaux.
   `DEMO_PASSWORD=${token(15)}`,
+  // Adresse de l'API pour les serveurs Next.js (site et back-office).
+  'API_URL=http://localhost:3333',
 ];
 
 // On écrit le fichier, lisible par son seul propriétaire (mode 600 sous Unix).

@@ -39,9 +39,11 @@ voulait pas seulement le refaire : on voulait une plateforme qui gère aussi le 
 rédaction, les directs et leurs replays, et les publications officielles comme les communiqués du
 Conseil des ministres.
 
-Ce rapport présente la première partie du travail, le back-end. C'est une API qu'on peut utiliser
-et tester sans aucune interface, et sur laquelle s'appuieront ensuite le site public et le
-back-office. Le code est disponible sur GitHub~\cite{depot}.
+Ce rapport présente d'abord la première partie du travail, le back-end. C'est une API qu'on peut
+utiliser et tester sans aucune interface, et sur laquelle s'appuient le site public et le
+back-office. Il présente ensuite le socle de ces deux fronts : les deux applications existent,
+avec leurs couleurs, leurs tests et leur image Docker, mais elles n'ont encore qu'une page
+d'accueil. Le code est disponible sur GitHub~\cite{depot}.
 
 % ---------------------------------------------------------------------------------------
 \section{Analyse des besoins}
@@ -81,6 +83,12 @@ NestJS~\cite{nest}, et deux bibliothèques. La première contient les règles m�
 éditorial, les permissions et les schémas de validation Zod. Elle ne dépend ni de la base ni de
 NestJS, ce qui permet de la tester seule et de la réutiliser dans les fronts. La seconde contient
 l'accès à la base avec Prisma~\cite{prisma}.
+
+Les deux fronts sont deux applications Next.js~\cite{next} séparées : le site public et le
+back-office. Une troisième bibliothèque contient ce qu'ils partagent pour l'affichage, le thème
+et quelques composants. Nx vérifie les frontières entre ces projets : un front ne peut importer
+ni la base, ni le code de l'API, ni le code de l'autre front. Il passe toujours par l'API, avec
+un client typé généré depuis les contrats.
 
 On aurait pu partir sur des microservices, comme le suggérait le cahier des charges. Pour une
 petite équipe et une seule base, ça aurait surtout compliqué le travail. L'API est donc une seule
@@ -163,6 +171,52 @@ n'était pas encore accepté par Nx et NestJS, on est donc resté en 6.0. La ver
 Prisma était une version candidate de la 8, on a figé la 7.10.1. Ces choix sont détaillés dans les
 décisions d'architecture du dépôt.
 
+Pour les fronts, on a pris Next.js 16.5, React 19.3, Tailwind CSS 4.3 et Playwright 1.65. Le
+générateur de Next.js ajoutait aussi des règles ESLint qui n'annoncent pas encore la prise en
+charge d'ESLint 10, la version du dépôt. On les a remplacées par des greffons équivalents qui
+l'acceptent, dont une reprise des règles d'accessibilité maintenue par la communauté ESLint.
+
+% ---------------------------------------------------------------------------------------
+\subsection{Le socle des deux fronts}
+Chaque front a pour l'instant une seule page. C'est le serveur Next.js qui appelle l'API et
+affiche si elle répond : le navigateur ne parle jamais directement à l'API. Avant chaque page,
+le fichier \texttt{proxy.ts} (le nouveau nom du « middleware » dans Next.js 16) crée un
+identifiant de requête. La page le transmet à l'API, qui l'écrit dans son journal. On peut ainsi
+suivre une visite depuis le navigateur jusqu'à la base.
+
+Les couleurs viennent du logo de l'ORTM. On a calculé leur contraste avec la formule des
+WCAG~\cite{wcag}, qui demandent au moins 4,5:1 pour du texte. Le rouge passe sur du blanc, mais
+pas le vert ni le jaune (tableau~\ref{tab:contraste}). Le thème Tailwind~\cite{tailwind} ajoute
+donc des teintes plus foncées pour le texte, et garde celles du logo pour le décor. Il retire aussi
+les couleurs par défaut de Tailwind, pour que seules les couleurs vérifiées existent. Un test
+relit le thème et échoue si une association de texte passe sous 4,5:1.
+
+\begin{table}[H]
+\centering
+% Contraste des couleurs du logo et des teintes ajoutées, sur fond blanc.
+\begin{tabular}{|l|l|r|l|}
+  \hline
+  \textbf{Couleur} & \textbf{Valeur} & \textbf{Contraste} & \textbf{Usage} \\ \hline
+  Vert du logo & \texttt{\#3aab3f} & 2,97:1 & décor seulement \\ \hline
+  Vert foncé ajouté & \texttt{\#29782c} & 5,50:1 & liens, boutons, texte \\ \hline
+  Jaune du logo & \texttt{\#f6d11f} & 1,49:1 & fond, avec un texte noir (11,38:1) \\ \hline
+  Jaune foncé ajouté & \texttt{\#62540c} & 7,52:1 & texte \\ \hline
+  Rouge du logo & \texttt{\#d9262c} & 4,93:1 & texte et fond \\ \hline
+\end{tabular}
+\caption{Contraste sur fond blanc (minimum WCAG AA pour du texte : 4,5:1)}
+\label{tab:contraste}
+\end{table}
+
+Le back-office ne doit jamais apparaître dans un moteur de recherche. On a donc mis trois
+protections : un fichier \texttt{robots.txt} qui interdit tout, une balise \texttt{noindex} sur
+chaque page, et l'en-tête \texttt{X-Robots-Tag} envoyé avec chaque réponse. Le fichier seul ne suffit pas : un moteur peut garder
+une adresse trouvée ailleurs sans jamais lire la page.
+
+En vérifiant les règles de frontières avec des imports volontairement interdits, on a trouvé
+qu'une règle écrite plus tôt ne s'appliquait pas : le motif qui interdisait d'importer la base
+depuis un front était lu depuis le mauvais dossier. Elle est corrigée, et chaque règle a été
+vérifiée de la même manière.
+
 % ---------------------------------------------------------------------------------------
 \section{Sécurité}
 On s'est appuyé sur le classement de l'OWASP~\cite{owasp}, en particulier sur le contrôle d'accès,
@@ -192,12 +246,21 @@ Les tests de bout en bout lancent l'application complète sur une vraie base Pos
 couvrent les cas normaux, mais aussi les données invalides, les conflits de version, les ressources
 absentes et les tentatives d'accès non autorisé.
 
+Les fronts sont testés de deux manières. Avec Vitest et React Testing Library, les composants et
+les pages sont affichés sans serveur, avec une API simulée qui répond ou qui est en panne. Avec
+Playwright~\cite{playwright}, chaque front est compilé puis ouvert dans un vrai navigateur. Ces
+tests utilisent une petite fausse API, qui peut simuler une panne et qui garde le dernier
+identifiant de requête reçu. On vérifie ainsi que l'identifiant créé par le front arrive bien à
+l'API.
+
 \begin{center}
 \begin{tabular}{|l|r|l|}
   \hline
   \textbf{Type de test} & \textbf{Nombre} & \textbf{Résultat} \\ \hline
-  Tests unitaires (domaine, API, client) & 50 & Réussis \\ \hline
-  Tests de bout en bout & 82 & Réussis \\ \hline
+  Tests unitaires du back-end (domaine, API, client) & 53 & Réussis \\ \hline
+  Tests unitaires des fronts (composants, site, back-office) & 43 & Réussis \\ \hline
+  Tests de bout en bout de l'API & 82 & Réussis \\ \hline
+  Tests Playwright des fronts & 11 & Réussis \\ \hline
   Requêtes Postman & 38 & Réussies \\ \hline
 \end{tabular}
 \end{center}
@@ -207,7 +270,12 @@ absentes et les tentatives d'accès non autorisé.
 L'image Docker a été construite et lancée en local, avec la base et les migrations
 (figure~\ref{fig:deploiement}). Pour la mise en ligne, on a préparé Render en offre gratuite. Elle
 suffit pour une démonstration, mais la base y expire au bout de 30 jours, et le service s'endort
-après 15 minutes sans visite. Le site public sera déployé sur Vercel.
+après 15 minutes sans visite.
+
+Les deux fronts ont aussi leur image Docker, qui ne garde que les fichiers utiles au serveur
+Next.js. On a lancé toute la pile en local (base, migrations, API, site et back-office) et
+vérifié que les fronts joignent l'API du conteneur voisin. La CI construit ces images à chaque
+pull request. En ligne, les deux fronts seront déployés sur Vercel.
 
 \begin{figure}[H]
   \centering
@@ -222,15 +290,17 @@ après 15 minutes sans visite. Le site public sera déployé sur Vercel.
 L'adaptateur YouTube a été testé avec des réponses simulées. Un essai réel est prévu avec un compte
 personnel, puis avec celui de l'ORTM. La mise en ligne sur Render reste à faire.
 
-La suite du projet concerne le site public et le back-office en Next.js~\cite{next}. Ils seront
-faits en deux applications séparées, pour que le code de l'administration ne soit jamais envoyé
-aux visiteurs.
+Les deux applications Next.js sont prêtes, mais elles n'ont qu'une page d'accueil. La suite du
+projet construit leurs vraies pages : d'abord la connexion et le parcours de rédaction dans le
+back-office, puis le portail public. Elles restent deux applications séparées, pour que le code
+de l'administration ne soit jamais envoyé aux visiteurs.
 
 % ---------------------------------------------------------------------------------------
 \section{Conclusion}
 Le parcours principal, de la rédaction à la lecture publique, fonctionne et il est testé. Les autres
 modules (journaux, émissions, directs, communiqués, documents) reposent sur les mêmes bases. On peut
-donc passer aux interfaces sans avoir à reprendre les fondations.
+donc construire les interfaces sans avoir à reprendre les fondations. Leur socle est déjà en
+place : deux applications testées, aux couleurs de l'ORTM et lisibles par tous.
 
 \newpage
 % Bibliographie.

@@ -2,7 +2,7 @@
 
 Ce dépôt contient la nouvelle plateforme numérique de l'Office de Radio et Télévision du Mali (ORTM). L'idée n'est pas de refaire un simple site d'actualités : la plateforme gère aussi la rédaction (relecture, publication), les directs YouTube et leurs replays, et les publications officielles comme les communiqués du Conseil des ministres.
 
-Pour l'instant, le **back-end est terminé** : une API NestJS qui répond en REST et en GraphQL, avec sa base PostgreSQL. Le site public et le back-office en Next.js 16 sont la prochaine étape (voir [la feuille de route](docs/FEUILLE-DE-ROUTE.md)).
+Le **back-end est terminé** : une API NestJS qui répond en REST et en GraphQL, avec sa base PostgreSQL. Les deux fronts en Next.js 16 existent aussi, le site public et le back-office. Pour l'instant, ils n'ont qu'une page d'accueil qui vérifie que l'API répond. Leurs vraies pages arrivent dans les étapes suivantes (voir [la feuille de route](docs/FEUILLE-DE-ROUTE.md)).
 
 Le projet est un monorepo Nx. On utilise **uniquement pnpm**.
 
@@ -18,11 +18,15 @@ pnpm db:migrate       # crée les tables
 pnpm db:seed          # rôles, régions, chaînes, catégories et compte Super-Admin
 pnpm db:seed:demo     # facultatif : comptes journaliste, éditeur et admin pour les essais
 pnpm dev:api          # lance l'API sur http://localhost:3333
+pnpm dev:web          # site public sur http://localhost:3000 (dans un autre terminal)
+pnpm dev:admin        # back-office sur http://localhost:3001 (dans un autre terminal)
 ```
 
 Le mot de passe du Super-Admin est la valeur `SEED_ADMIN_PASSWORD` du fichier `.env`. Il faudra le changer à la première connexion.
 
-Si vous préférez Docker, `pnpm docker:up` lance la base, les migrations et l'API dans des conteneurs, sur les ports 5434 et 3334.
+Les deux fronts appellent l'API depuis leur serveur, à l'adresse `API_URL` du fichier `.env` (`http://localhost:3333` par défaut). Le navigateur ne parle jamais directement à l'API.
+
+Si vous préférez Docker, `pnpm docker:up` lance la base, les migrations et l'API dans des conteneurs, sur les ports 5434 et 3334. `pnpm docker:fronts` ajoute le site et le back-office (profil `fronts`), sur les ports 3010 et 3011. `pnpm docker:down` arrête tout.
 
 Une fois l'API lancée, on peut l'explorer sans aucun front : Swagger sur http://localhost:3333/docs, GraphiQL sur http://localhost:3333/graphql (la description de chaque argument `sort` donne les tris permis), et la base avec `pnpm db:studio` ou pgAdmin (hôte `127.0.0.1`, port `5433`, utilisateur `ortm`, base `ortm_dev`, mot de passe dans `DATABASE_URL`).
 
@@ -32,8 +36,11 @@ On a choisi des ports qui n'entrent pas en conflit avec un PostgreSQL déjà ins
 
 | Port         | Utilisation                                                  |
 | ------------ | ------------------------------------------------------------ |
-| 3000         | site public Next.js (à venir)                                |
-| 3001         | back-office Next.js (à venir)                                |
+| 3000         | site public Next.js (`pnpm dev:web`)                         |
+| 3001         | back-office Next.js (`pnpm dev:admin`)                       |
+| 3010 et 3011 | site public et back-office dans Docker                       |
+| 3100 et 3101 | site public et back-office pendant les tests Playwright      |
+| 3190 et 3191 | fausse API des tests Playwright                              |
 | 3333         | API en développement                                         |
 | 3334         | API dans Docker                                              |
 | 5433         | PostgreSQL du projet (`pnpm db:start`)                       |
@@ -42,17 +49,19 @@ On a choisi des ports qui n'entrent pas en conflit avec un PostgreSQL déjà ins
 
 ## Vérifier son travail
 
-| Commande        | Ce qu'elle fait                                                      |
-| --------------- | -------------------------------------------------------------------- |
-| `pnpm check`    | lint, types, tests unitaires et compilation de tous les projets      |
-| `pnpm test`     | tous les tests unitaires (Vitest)                                    |
-| `pnpm test:e2e` | tests de bout en bout de l'API sur la base `ortm_test`               |
-| `pnpm affected` | seulement les projets touchés par une modification                   |
-| `pnpm postman`  | collection Postman contre l'API lancée (comptes de démo nécessaires) |
-| `pnpm contract` | régénère `apps/api/contract` (OpenAPI et schéma GraphQL)             |
-| `pnpm graph`    | graphe des dépendances entre projets                                 |
-| `pnpm diagrams` | régénère les diagrammes UML en images                                |
-| `pnpm format`   | met en forme tout le code                                            |
+| Commande        | Ce qu'elle fait                                                                 |
+| --------------- | ------------------------------------------------------------------------------- |
+| `pnpm check`    | lint, types, tests unitaires et compilation de tous les projets                 |
+| `pnpm test`     | tous les tests unitaires (Vitest)                                               |
+| `pnpm test:e2e` | tests de bout en bout : l'API sur la base `ortm_test`, les fronts dans Chromium |
+| `pnpm affected` | seulement les projets touchés par une modification                              |
+| `pnpm postman`  | collection Postman contre l'API lancée (comptes de démo nécessaires)            |
+| `pnpm contract` | régénère `apps/api/contract` (OpenAPI et schéma GraphQL)                        |
+| `pnpm graph`    | graphe des dépendances entre projets                                            |
+| `pnpm diagrams` | régénère les diagrammes UML en images                                           |
+| `pnpm format`   | met en forme tout le code                                                       |
+
+Avant le premier `pnpm test:e2e`, il faut télécharger une fois le navigateur de Playwright : `pnpm exec playwright install chromium`.
 
 Ces commandes appellent des cibles Nx. Voici la liste exacte, si on veut les lancer directement (`pnpm nx run <projet>:<cible>`) :
 
@@ -62,15 +71,25 @@ Ces commandes appellent des cibles Nx. Voici la liste exacte, si on veut les lan
 | `domain`     | `build`, `test`, `lint`, `typecheck`                                                                     |
 | `database`   | `generate`, `build`, `migrate-deploy`, `migrate-dev`, `seed`, `seed-demo`, `studio`, `lint`, `typecheck` |
 | `api-client` | `generate`, `build`, `test`, `lint`, `typecheck`                                                         |
+| `web`        | `dev`, `build`, `start`, `test`, `lint`, `typecheck`                                                     |
+| `admin`      | `dev`, `build`, `start`, `test`, `lint`, `typecheck`                                                     |
+| `web-e2e`    | `e2e`, `lint`, `typecheck`                                                                               |
+| `admin-e2e`  | `e2e`, `lint`, `typecheck`                                                                               |
+| `ui`         | `test`, `lint`, `typecheck`                                                                              |
 
 ## Comment le dépôt est organisé
 
 ```text
 apps/api            l'API NestJS (REST, GraphQL, tâches planifiées)
 apps/api/contract   les contrats publiés : openapi.json et schema.graphql
-packages/domain     les règles métier et les schémas Zod, partagés avec les futurs fronts
+apps/web            le site public Next.js
+apps/admin          le back-office Next.js, jamais indexé
+apps/web-e2e        les tests Playwright du site public
+apps/admin-e2e      les tests Playwright du back-office
+packages/domain     les règles métier et les schémas Zod, partagés avec les fronts
 packages/database   le schéma Prisma, les migrations et les données de référence
-packages/api-client le client typé (REST et GraphQL) que les fronts utiliseront
+packages/api-client le client typé (REST et GraphQL) des fronts
+packages/ui         le thème Tailwind aux couleurs de l'ORTM et les composants communs
 postman             la collection de recette et ses environnements
 images/logos        les logos vectoriels (provisoires)
 tools               les scripts du projet
@@ -79,7 +98,7 @@ docs                rapport, décisions, diagrammes, procédures
 
 ## Les fichiers de configuration JSON
 
-Le format JSON n'accepte pas les commentaires, et l'éditeur les signale comme des erreurs. Les fichiers `.json` du dépôt n'en ont donc aucun. On explique ici ceux de la racine. Chaque projet explique les siens dans son propre README : [API](apps/api/README.md), [domaine](packages/domain/README.md), [base de données](packages/database/README.md) et [client typé](packages/api-client/README.md). Les fichiers YAML, JavaScript et TypeScript gardent leurs commentaires à l'intérieur, comme `.prettierrc.yaml` ou `eslint.config.mjs`.
+Le format JSON n'accepte pas les commentaires, et l'éditeur les signale comme des erreurs. Les fichiers `.json` du dépôt n'en ont donc aucun. On explique ici ceux de la racine. Chaque projet explique les siens dans son propre README : [API](apps/api/README.md), [site public](apps/web/README.md), [back-office](apps/admin/README.md), [tests du site](apps/web-e2e/README.md), [tests du back-office](apps/admin-e2e/README.md), [domaine](packages/domain/README.md), [base de données](packages/database/README.md), [client typé](packages/api-client/README.md) et [composants](packages/ui/README.md). Les fichiers YAML, JavaScript et TypeScript gardent leurs commentaires à l'intérieur, comme `.prettierrc.yaml` ou `eslint.config.mjs`.
 
 ### `nx.json`
 
@@ -88,18 +107,21 @@ Le format JSON n'accepte pas les commentaires, et l'éditeur les signale comme d
 | `$schema`                   | Schéma utilisé par l'éditeur pour l'autocomplétion.                                                        |
 | `defaultBase`               | Branche de référence pour `nx affected` (ici `main`).                                                      |
 | `namedInputs.default`       | Tous les fichiers du projet, plus les fichiers globaux. Si l'un d'eux change, le cache n'est plus valable. |
-| `namedInputs.production`    | Les mêmes fichiers, sans les tests ni la configuration d'ESLint et de Vitest.                              |
+| `namedInputs.production`    | Les mêmes fichiers, sans les tests ni la configuration d'ESLint et de Vitest (`vitest.setup.ts` compris).  |
 | `namedInputs.sharedGlobals` | `tsconfig.base.json` et `pnpm-workspace.yaml` : les modifier invalide le cache de tous les projets.        |
 | `plugins`                   | Nx crée les tâches tout seul en lisant les fichiers de configuration (voir ci-dessous).                    |
 | `analytics`                 | `false` : aucune donnée d'usage n'est envoyée à Nx.                                                        |
 | `targetDefaults.test`       | Les tests attendent que les bibliothèques dont ils dépendent soient compilées.                             |
 | `targetDefaults.build`      | La compilation suit l'ordre des dépendances, et son résultat est mis en cache.                             |
+| `generators`                | Réglages par défaut des générateurs : CSS et ESLint pour `@nx/next`, Vitest pour `@nx/react`.              |
 
-Les trois greffons de `plugins` :
+Les cinq greffons de `plugins` :
 
 - `@nx/js/typescript` crée les tâches `typecheck` et `build`. Le `build` d'une bibliothèque utilise son `tsconfig.lib.json`.
 - `@nx/eslint/plugin` crée la tâche `lint`.
 - `@nx/vitest` crée la tâche `test`, et `test-ci` pour la CI.
+- `@nx/next/plugin` crée les tâches `dev`, `build` et `start` des applications Next.js, en lisant leur `next.config.ts`.
+- `@nx/playwright/plugin` crée la tâche `e2e` des projets de tests Playwright, en lisant leur `playwright.config.mts`.
 
 ### `tsconfig.base.json`
 
@@ -128,11 +150,15 @@ Ce sont les options TypeScript communes à tous les projets. Chaque projet en h�
 
 ### `tsconfig.json`
 
-Il ne compile rien lui-même. Il hérite de `tsconfig.base.json` et liste les projets pour `tsc -b` : l'API, le domaine, la base de données et le client typé. `compileOnSave` est à `false`, donc l'éditeur ne compile pas tout seul à l'enregistrement. `compilerOptions` est vide, il n'y a aucune option en plus de la base.
+Il ne compile rien lui-même. Il hérite de `tsconfig.base.json` et liste tous les projets TypeScript du dépôt : l'API, les deux fronts et leurs tests Playwright, le domaine, la base de données, le client typé et les composants. C'est Nx qui tient cette liste à jour (`pnpm nx sync`), et la CI échoue si elle n'est plus juste. `compileOnSave` est à `false`, donc l'éditeur ne compile pas tout seul à l'enregistrement. `compilerOptions` est vide, il n'y a aucune option en plus de la base.
 
 ### `.vscode/launch.json`
 
 Il contient une seule configuration de débogage, « Déboguer l'API ». Elle lance `pnpm exec nx serve api` avec l'inspecteur de Node.js sur le port 9229. Les messages s'affichent dans le terminal intégré. Le débogueur ne s'arrête pas dans le code interne de Node.js (`skipFiles`), et les cartes de sources font le lien entre le JavaScript de `apps/api/dist` et les fichiers `.ts`.
+
+### `.vscode/extensions.json`
+
+Il recommande trois extensions à l'ouverture du projet : Playwright (lancer et déboguer les tests de bout en bout), Prettier (mise en forme) et Tailwind CSS (autocomplétion des classes, dont celles du thème de l'ORTM). Cursor les propose aussi.
 
 ### `.vscode/settings.json`
 
@@ -140,7 +166,7 @@ Il active `json.schemaDownload.enable` pour ce projet. L'éditeur télécharge a
 
 ### Les `package.json`
 
-Ils n'ont jamais eu de commentaires. Les scripts de la racine sont décrits dans « Vérifier son travail ». Le bloc `nx` du client typé est expliqué dans [son README](packages/api-client/README.md).
+Ils n'ont jamais eu de commentaires. Les scripts de la racine sont décrits dans « Lancer le projet en local » et « Vérifier son travail ». Next.js, React et React DOM sont déclarés deux fois. Chaque front les met dans ses `dependencies`, parce qu'il en a besoin pour tourner. La racine les met dans ses `devDependencies`, parce que les outils lancés depuis la racine (Vitest, Testing Library, le greffon Nx de Next.js) doivent les trouver. pnpm installe la même version aux deux endroits. Il ne faut pas les mettre dans les `dependencies` de la racine : `pnpm deploy` les ajouterait à l'image Docker de l'API, qui passerait de 970 Mo à 1,5 Go. Le bloc `nx` de chaque projet est expliqué dans son README.
 
 ## Documentation
 
