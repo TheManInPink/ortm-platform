@@ -1,11 +1,6 @@
 {
-  // Options communes du monorepo.
   "extends": "../../tsconfig.base.json",
-  // Ce fichier ne compile rien lui-même : il pointe vers les configurations de la bibliothèque.
   "files": [],
   "include": [],
-  "references": [
-    // Code de la bibliothèque.
-    { "path": "./tsconfig.lib.json" }
-  ]
+  "references": [{ "path": "./tsconfig.lib.json" }]
 }

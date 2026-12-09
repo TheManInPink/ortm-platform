@@ -1,13 +1,8 @@
 {
-  // Schéma utilisé par l'éditeur pour l'autocomplétion.
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
-  // Branche de référence pour « nx affected ».
   "defaultBase": "main",
-  // Groupes de fichiers qui déterminent la validité du cache.
   "namedInputs": {
-    // Tous les fichiers du projet et les fichiers globaux.
     "default": ["{projectRoot}/**/*", "sharedGlobals"],
-    // Fichiers de production : sans tests ni configuration de qualité.
     "production": [
       "default",
       "!{projectRoot}/eslint.config.mjs",
@@ -17,13 +12,10 @@
       "!{projectRoot}/**/?(*.)+(spec|test).[jt]s?(x)?(.snap)",
       "!{projectRoot}/tsconfig.spec.json"
     ],
-    // Fichiers dont la modification invalide tous les projets.
     "sharedGlobals": ["{workspaceRoot}/tsconfig.base.json", "{workspaceRoot}/pnpm-workspace.yaml"]
   },
-  // Greffons : ils déduisent les tâches à partir des fichiers de configuration.
   "plugins": [
     {
-      // Compilation et vérification des types TypeScript.
       "plugin": "@nx/js/typescript",
       "options": {
         "typecheck": { "targetName": "typecheck" },
@@ -36,23 +28,17 @@
       }
     },
     {
-      // Analyse statique.
       "plugin": "@nx/eslint/plugin",
       "options": { "targetName": "lint" }
     },
     {
-      // Tests unitaires.
       "plugin": "@nx/vitest",
       "options": { "testTargetName": "test", "ciTargetName": "test-ci" }
     }
   ],
-  // Aucune donnée d'usage envoyée à Nx.
   "analytics": false,
-  // Réglages par défaut des tâches.
   "targetDefaults": {
-    // Les tests s'exécutent après la compilation des bibliothèques dont ils dépendent.
     "test": { "dependsOn": ["^build"] },
-    // La compilation suit l'ordre des dépendances.
     "build": { "dependsOn": ["^build"], "cache": true }
   }
 }

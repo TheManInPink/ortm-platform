@@ -1,20 +1,12 @@
 {
-  // Options communes du monorepo.
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    // Racine des sources.
     "rootDir": "src",
-    // Dossier de sortie.
     "outDir": "dist",
-    // Cache de compilation incrémentale.
     "tsBuildInfoFile": "dist/tsconfig.lib.tsbuildinfo",
-    // La bibliothèque produit du JavaScript.
     "emitDeclarationOnly": false,
-    // Types de Node.js.
     "types": ["node"]
   },
-  // Sources compilées (dont le client Prisma généré).
   "include": ["src/**/*.ts"],
-  // Le peuplement utilise les rôles définis dans le domaine.
   "references": [{ "path": "../domain/tsconfig.lib.json" }]
 }

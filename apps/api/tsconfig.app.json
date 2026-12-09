@@ -1,29 +1,17 @@
 {
-  // Options communes du monorepo.
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    // L'application produit du JavaScript exécutable.
     "emitDeclarationOnly": false,
-    // Dossier de sortie.
     "outDir": "dist",
-    // Racine des sources.
     "rootDir": "src",
-    // Cache de compilation incrémentale.
     "tsBuildInfoFile": "dist/tsconfig.app.tsbuildinfo",
-    // Cartes de sources pour des piles d'erreurs lisibles.
     "sourceMap": true,
-    // Types de Node.js et du téléversement.
     "types": ["node", "multer"],
-    // Décorateurs utilisés par NestJS.
     "experimentalDecorators": true,
-    // Métadonnées de types nécessaires à l'injection de dépendances.
     "emitDecoratorMetadata": true
   },
-  // Sources compilées.
   "include": ["src/**/*.ts"],
-  // Fichiers de test exclus du build.
   "exclude": ["dist", "src/**/*.spec.ts"],
-  // Bibliothèques dont dépend l'application.
   "references": [
     { "path": "../../packages/domain/tsconfig.lib.json" },
     { "path": "../../packages/database/tsconfig.lib.json" }
