@@ -28,7 +28,7 @@
         "inputs": [
           "{workspaceRoot}/apps/api/contract/openapi.json",
           "{workspaceRoot}/apps/api/contract/schema.graphql",
-          "{projectRoot}/codegen.yml"
+          "{projectRoot}/codegen.ts"
         ],
         "outputs": [
           "{projectRoot}/src/generated"
@@ -38,7 +38,7 @@
           "parallel": false,
           "commands": [
             "openapi-typescript ../../apps/api/contract/openapi.json -o src/generated/openapi.ts",
-            "graphql-codegen --config codegen.yml"
+            "graphql-codegen --config codegen.ts"
           ]
         }
       },

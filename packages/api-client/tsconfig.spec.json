@@ -9,8 +9,14 @@
     // Refuse deux imports qui ne diffèrent que par la casse.
     "forceConsistentCasingInFileNames": true
   },
-  // Fichiers de test et configuration de Vitest.
-  "include": ["vitest.config.mts", "src/**/*.spec.ts", "src/**/*.test.ts", "src/**/*.d.ts"],
+  // Fichiers de test et configurations des outils (Vitest, GraphQL Code Generator).
+  "include": [
+    "vitest.config.mts",
+    "codegen.ts",
+    "src/**/*.spec.ts",
+    "src/**/*.test.ts",
+    "src/**/*.d.ts"
+  ],
   // Les tests s'appuient sur le code de la bibliothèque.
   "references": [{ "path": "./tsconfig.lib.json" }]
 }
