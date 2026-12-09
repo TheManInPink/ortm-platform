@@ -1,0 +1,18 @@
+{
+  // Options communes du monorepo.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Dossier de sortie des déclarations de test.
+    "outDir": "./out-tsc/vitest",
+    // Types globaux de Vitest et de Node.js.
+    "types": ["vitest/globals", "node", "multer"],
+    // Décorateurs utilisés par NestJS.
+    "experimentalDecorators": true,
+    // Métadonnées de types.
+    "emitDecoratorMetadata": true
+  },
+  // Fichiers de test et de configuration.
+  "include": ["vitest.config.mts", "vitest.e2e.config.mts", "src/**/*.spec.ts", "test/**/*.ts"],
+  // Les tests dépendent de l'application.
+  "references": [{ "path": "./tsconfig.app.json" }]
+}

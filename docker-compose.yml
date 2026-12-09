@@ -1,0 +1,100 @@
+# Pile Docker complète : base, migrations, API, et outils facultatifs.
+# Elle utilise ses propres ports (5434 et 3334) pour ne pas gêner « pnpm db:start » et « pnpm dev:api ».
+#
+# Base seule      : docker compose up -d postgres
+# Pile complète   : docker compose --profile api up -d --build
+# Outils en plus  : docker compose --profile outils up -d   (pgAdmin, Mailpit)
+services:
+  # Base de données.
+  postgres:
+    # Même version majeure qu'en production.
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ortm
+      # Lu dans .env (créé par « pnpm env:setup »).
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définissez POSTGRES_PASSWORD dans .env}
+      POSTGRES_DB: ortm
+    ports:
+      # Accessible seulement depuis cette machine.
+      - '127.0.0.1:5434:5432'
+    volumes:
+      # Les données survivent aux redémarrages (chemin propre à PostgreSQL 18).
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      # On attend que la base réponde vraiment.
+      test: ['CMD-SHELL', 'pg_isready -U ortm']
+      interval: 5s
+      retries: 10
+
+  # Migrations et données de référence, lancées une fois avant l'API.
+  migrate:
+    profiles: [api]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: migrate
+    environment:
+      PRISMA_DATABASE_URL: postgresql://ortm:${POSTGRES_PASSWORD}@postgres:5432/ortm
+      DATABASE_URL: postgresql://ortm:${POSTGRES_PASSWORD}@postgres:5432/ortm
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL}
+      SEED_ADMIN_USERNAME: ${SEED_ADMIN_USERNAME}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # API construite avec le même Dockerfile qu'en production.
+  api:
+    profiles: [api]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      # Poste local : pas de HTTPS, donc pas « staging ».
+      APP_ENV: development
+      PORT: '3333'
+      PUBLIC_API_URL: http://localhost:3334
+      WEB_ORIGINS: http://localhost:3000
+      DATABASE_URL: postgresql://ortm:${POSTGRES_PASSWORD}@postgres:5432/ortm
+      JWT_SECRET: ${JWT_SECRET}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      MFA_REQUIRED: 'false'
+      SWAGGER_ENABLED: 'true'
+      GRAPHQL_INTROSPECTION: 'true'
+      # Dossier inscriptible par l'utilisateur « node » du conteneur.
+      STORAGE_LOCAL_DIR: /tmp/ortm-medias
+      MAIL_DRIVER: log
+      LIVE_PROVIDER: fake
+    ports:
+      - '127.0.0.1:3334:3333'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Administration graphique de la base.
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    profiles: [outils]
+    environment:
+      PGADMIN_DEFAULT_EMAIL: dev@ortm.example
+      PGADMIN_DEFAULT_PASSWORD: ${POSTGRES_PASSWORD:?définissez POSTGRES_PASSWORD dans .env}
+    ports:
+      # http://localhost:5050 (hôte de la base dans pgAdmin : postgres, port 5432)
+      - '127.0.0.1:5050:80'
+
+  # Boîte aux lettres de test : aucun courriel ne sort de la machine.
+  mailpit:
+    image: axllent/mailpit:latest
+    profiles: [outils]
+    ports:
+      # Interface web http://localhost:8025, SMTP sur 1025.
+      - '127.0.0.1:8025:8025'
+      - '127.0.0.1:1025:1025'
+
+volumes:
+  # Données PostgreSQL.
+  pgdata:

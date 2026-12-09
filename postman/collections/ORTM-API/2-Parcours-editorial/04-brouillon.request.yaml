@@ -1,0 +1,47 @@
+# Le journaliste rédige.
+$kind: http-request
+name: 'Le journaliste rédige'
+# Position dans le dossier.
+order: 4000
+# Méthode et adresse.
+method: POST
+url: '{{baseUrl}}/api/v1/admin/articles'
+# En-têtes.
+headers:
+  - key: content-type
+    value: application/json
+# Jeton obtenu lors de la connexion.
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{journalisteToken}}'
+# Corps JSON.
+body:
+  type: json
+  content: |-
+    {
+      "title": "Recette Postman {{$guid}}",
+      "excerpt": "Chapeau de recette.",
+      "body": "<p>Texte de recette.</p><script>alert(1)</script>",
+      "categoryIds": [
+        "{{categoryId}}"
+      ]
+    }
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Statut attendu.
+      pm.test('statut 201', () => pm.response.to.have.status(201));
+      // Article créé.
+      const article = pm.response.json();
+      // Brouillon assaini.
+      pm.test('brouillon sans script', () => {
+        pm.expect(article.status).to.equal('BROUILLON');
+        pm.expect(article.body).to.not.include('script');
+      });
+      // Variables réutilisées.
+      pm.collectionVariables.set('articleId', article.id);
+      pm.collectionVariables.set('articleSlug', article.slug);

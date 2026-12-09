@@ -1,0 +1,5 @@
+# Dossier : Consultation sans compte.
+$kind: collection
+name: 1-Public
+description: Consultation sans compte.
+order: 1000

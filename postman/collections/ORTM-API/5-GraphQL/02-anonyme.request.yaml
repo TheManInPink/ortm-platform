@@ -1,0 +1,26 @@
+# Profil anonyme refusé.
+$kind: http-request
+name: 'Profil anonyme refusé'
+# Position dans le dossier.
+order: 2000
+# Méthode et adresse.
+method: POST
+url: '{{baseUrl}}/graphql'
+# En-têtes.
+headers:
+  - key: content-type
+    value: application/json
+# Corps JSON.
+body:
+  type: json
+  content: |-
+    {
+      "query": "{ me { id } }"
+    }
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Code d'erreur.
+      pm.test('non authentifié', () => pm.expect(pm.response.json().errors[0].extensions.code).to.equal('NON_AUTHENTIFIE'));

@@ -1,0 +1,265 @@
+type AdminArticle {
+  authorId: ID!
+  authorName: String!
+  availableActions: [EditorialAction!]!
+  body: String!
+  byline: String!
+  categories: [Category!]!
+  excerpt: String!
+  hero: Image
+  id: ID!
+  isFeatured: Boolean!
+  publishedAt: DateTime
+  publishedLabel: String
+  region: NamedRef
+  reviews: [ArticleReview!]!
+  scheduledAt: DateTime
+  slug: String!
+  status: EditorialStatus!
+  title: String!
+  version: Int!
+}
+
+type AdminArticlePage {
+  items: [AdminArticle!]!
+  page: Int!
+  pageCount: Int!
+  pageSize: Int!
+  total: Int!
+}
+
+type Article {
+  body: String!
+  byline: String!
+  categories: [Category!]!
+  excerpt: String!
+  hero: Image
+  id: ID!
+  isFeatured: Boolean!
+  publishedAt: DateTime
+  publishedLabel: String
+  region: NamedRef
+  related: [ArticleSummary!]!
+  slug: String!
+  title: String!
+}
+
+type ArticlePage {
+  items: [ArticleSummary!]!
+  page: Int!
+  pageCount: Int!
+  pageSize: Int!
+  total: Int!
+}
+
+type ArticleReview {
+  comment: String!
+  createdAt: DateTime!
+  decision: String!
+  id: ID!
+  reviewer: String!
+  version: Int!
+}
+
+type ArticleSummary {
+  byline: String!
+  categories: [Category!]!
+  excerpt: String!
+  hero: Image
+  id: ID!
+  isFeatured: Boolean!
+  publishedAt: DateTime
+  publishedLabel: String
+  region: NamedRef
+  slug: String!
+  title: String!
+}
+
+type Category {
+  id: ID!
+  name: String!
+  slug: String!
+}
+
+type Channel {
+  id: ID!
+  logo: Image
+  name: String!
+  slug: String!
+  streamUrl: String
+  type: String!
+}
+
+type Communique {
+  body: String!
+  id: ID!
+  sessionDate: String!
+  slug: String!
+  title: String!
+}
+
+type CommuniquePage {
+  items: [Communique!]!
+  page: Int!
+  pageCount: Int!
+  pageSize: Int!
+  total: Int!
+}
+
+input CreateArticleGqlInput {
+  body: String
+  byline: String
+  categoryIds: [ID!]
+  excerpt: String
+  heroId: ID
+  regionId: ID
+  title: String!
+}
+
+"""
+A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
+"""
+scalar DateTime
+
+enum EditorialAction {
+  APPROUVER
+  ARCHIVER
+  DEMANDER_CORRECTION
+  DEPLANIFIER
+  DEPUBLIER
+  PLANIFIER
+  PUBLIER
+  RESTAURER
+  SOUMETTRE
+}
+
+enum EditorialStatus {
+  APPROUVE
+  ARCHIVE
+  A_CORRIGER
+  BROUILLON
+  EN_RELECTURE
+  PLANIFIE
+  PUBLIE
+}
+
+type Image {
+  altText: String!
+  credit: String!
+  id: ID!
+  url: String!
+}
+
+type Live {
+  channel: NamedRef
+  description: String!
+  endedAt: DateTime
+  id: ID!
+  isLive: Boolean!
+  notice: String
+  player: Player
+  scheduledStartAt: DateTime!
+  slug: String!
+  startedAt: DateTime
+  status: LiveStatus!
+  title: String!
+}
+
+type LivePage {
+  items: [Live!]!
+  page: Int!
+  pageCount: Int!
+  pageSize: Int!
+  total: Int!
+}
+
+enum LiveStatus {
+  ANNULE
+  EN_DIRECT
+  EN_TEST
+  PLANIFIE
+  REPLAY_DISPONIBLE
+  REPLAY_INDISPONIBLE
+  TERMINE
+}
+
+type Me {
+  displayName: String!
+  id: ID!
+  permissions: [String!]!
+  role: String!
+  username: String!
+}
+
+type Mutation {
+  createArticle(input: CreateArticleGqlInput!): AdminArticle!
+  transitionArticle(id: ID!, input: TransitionGqlInput!): AdminArticle!
+  updateArticle(id: ID!, input: UpdateArticleGqlInput!): AdminArticle!
+}
+
+type NamedRef {
+  name: String!
+  slug: String!
+}
+
+type Newscast {
+  airDate: String!
+  channel: NamedRef!
+  id: ID!
+  player: Player
+  summary: String!
+  title: String!
+}
+
+type NewscastPage {
+  items: [Newscast!]!
+  page: Int!
+  pageCount: Int!
+  pageSize: Int!
+  total: Int!
+}
+
+type Player {
+  kind: String!
+  url: String!
+  videoId: String
+}
+
+type Query {
+  adminArticle(id: ID!): AdminArticle!
+  adminArticles(page: Int, status: EditorialStatus): AdminArticlePage!
+  article(slug: String!): Article!
+  articles(category: String, page: Int, pageSize: Int, q: String, region: String): ArticlePage!
+  categories: [Category!]!
+  channels: [Channel!]!
+  communiques(day: Int, month: Int, page: Int, year: Int): CommuniquePage!
+  currentLives: [Live!]!
+  me: Me!
+  newscasts(channel: String, date: String, page: Int, slot: String): NewscastPage!
+  regions: [Region!]!
+  replays(page: Int, pageSize: Int): LivePage!
+}
+
+type Region {
+  capital: String
+  id: ID!
+  name: String!
+  slug: String!
+  type: String!
+}
+
+input TransitionGqlInput {
+  action: EditorialAction!
+  comment: String
+  reason: String
+  scheduledAt: String
+  version: Int!
+}
+
+input UpdateArticleGqlInput {
+  body: String
+  categoryIds: [ID!]
+  excerpt: String
+  title: String
+  version: Int!
+}

@@ -1,0 +1,21 @@
+# Terminer.
+$kind: http-request
+name: 'Terminer'
+# Position dans le dossier.
+order: 5000
+# Méthode et adresse.
+method: POST
+url: '{{baseUrl}}/api/v1/admin/lives/{{liveId}}/end'
+# Jeton obtenu lors de la connexion.
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminToken}}'
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Statut attendu.
+      pm.test('statut 200', () => pm.response.to.have.status(200));

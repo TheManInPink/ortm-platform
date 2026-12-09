@@ -1,0 +1,17 @@
+# Le visiteur lit l’article.
+$kind: http-request
+name: 'Le visiteur lit l’article'
+# Position dans le dossier.
+order: 11000
+# Méthode et adresse.
+method: GET
+url: '{{baseUrl}}/api/v1/articles/{{articleSlug}}'
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Statut attendu.
+      pm.test('statut 200', () => pm.response.to.have.status(200));
+      // Aucun champ interne.
+      pm.test('champs publics seulement', () => pm.expect(pm.response.json()).to.not.have.any.keys('status', 'version', 'authorId'));

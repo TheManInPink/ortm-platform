@@ -29,6 +29,8 @@ const dbPassword = token(18);
 const lines = [
   // Environnement de développement.
   'NODE_ENV=development',
+  // Poste de développement.
+  'APP_ENV=development',
   // Port de l'API.
   'PORT=3333',
   // URL de l'API en local.
@@ -90,6 +92,10 @@ const lines = [
   'YOUTUBE_CLIENT_ID=',
   'YOUTUBE_CLIENT_SECRET=',
   'YOUTUBE_REFRESH_TOKEN=',
+  // Directs non répertoriés pendant les essais.
+  'YOUTUBE_PRIVACY=unlisted',
+  // Mot de passe de la base Docker (docker-compose.yml).
+  `POSTGRES_PASSWORD=${dbPassword}`,
   // Secret partagé avec le futur BFF Next.js.
   `BFF_SHARED_SECRET=${token(32)}`,
   // Facultative en local, obligatoire en production.

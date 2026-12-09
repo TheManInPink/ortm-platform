@@ -1,0 +1,26 @@
+# Requête abusive refusée.
+$kind: http-request
+name: 'Requête abusive refusée'
+# Position dans le dossier.
+order: 4000
+# Méthode et adresse.
+method: POST
+url: '{{baseUrl}}/graphql'
+# En-têtes.
+headers:
+  - key: content-type
+    value: application/json
+# Corps JSON.
+body:
+  type: json
+  content: |-
+    {
+      "query": "{ a0: articles { total } a1: articles { total } a2: articles { total } a3: articles { total } a4: articles { total } a5: articles { total } a6: articles { total } a7: articles { total } a8: articles { total } a9: articles { total } a10: articles { total } }"
+    }
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Code d'erreur.
+      pm.test('trop complexe', () => pm.expect(pm.response.json().errors[0].extensions.code).to.equal('REQUETE_TROP_COMPLEXE'));

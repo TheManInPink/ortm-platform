@@ -1,0 +1,15 @@
+# Le visiteur ne voit pas le brouillon.
+$kind: http-request
+name: 'Le visiteur ne voit pas le brouillon'
+# Position dans le dossier.
+order: 5000
+# Méthode et adresse.
+method: GET
+url: '{{baseUrl}}/api/v1/articles/{{articleSlug}}'
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Statut attendu.
+      pm.test('statut 404', () => pm.response.to.have.status(404));

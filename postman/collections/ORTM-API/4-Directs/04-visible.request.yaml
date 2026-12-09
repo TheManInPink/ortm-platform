@@ -1,0 +1,17 @@
+# Le visiteur voit le direct.
+$kind: http-request
+name: 'Le visiteur voit le direct'
+# Position dans le dossier.
+order: 4000
+# Méthode et adresse.
+method: GET
+url: '{{baseUrl}}/api/v1/lives/{{liveSlug}}'
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Statut attendu.
+      pm.test('statut 200', () => pm.response.to.have.status(200));
+      // En direct.
+      pm.test('en direct', () => pm.expect(pm.response.json().isLive).to.equal(true));

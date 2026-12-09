@@ -1,0 +1,29 @@
+# Connexion journaliste.
+$kind: http-request
+name: 'Connexion journaliste'
+# Position dans le dossier.
+order: 1000
+# Méthode et adresse.
+method: POST
+url: '{{baseUrl}}/api/v1/auth/login'
+# En-têtes.
+headers:
+  - key: content-type
+    value: application/json
+# Corps JSON.
+body:
+  type: json
+  content: |-
+    {
+      "identifier": "demo.journaliste",
+      "password": "{{demoPassword}}"
+    }
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Statut attendu.
+      pm.test('statut 200', () => pm.response.to.have.status(200));
+      // Mémorise le jeton.
+      pm.collectionVariables.set('journalisteToken', pm.response.json().accessToken);

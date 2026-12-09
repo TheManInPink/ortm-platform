@@ -1,0 +1,34 @@
+# Version périmée.
+$kind: http-request
+name: 'Version périmée'
+# Position dans le dossier.
+order: 12000
+# Méthode et adresse.
+method: POST
+url: '{{baseUrl}}/api/v1/admin/articles/{{articleId}}/transitions'
+# En-têtes.
+headers:
+  - key: content-type
+    value: application/json
+# Jeton obtenu lors de la connexion.
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminToken}}'
+# Corps JSON.
+body:
+  type: json
+  content: |-
+    {
+      "action": "ARCHIVER",
+      "version": 3,
+      "reason": "Recette"
+    }
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Statut attendu.
+      pm.test('statut 409', () => pm.response.to.have.status(409));

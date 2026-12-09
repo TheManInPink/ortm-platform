@@ -1,0 +1,34 @@
+# Données invalides.
+$kind: http-request
+name: 'Données invalides'
+# Position dans le dossier.
+order: 4000
+# Méthode et adresse.
+method: POST
+url: '{{baseUrl}}/api/v1/admin/articles'
+# En-têtes.
+headers:
+  - key: content-type
+    value: application/json
+# Jeton obtenu lors de la connexion.
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{journalisteToken}}'
+# Corps JSON.
+body:
+  type: json
+  content: |-
+    {
+      "title": ""
+    }
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Statut attendu.
+      pm.test('statut 400', () => pm.response.to.have.status(400));
+      // Erreur par champ.
+      pm.test('champ signalé', () => pm.expect(pm.response.json().errors[0].field).to.equal('title'));

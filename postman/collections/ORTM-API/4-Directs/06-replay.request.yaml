@@ -1,0 +1,21 @@
+# Le direct est immédiatement dans les replays.
+$kind: http-request
+name: 'Le direct est immédiatement dans les replays'
+# Position dans le dossier.
+order: 6000
+# Méthode et adresse.
+method: GET
+url: '{{baseUrl}}/api/v1/replays?pageSize=50'
+# Paramètres d'URL.
+queryParams:
+  - key: pageSize
+    value: '50'
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Statut attendu.
+      pm.test('statut 200', () => pm.response.to.have.status(200));
+      // Présence obligatoire.
+      pm.test('replay présent', () => pm.expect(pm.response.json().items.map((item) => item.slug)).to.include(pm.collectionVariables.get('liveSlug')));

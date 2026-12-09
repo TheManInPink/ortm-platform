@@ -1,0 +1,21 @@
+# Un journaliste ne liste pas les comptes.
+$kind: http-request
+name: 'Un journaliste ne liste pas les comptes'
+# Position dans le dossier.
+order: 2000
+# Méthode et adresse.
+method: GET
+url: '{{baseUrl}}/api/v1/admin/users'
+# Jeton obtenu lors de la connexion.
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{journalisteToken}}'
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Statut attendu.
+      pm.test('statut 403', () => pm.response.to.have.status(403));

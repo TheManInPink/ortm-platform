@@ -1,0 +1,33 @@
+# Le journaliste soumet.
+$kind: http-request
+name: 'Le journaliste soumet'
+# Position dans le dossier.
+order: 6000
+# Méthode et adresse.
+method: POST
+url: '{{baseUrl}}/api/v1/admin/articles/{{articleId}}/transitions'
+# En-têtes.
+headers:
+  - key: content-type
+    value: application/json
+# Jeton obtenu lors de la connexion.
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{journalisteToken}}'
+# Corps JSON.
+body:
+  type: json
+  content: |-
+    {
+      "action": "SOUMETTRE",
+      "version": 1
+    }
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Statut attendu.
+      pm.test('statut 200', () => pm.response.to.have.status(200));

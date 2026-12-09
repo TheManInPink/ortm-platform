@@ -1,0 +1,21 @@
+# Catégories.
+$kind: http-request
+name: 'Catégories'
+# Position dans le dossier.
+order: 3000
+# Méthode et adresse.
+method: GET
+url: '{{baseUrl}}/api/v1/categories'
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Statut attendu.
+      pm.test('statut 200', () => pm.response.to.have.status(200));
+      // Mémorise la catégorie Culture.
+      const culture = pm.response.json().find((item) => item.slug === 'culture');
+      // Présence.
+      pm.test('Culture existe', () => pm.expect(culture).to.be.an('object'));
+      // Variable réutilisée.
+      pm.collectionVariables.set('categoryId', culture.id);
