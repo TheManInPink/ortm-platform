@@ -1,34 +1,123 @@
 # Back-office (`apps/admin`)
 
-L'espace de travail de la rédaction et de la régie, en Next.js 16 avec l'App Router. C'est une application séparée du site public (voir l'[ADR 0010](../../docs/adr/0010-trois-applications.md)) : son code n'est jamais envoyé aux visiteurs du site. Pour l'instant, il n'a qu'une page d'accueil minimale qui appelle l'API (`/api/v1/health/ready`). La connexion et le parcours de rédaction arrivent à l'étape 3 de la [feuille de route](../../docs/FEUILLE-DE-ROUTE.md).
+L'espace de travail de la rédaction et de la régie, en Next.js 16 avec l'App Router. C'est une application séparée du site public (voir l'[ADR 0010](../../docs/adr/0010-trois-applications.md)) : son code n'est jamais envoyé aux visiteurs du site. Depuis l'étape 3 de la [feuille de route](../../docs/FEUILLE-DE-ROUTE.md), on peut s'y connecter et suivre tout le circuit d'un article : la journaliste l'écrit, l'éditeur le relit, l'administrateur le publie.
 
 ```bash
 pnpm dev:api      # l'API sur http://localhost:3333
 pnpm dev:admin    # le back-office sur http://localhost:3001
+pnpm db:seed:demo # comptes demo.journaliste, demo.editeur et demo.admin (mot de passe : DEMO_PASSWORD)
 ```
 
-Comme pour le site, le serveur Next.js appelle l'API à l'adresse `API_URL` (par défaut `http://localhost:3333`), une variable qui reste côté serveur. Le navigateur ne parle jamais directement à l'API. À l'étape 3, c'est ce serveur qui gardera les jetons de session dans des cookies `HttpOnly`.
+## Les pages
+
+| Adresse                           | Ce qu'on y fait                                                               |
+| --------------------------------- | ----------------------------------------------------------------------------- |
+| `/connexion`                      | identifiant et mot de passe, puis le code de vérification si l'API le demande |
+| `/`                               | tableau de bord : raccourcis selon le rôle, derniers articles, état de l'API  |
+| `/articles`                       | liste filtrable (recherche, statut, « mes articles », tri, pagination)        |
+| `/articles/nouveau`               | rédaction d'un nouvel article                                                 |
+| `/articles/[id]`                  | actions éditoriales, formulaire ou aperçu, historique des relectures          |
+| `/compte`                         | identité, rôle, état de la sécurité                                           |
+| `/compte/mot-de-passe`            | changement du mot de passe, obligatoire tant qu'il est provisoire             |
+| `/compte/double-authentification` | QR code, premier code, codes de secours ; obligatoire pour un administrateur  |
+
+Les pages de l'espace de travail sont dans le groupe `src/app/(espace)`. Les parenthèses ne changent pas l'adresse : le groupe sert seulement à partager la barre de navigation (`(espace)/layout.tsx`) et la page d'erreur (`(espace)/error.tsx`). La page de connexion est en dehors, sans barre.
+
+## Le BFF : le navigateur ne voit jamais de jeton
+
+Le navigateur ne parle jamais à l'API. Il parle au serveur Next.js, qui joue le rôle de BFF (Backend For Frontend) et appelle l'API à sa place. Les jetons de l'API restent sur ce serveur, dans trois cookies :
+
+| Cookie                | Contenu                                 | Durée                 |
+| --------------------- | --------------------------------------- | --------------------- |
+| `__Host-ortm-acces`   | jeton d'accès (JWT de 15 minutes)       | celle du jeton        |
+| `__Host-ortm-session` | jeton de renouvellement, à usage unique | 14 jours, comme l'API |
+| `__Host-ortm-csrf`    | jeton anti-CSRF                         | 14 jours              |
+
+Les trois sont `HttpOnly` (JavaScript ne peut pas les lire), `Secure` (seulement en HTTPS, ou sur `localhost`) et `SameSite=Lax` (un formulaire posté depuis un autre site ne les emporte pas). Le préfixe `__Host-` oblige en plus le navigateur à refuser un cookie qui viserait un sous-domaine ou un autre chemin que `/`.
+
+Le BFF a deux entrées. Les pages serveur lisent leurs données elles-mêmes, avec le jeton du cookie (`src/lib/server/api.ts`). Les composants client, eux, envoient leurs modifications aux route handlers de `src/app/bff` :
+
+- `bff/auth/login` et `bff/auth/logout` ouvrent et ferment la session ;
+- `bff/api/[...path]` est une passerelle vers l'API. Elle ne laisse passer qu'une liste courte de routes (profil, mot de passe, double authentification, articles, médias, catégories, régions), chacune avec ses méthodes. Le reste répond 404, même si l'API le connaît.
+
+### Le renouvellement automatique
+
+Le jeton d'accès ne vit que 15 minutes. Quand il arrive à 30 secondes de la fin, le serveur en demande un nouveau à l'API, sans que la personne s'en aperçoive. Pour une page, c'est `src/proxy.ts` qui le fait, parce qu'une page serveur n'a pas le droit d'écrire un cookie. Pour un appel au BFF, c'est `callWithSession` (`src/lib/server/bff.ts`), qui réessaie aussi une fois si l'API refuse le jeton.
+
+Il y a un piège. Le jeton de renouvellement ne sert qu'une fois, et l'API ferme toute la session si un ancien jeton revient plus de 10 secondes après (c'est le signe d'un vol). Or un navigateur envoie souvent plusieurs requêtes en même temps. `src/lib/session/refresh.ts` ne lance donc qu'un seul renouvellement par jeton : les requêtes simultanées attendent le même résultat, et celles qui arrivent juste après le reçoivent pendant 10 secondes.
+
+### La protection CSRF
+
+Toute requête qui modifie quelque chose passe deux contrôles. D'abord l'origine : l'en-tête `Origin` doit être celui du back-office (`ADMIN_ORIGIN` en ligne, l'en-tête `Host` en local), et `Sec-Fetch-Site` doit valoir `same-origin` quand le navigateur l'envoie. Ensuite le jeton : l'en-tête `x-csrf-token` doit être égal au cookie `__Host-ortm-csrf`. Le layout lit ce cookie sur le serveur et donne sa valeur aux composants client (`src/lib/client/csrf.tsx`). Un autre site ne peut ni lire le cookie, ni lire nos pages, ni ajouter cet en-tête. La connexion elle-même est protégée, sinon un autre site pourrait connecter le navigateur au compte de l'attaquant. Le jeton change à chaque connexion et déconnexion.
+
+### L'adresse du visiteur
+
+L'API limite le nombre de tentatives de connexion par adresse IP. Vue de l'API, toutes les requêtes viennent du serveur Next.js. Le BFF lui transmet donc l'adresse du visiteur dans `x-client-ip`, avec le secret `BFF_SHARED_SECRET` dans `x-bff-key`. L'API ne croit l'adresse qu'avec ce secret. Il faut la même valeur des deux côtés.
+
+## Les articles
+
+Le formulaire (`src/components/article-form.tsx`) utilise React Hook Form avec le schéma Zod `createArticleSchema` de `@ortm/domain`, le même que celui de l'API. Les messages de Zod sont traduits en français (`src/lib/client/zod-fr.ts`). Quelques détails :
+
+- la création envoie une clé d'idempotence. Si la connexion coupe pendant l'envoi, le nouvel essai garde la même clé, et l'API renvoie l'article déjà créé au lieu d'en faire un second ;
+- la modification envoie la version lue. Si quelqu'un a enregistré entre-temps, l'API répond 409, et une fenêtre propose de recharger l'article ;
+- tant qu'il reste des modifications non enregistrées, on prévient avant de quitter la page : fermeture de l'onglet (`beforeunload`) ou clic sur un lien interne (une question `confirm`) ;
+- l'illustration est téléversée à part (`hero-upload.tsx`), avec un contrôle du format, de la taille (8 Mo) et du texte alternatif avant l'envoi ;
+- chaque bouton d'envoi est désactivé pendant la requête, et aussi tant que React n'a pas pris la main sur la page (`src/lib/client/use-hydrated.ts`). Sans ça, un clic trop rapide laisserait le navigateur envoyer le formulaire tout seul, sans validation.
+
+Les boutons d'action (`article-actions.tsx`) sont calculés sur le serveur avec `allowedArticleActions` de `@ortm/domain` : les actions possibles depuis le statut (`availableActions`), gardées seulement si les permissions de `/auth/me` les autorisent. Un éditeur voit « Approuver » mais pas « Publier ». Les actions destructives (dépublier, archiver, supprimer) ouvrent une fenêtre de confirmation en rouge, avec un motif obligatoire quand l'API en demande un. L'API revérifie tout de toute façon : ces règles servent seulement à ne pas montrer un bouton qui serait refusé.
+
+## Les écrans obligatoires du compte
+
+Un compte créé par un administrateur reçoit un mot de passe provisoire. Tant qu'il n'est pas changé, toute page renvoie vers `/compte/mot-de-passe`, puis revient à la page demandée. De même, quand l'API exige la double authentification (`MFA_REQUIRED=true`, obligatoire en ligne), elle refuse les demandes d'un administrateur qui ne l'a pas activée, avec le code `MFA_A_ACTIVER`. Le back-office l'envoie alors vers `/compte/double-authentification`. Le QR code est produit dans le navigateur avec la bibliothèque `qrcode` : le secret ne part vers aucun service extérieur. Les dix codes de secours ne sont montrés qu'une fois, et le bouton « Continuer » attend qu'on coche « J'ai rangé ces codes en lieu sûr ».
 
 ## Jamais indexé
 
 Le back-office ne doit jamais apparaître dans un moteur de recherche. On a mis trois protections, parce qu'aucune ne suffit seule.
 
-`src/app/robots.ts` produit un `/robots.txt` qui interdit tout le site à tous les robots. Mais un moteur peut garder une adresse qu'il a trouvée ailleurs, sans jamais lire la page. Alors `src/app/layout.tsx` ajoute à chaque page la balise `<meta name="robots" content="noindex, nofollow, nocache">`. Enfin, `next.config.ts` envoie l'en-tête `X-Robots-Tag: noindex, nofollow, noarchive` avec toutes les réponses, y compris celles qui ne sont pas des pages HTML (images, fichiers, futures exportations).
+`src/app/robots.ts` produit un `/robots.txt` qui interdit tout le site à tous les robots. Mais un moteur peut garder une adresse qu'il a trouvée ailleurs, sans jamais lire la page. Alors `src/app/layout.tsx` ajoute à chaque page la balise `<meta name="robots" content="noindex, nofollow, nocache">`. Enfin, `next.config.ts` envoie l'en-tête `X-Robots-Tag: noindex, nofollow, noarchive` avec toutes les réponses, y compris celles qui ne sont pas des pages HTML.
 
-Les trois sont vérifiées deux fois : par les tests Vitest (`src/app/robots.spec.ts`) et par les tests Playwright, qui lisent les vraies réponses du serveur.
+## Comment le code est rangé
 
-## Comment c'est organisé
+```text
+src/app              les pages, le layout et les route handlers du BFF (src/app/bff)
+src/components       les composants : formulaires, fenêtres, boutons d'action
+src/lib/session      cookies, jeton anti-CSRF, renouvellement, appel brut à l'API
+src/lib/server       lecture des données par les pages serveur, outils du BFF
+src/lib/client       ce qui tourne dans le navigateur : appel du BFF, alerte de sortie
+src/proxy.ts         identifiant de requête, cookie anti-CSRF, renouvellement, redirection
+test                 outils des tests : serveur MSW, données, requêtes Next.js
+```
 
-Le reste suit la même organisation que le site public (voir [son README](../web/README.md)) : `src/app/page.tsx` appelle l'API, `src/lib/api.ts` crée le client typé, `src/proxy.ts` crée l'identifiant de requête transmis à l'API, et Tailwind CSS 4 utilise le thème de `@ortm/ui`. L'en-tête est sombre, pour qu'on voie tout de suite qu'on n'est pas sur le site public. À l'étape 3, `proxy.ts` renverra aussi vers la page de connexion quand la session manque.
+Les fichiers de `src/lib/server` commencent par `import 'server-only'` : si un composant client les importait par erreur, la compilation échouerait.
+
+## Les variables d'environnement
+
+| Variable                 | Rôle                                                                              |
+| ------------------------ | --------------------------------------------------------------------------------- |
+| `API_URL`                | adresse de l'API vue par le serveur Next.js (`http://localhost:3333` par défaut)  |
+| `BFF_SHARED_SECRET`      | secret partagé avec l'API, pour lui transmettre l'adresse du visiteur             |
+| `ADMIN_ORIGIN`           | adresse publique du back-office en ligne ; vide en local                          |
+| `REFRESH_TOKEN_TTL_DAYS` | durée de vie des cookies de session, la même que dans l'API (14 jours par défaut) |
+
+Nx charge le fichier `.env` de la racine pour `pnpm dev:admin`.
 
 ## Les tests
 
-`pnpm nx test admin` lance les tests Vitest avec React Testing Library : page d'accueil avec une API qui répond puis en panne, `proxy.ts`, et les trois protections contre l'indexation. Les tests de bout en bout sont dans [`apps/admin-e2e`](../admin-e2e/README.md).
+`pnpm nx test admin` lance les tests Vitest avec React Testing Library et MSW (Mock Service Worker). MSW intercepte les appels réseau et répond à la place du BFF ou de l'API, et toute requête sans réponse prévue fait échouer le test. Les tests couvrent :
+
+- le rendu, la validation et les interactions des formulaires (connexion avec code, mot de passe, double authentification, article, illustration, boutons d'action) ;
+- les cas d'erreur : identifiants refusés, trop d'essais, réseau coupé, conflit 409, erreurs par champ, article incomplet ;
+- les boutons désactivés pendant l'envoi et l'alerte avant de quitter ;
+- les route handlers du BFF (liste blanche, origine, jeton anti-CSRF, renouvellement puis nouvel essai, cookies `HttpOnly`, aucun jeton dans les réponses) et `proxy.ts` (redirection, renouvellement unique pour des requêtes simultanées).
+
+Les tests serveur commencent par `// @vitest-environment node` : ils tournent dans Node.js, sans faux navigateur. L'envoi réussi d'une image n'est pas testé ici, parce que le `fetch` de Node.js et MSW ne s'entendent pas sur les corps multipart dans jsdom. Le parcours Playwright le fait avec une vraie image. Les tests de bout en bout sont dans [`apps/admin-e2e`](../admin-e2e/README.md).
 
 ## L'image Docker
 
-`Dockerfile` suit le même principe que celui du site : compilation avec Nx, puis seulement le serveur autonome de Next.js, avec un utilisateur sans privilège. L'image écoute sur le port 3001. Dans `docker-compose.yml`, elle fait partie du profil `fronts` et répond sur http://localhost:3011.
+`Dockerfile` suit le même principe que celui du site : compilation avec Nx, puis seulement le serveur autonome de Next.js, avec un utilisateur sans privilège. Il copie en plus le `package.json` de `packages/domain`, pour que les dépendances du domaine (Zod) soient installées. L'image écoute sur le port 3001. Dans `docker-compose.yml`, elle fait partie du profil `fronts` et répond sur http://localhost:3011. Le navigateur accepte les cookies `Secure` sur `localhost` même sans HTTPS.
 
 ## Le bloc `nx` de `package.json` et la configuration TypeScript
 
-Ils sont identiques à ceux du site public, expliqués dans [son README](../web/README.md). Seuls changent le nom (`admin`), le tag de portée (`scope:admin`, qui interdit d'importer le code du site) et le port (3001).
+Ils sont identiques à ceux du site public, expliqués dans [son README](../web/README.md). Seuls changent le nom (`admin`), le tag de portée (`scope:admin`, qui interdit d'importer le code du site) et le port (3001). `tsconfig.json` et `tsconfig.spec.json` font aussi référence à `packages/domain`, dont le back-office utilise les schémas et les règles. `tsconfig.spec.json` couvre en plus le dossier `test`.
+
+Les dépendances propres au back-office sont `@ortm/domain` (schémas Zod et règles), `zod` (le même exemplaire que celui du domaine), `react-hook-form` et `@hookform/resolvers` (formulaires), `qrcode` (QR code de la double authentification) et `server-only` (interdit d'importer le code serveur dans le navigateur).

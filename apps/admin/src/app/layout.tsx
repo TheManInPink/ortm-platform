@@ -2,8 +2,14 @@
 
 // Types des métadonnées et de la fenêtre d'affichage.
 import type { Metadata, Viewport } from 'next';
+// Cookies de la requête.
+import { cookies } from 'next/headers';
 // Lien « Aller au contenu » partagé avec le site public.
 import { SkipLink } from '@ortm/ui';
+// Jeton anti-CSRF transmis aux composants client.
+import { CsrfProvider } from '../lib/client/csrf';
+// Nom du cookie anti-CSRF.
+import { CSRF_COOKIE } from '../lib/session/session';
 // Styles globaux : Tailwind et thème de l'ORTM.
 import './global.css';
 
@@ -26,7 +32,10 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: '#29782c' };
 
 // Composant de mise en page.
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Jeton anti-CSRF posé par proxy.ts. Le cookie est HttpOnly : c'est le serveur qui donne sa
+  // valeur à la page, et un autre site ne peut pas la lire.
+  const csrfToken = (await cookies()).get(CSRF_COOKIE)?.value ?? '';
   return (
     // Langue de la page, utilisée par les lecteurs d'écran.
     <html lang="fr">
@@ -45,7 +54,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             ORTM <span className="font-normal">· Back-office</span>
           </p>
         </header>
-        {children}
+        <CsrfProvider token={csrfToken}>{children}</CsrfProvider>
       </body>
     </html>
   );

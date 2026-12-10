@@ -96,7 +96,7 @@ const lines = [
   'YOUTUBE_PRIVACY=unlisted',
   // Mot de passe de la base Docker (docker-compose.yml).
   `POSTGRES_PASSWORD=${dbPassword}`,
-  // Secret partagé avec le futur BFF Next.js.
+  // Secret partagé avec le BFF du back-office (même valeur pour l'API et pour Next.js).
   `BFF_SHARED_SECRET=${token(32)}`,
   // Facultative en local, obligatoire en production.
   'MFA_REQUIRED=false',
@@ -108,6 +108,8 @@ const lines = [
   `DEMO_PASSWORD=${token(15)}`,
   // Adresse de l'API pour les serveurs Next.js (site et back-office).
   'API_URL=http://localhost:3333',
+  // Adresse publique du back-office : vide en local, l'origine est déduite de l'en-tête Host.
+  'ADMIN_ORIGIN=',
 ];
 
 // On écrit le fichier, lisible par son seul propriétaire (mode 600 sous Unix).

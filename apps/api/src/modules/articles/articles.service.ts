@@ -4,11 +4,10 @@
 import { Injectable } from '@nestjs/common';
 // Règles et types du domaine.
 import {
-  AUTHOR_EDITABLE_STATUSES,
   availableActions,
   can,
+  canEditArticle,
   canTransition,
-  EDITOR_EDITABLE_STATUSES,
   EDITORIAL_TRANSITIONS,
   formatPublicationDate,
   slugify,
@@ -463,16 +462,9 @@ export class ArticlesService {
 
   // Vérifie le droit de modifier le texte.
   private assertEditable(actor: AuthenticatedActor, article: AdminRow): void {
-    // Auteur : uniquement brouillon ou correction demandée.
-    const asAuthor =
-      article.authorId === actor.id &&
-      can(actor, 'article:update:own') &&
-      AUTHOR_EDITABLE_STATUSES.includes(article.status);
-    // Éditeur : aussi pendant la relecture.
-    const asEditor =
-      can(actor, 'article:update:any') && EDITOR_EDITABLE_STATUSES.includes(article.status);
-    // Accès accordé.
-    if (asAuthor || asEditor) return;
+    // Règle du domaine, partagée avec le back-office : auteur en brouillon ou en correction,
+    // éditeur aussi pendant la relecture. Accès accordé.
+    if (canEditArticle(actor, article)) return;
     // Droit existant mais statut inadapté.
     if (
       (article.authorId === actor.id && can(actor, 'article:update:own')) ||

@@ -64,10 +64,16 @@
     }
   },
   "dependencies": {
+    "@hookform/resolvers": "^7.0.12",
     "@ortm/api-client": "workspace:*",
+    "@ortm/domain": "workspace:*",
     "@ortm/ui": "workspace:*",
     "next": "^16.5.1",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.93.0",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
   }
 }

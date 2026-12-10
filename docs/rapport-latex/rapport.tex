@@ -178,7 +178,7 @@ l'acceptent, dont une reprise des règles d'accessibilité maintenue par la comm
 
 % ---------------------------------------------------------------------------------------
 \subsection{Le socle des deux fronts}
-Chaque front a pour l'instant une seule page. C'est le serveur Next.js qui appelle l'API et
+À l'étape 2, chaque front n'avait qu'une seule page. C'est le serveur Next.js qui appelle l'API et
 affiche si elle répond : le navigateur ne parle jamais directement à l'API. Avant chaque page,
 le fichier \texttt{proxy.ts} (le nouveau nom du « middleware » dans Next.js 16) crée un
 identifiant de requête. La page le transmet à l'API, qui l'écrit dans son journal. On peut ainsi
@@ -218,6 +218,35 @@ depuis un front était lu depuis le mauvais dossier. Elle est corrigée, et chaq
 vérifiée de la même manière.
 
 % ---------------------------------------------------------------------------------------
+\subsection{Le parcours de rédaction dans le back-office}
+Le back-office permet maintenant tout le circuit d'un article : la journaliste l'écrit, l'éditeur
+le relit, l'administrateur le publie. Il passe par l'API existante, qu'on n'a presque pas touchée.
+
+Le navigateur ne voit jamais de jeton. Le serveur Next.js joue le rôle de BFF (\emph{Backend For
+Frontend}) : il reçoit les jetons de l'API à la connexion et les range dans des cookies
+\texttt{HttpOnly}, \texttt{Secure} et \texttt{SameSite=Lax}, que JavaScript ne peut pas lire.
+Les pages serveur lisent leurs données avec ces jetons, et les formulaires envoient leurs
+modifications au BFF, qui ne laisse passer vers l'API qu'une liste courte de routes. Le jeton
+d'accès est renouvelé tout seul avant sa fin. Comme le jeton de renouvellement ne sert qu'une
+fois, le BFF ne lance qu'un seul renouvellement quand plusieurs requêtes arrivent en même temps.
+
+Avec des cookies, il faut se protéger des attaques CSRF, où un autre site fait agir le navigateur
+à notre place. Chaque modification doit donc venir de notre adresse et porter un jeton que seul
+notre site connaît.
+
+Le formulaire d'article utilise React Hook Form avec le même schéma Zod que l'API, tiré du
+paquet \texttt{@ortm/domain}. Si deux personnes modifient le même article, la seconde reçoit un
+conflit et une fenêtre propose de recharger. On prévient avant de quitter une page modifiée, et
+les actions destructives demandent une confirmation. Les boutons d'action affichés dépendent du
+statut de l'article et des permissions de la personne. La règle qui dit qui peut modifier un
+texte est passée dans le domaine, et l'API l'utilise aussi : le front et l'API ne peuvent plus
+diverger.
+
+Les comptes ont deux écrans obligatoires : le changement du mot de passe provisoire, et
+l'activation de la double authentification pour les administrateurs, avec un QR code et dix
+codes de secours montrés une seule fois.
+
+% ---------------------------------------------------------------------------------------
 \section{Sécurité}
 On s'est appuyé sur le classement de l'OWASP~\cite{owasp}, en particulier sur le contrôle d'accès,
 qui est le premier risque de la liste.
@@ -253,14 +282,21 @@ tests utilisent une petite fausse API, qui peut simuler une panne et qui garde l
 identifiant de requête reçu. On vérifie ainsi que l'identifiant créé par le front arrive bien à
 l'API.
 
+Le back-office a en plus un parcours Playwright sur la vraie API et une vraie base. Il suit une
+journaliste, un éditeur et une administratrice, du mot de passe provisoire à la publication, en
+passant par un conflit entre deux onglets et la double authentification. Ce parcours a trouvé une
+vraie faille : un clic trop rapide, avant que React soit prêt, laissait le navigateur envoyer le
+formulaire de mot de passe tout seul, avec les mots de passe dans l'adresse. Les boutons restent
+maintenant désactivés jusque-là.
+
 \begin{center}
 \begin{tabular}{|l|r|l|}
   \hline
   \textbf{Type de test} & \textbf{Nombre} & \textbf{Résultat} \\ \hline
-  Tests unitaires du back-end (domaine, API, client) & 53 & Réussis \\ \hline
-  Tests unitaires des fronts (composants, site, back-office) & 43 & Réussis \\ \hline
+  Tests unitaires du back-end (domaine, API, client) & 55 & Réussis \\ \hline
+  Tests unitaires des fronts (composants, site, back-office) & 130 & Réussis \\ \hline
   Tests de bout en bout de l'API & 82 & Réussis \\ \hline
-  Tests Playwright des fronts & 11 & Réussis \\ \hline
+  Tests Playwright des fronts & 21 & Réussis \\ \hline
   Requêtes Postman & 38 & Réussies \\ \hline
 \end{tabular}
 \end{center}
@@ -290,10 +326,10 @@ pull request. En ligne, les deux fronts seront déployés sur Vercel.
 L'adaptateur YouTube a été testé avec des réponses simulées. Un essai réel est prévu avec un compte
 personnel, puis avec celui de l'ORTM. La mise en ligne sur Render reste à faire.
 
-Les deux applications Next.js sont prêtes, mais elles n'ont qu'une page d'accueil. La suite du
-projet construit leurs vraies pages : d'abord la connexion et le parcours de rédaction dans le
-back-office, puis le portail public. Elles restent deux applications séparées, pour que le code
-de l'administration ne soit jamais envoyé aux visiteurs.
+Le back-office a son parcours de rédaction, mais le site public n'a encore qu'une page
+d'accueil. La suite du projet construit le portail public, puis les autres écrans du
+back-office (directs, journaux, comptes). Les deux applications restent séparées, pour que le
+code de l'administration ne soit jamais envoyé aux visiteurs.
 
 % ---------------------------------------------------------------------------------------
 \section{Conclusion}

@@ -2,7 +2,7 @@
 
 Ce dépôt contient la nouvelle plateforme numérique de l'Office de Radio et Télévision du Mali (ORTM). L'idée n'est pas de refaire un simple site d'actualités : la plateforme gère aussi la rédaction (relecture, publication), les directs YouTube et leurs replays, et les publications officielles comme les communiqués du Conseil des ministres.
 
-Le **back-end est terminé** : une API NestJS qui répond en REST et en GraphQL, avec sa base PostgreSQL. Les deux fronts en Next.js 16 existent aussi, le site public et le back-office. Pour l'instant, ils n'ont qu'une page d'accueil qui vérifie que l'API répond. Leurs vraies pages arrivent dans les étapes suivantes (voir [la feuille de route](docs/FEUILLE-DE-ROUTE.md)).
+Le **back-end est terminé** : une API NestJS qui répond en REST et en GraphQL, avec sa base PostgreSQL. Les deux fronts en Next.js 16 existent aussi. Le back-office permet déjà tout le circuit d'un article : connexion, écrans obligatoires du compte, rédaction, relecture et publication (voir [son README](apps/admin/README.md)). Le site public n'a encore qu'une page d'accueil qui vérifie que l'API répond. Ses vraies pages arrivent dans les étapes suivantes (voir [la feuille de route](docs/FEUILLE-DE-ROUTE.md)).
 
 Le projet est un monorepo Nx. On utilise **uniquement pnpm**.
 
@@ -16,7 +16,7 @@ pnpm env:setup        # crée le fichier .env avec des secrets aléatoires
 pnpm db:start         # démarre une base PostgreSQL propre au projet, sur le port 5433
 pnpm db:migrate       # crée les tables
 pnpm db:seed          # rôles, régions, chaînes, catégories et compte Super-Admin
-pnpm db:seed:demo     # facultatif : comptes journaliste, éditeur et admin pour les essais
+pnpm db:seed:demo     # facultatif : comptes journaliste, éditeur et admin pour les essais du back-office
 pnpm dev:api          # lance l'API sur http://localhost:3333
 pnpm dev:web          # site public sur http://localhost:3000 (dans un autre terminal)
 pnpm dev:admin        # back-office sur http://localhost:3001 (dans un autre terminal)
@@ -40,7 +40,9 @@ On a choisi des ports qui n'entrent pas en conflit avec un PostgreSQL déjà ins
 | 3001         | back-office Next.js (`pnpm dev:admin`)                       |
 | 3010 et 3011 | site public et back-office dans Docker                       |
 | 3100 et 3101 | site public et back-office pendant les tests Playwright      |
+| 3102         | back-office branché sur la vraie API (parcours Playwright)   |
 | 3190 et 3191 | fausse API des tests Playwright                              |
+| 3192         | vraie API du parcours Playwright du back-office              |
 | 3333         | API en développement                                         |
 | 3334         | API dans Docker                                              |
 | 5433         | PostgreSQL du projet (`pnpm db:start`)                       |
@@ -49,17 +51,17 @@ On a choisi des ports qui n'entrent pas en conflit avec un PostgreSQL déjà ins
 
 ## Vérifier son travail
 
-| Commande        | Ce qu'elle fait                                                                 |
-| --------------- | ------------------------------------------------------------------------------- |
-| `pnpm check`    | lint, types, tests unitaires et compilation de tous les projets                 |
-| `pnpm test`     | tous les tests unitaires (Vitest)                                               |
-| `pnpm test:e2e` | tests de bout en bout : l'API sur la base `ortm_test`, les fronts dans Chromium |
-| `pnpm affected` | seulement les projets touchés par une modification                              |
-| `pnpm postman`  | collection Postman contre l'API lancée (comptes de démo nécessaires)            |
-| `pnpm contract` | régénère `apps/api/contract` (OpenAPI et schéma GraphQL)                        |
-| `pnpm graph`    | graphe des dépendances entre projets                                            |
-| `pnpm diagrams` | régénère les diagrammes UML en images                                           |
-| `pnpm format`   | met en forme tout le code                                                       |
+| Commande        | Ce qu'elle fait                                                                                                                               |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm check`    | lint, types, tests unitaires et compilation de tous les projets                                                                               |
+| `pnpm test`     | tous les tests unitaires (Vitest)                                                                                                             |
+| `pnpm test:e2e` | tests de bout en bout : l'API sur la base `ortm_test`, les fronts dans Chromium (le back-office sur la vraie API, base `ortm_admin_e2e_test`) |
+| `pnpm affected` | seulement les projets touchés par une modification                                                                                            |
+| `pnpm postman`  | collection Postman contre l'API lancée (comptes de démo nécessaires)                                                                          |
+| `pnpm contract` | régénère `apps/api/contract` (OpenAPI et schéma GraphQL)                                                                                      |
+| `pnpm graph`    | graphe des dépendances entre projets                                                                                                          |
+| `pnpm diagrams` | régénère les diagrammes UML en images                                                                                                         |
+| `pnpm format`   | met en forme tout le code                                                                                                                     |
 
 Avant le premier `pnpm test:e2e`, il faut télécharger une fois le navigateur de Playwright : `pnpm exec playwright install chromium`.
 

@@ -71,6 +71,8 @@ services:
       STORAGE_LOCAL_DIR: /tmp/ortm-medias
       MAIL_DRIVER: log
       LIVE_PROVIDER: fake
+      # Le back-office transmet l'adresse du visiteur avec ce secret (voir le service admin).
+      BFF_SHARED_SECRET: ${BFF_SHARED_SECRET:-}
     ports:
       - '127.0.0.1:3334:3333'
     depends_on:
@@ -107,6 +109,8 @@ services:
     environment:
       # Adresse de l'API dans le réseau Docker.
       API_URL: http://api:3333
+      # Même secret que l'API : elle croit alors l'adresse du visiteur envoyée par le BFF.
+      BFF_SHARED_SECRET: ${BFF_SHARED_SECRET:-}
     ports:
       # http://localhost:3011
       - '127.0.0.1:3011:3001'
