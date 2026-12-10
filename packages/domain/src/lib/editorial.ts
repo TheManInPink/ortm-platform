@@ -2,8 +2,8 @@
 // Elle fusionne les deux cycles du cahier des charges :
 // BROUILLON → EN_RELECTURE → (A_CORRIGER | APPROUVE) → (PLANIFIE | PUBLIE) → ARCHIVE.
 
-// Import du type uniquement : aucune dépendance à l'exécution.
-import type { PermissionCode } from './permissions.js';
+// Vérification d'une permission, et types des acteurs et des permissions.
+import { can, type Actor, type PermissionCode } from './permissions.js';
 
 // Statuts possibles d'un article.
 export const EDITORIAL_STATUSES = [
@@ -148,6 +148,43 @@ export const EDITOR_EDITABLE_STATUSES: readonly EditorialStatus[] = [
   // Corrections mineures pendant la relecture.
   'EN_RELECTURE',
 ];
+
+// Données minimales d'un article pour décider de ce qu'un acteur peut en faire.
+export interface ArticleOwnership {
+  // Auteur d'origine, qui ne change jamais.
+  authorId: string;
+  // Statut courant.
+  status: EditorialStatus;
+}
+
+// Indique si l'acteur peut modifier le texte d'un article. C'est la même règle pour l'API, qui
+// refuse la modification, et pour le back-office, qui n'affiche alors pas le formulaire.
+export function canEditArticle(actor: Actor, article: ArticleOwnership): boolean {
+  // L'auteur modifie son article en brouillon ou quand une correction est demandée.
+  const asAuthor =
+    article.authorId === actor.id &&
+    can(actor, 'article:update:own') &&
+    AUTHOR_EDITABLE_STATUSES.includes(article.status);
+  // Un éditeur peut aussi corriger pendant la relecture.
+  const asEditor =
+    can(actor, 'article:update:any') && EDITOR_EDITABLE_STATUSES.includes(article.status);
+  // Une seule des deux suffit.
+  return asAuthor || asEditor;
+}
+
+// Actions qu'un acteur peut lancer sur un article : celles du statut courant, filtrées par ses
+// permissions. Le back-office s'en sert pour n'afficher que les boutons utiles. L'API revérifie
+// tout, et certaines règles ne se voient qu'à l'envoi (quatre yeux, article incomplet).
+export function allowedArticleActions(actor: Actor, article: ArticleOwnership): EditorialAction[] {
+  // On part des actions permises par la machine à états.
+  return availableActions(article.status).filter(
+    (action) =>
+      // La permission de l'action est exigée.
+      can(actor, EDITORIAL_TRANSITIONS[action].permission) &&
+      // On ne soumet que son propre article, sauf avec le droit de corriger celui d'autrui.
+      (action !== 'SOUMETTRE' || article.authorId === actor.id || can(actor, 'article:update:any')),
+  );
+}
 
 // Données minimales pour décider de la visibilité publique.
 export interface PublishableState {

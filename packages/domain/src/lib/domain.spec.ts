@@ -2,7 +2,9 @@
 
 // Fonctions testées : cycle éditorial.
 import {
+  allowedArticleActions,
   availableActions,
+  canEditArticle,
   canTransition,
   EDITORIAL_ACTIONS,
   EDITORIAL_STATUSES,
@@ -100,6 +102,50 @@ describe('cycle éditorial', () => {
     expect(isPublic({ status: 'ARCHIVE', publishedAt: past, deletedAt: null }, now)).toBe(false);
     // Sans date : invisible.
     expect(isPublic({ status: 'PUBLIE', publishedAt: null, deletedAt: null }, now)).toBe(false);
+  });
+
+  // Qui peut modifier le texte.
+  it('laisse l’auteur modifier son brouillon, et l’éditeur aussi pendant la relecture', () => {
+    // Un journaliste (son id est « JOURNALISTE ») et un éditeur.
+    const journaliste = actorOf('JOURNALISTE');
+    const editeur = actorOf('EDITEUR');
+    // Son propre brouillon : oui.
+    expect(canEditArticle(journaliste, { authorId: 'JOURNALISTE', status: 'BROUILLON' })).toBe(
+      true,
+    );
+    // Son article en relecture : non, il attend la décision.
+    expect(canEditArticle(journaliste, { authorId: 'JOURNALISTE', status: 'EN_RELECTURE' })).toBe(
+      false,
+    );
+    // Le brouillon d'un autre : non.
+    expect(canEditArticle(journaliste, { authorId: 'autre', status: 'BROUILLON' })).toBe(false);
+    // L'éditeur corrige l'article d'un autre pendant la relecture.
+    expect(canEditArticle(editeur, { authorId: 'autre', status: 'EN_RELECTURE' })).toBe(true);
+    // Mais pas un article publié : il faut d'abord le dépublier.
+    expect(canEditArticle(editeur, { authorId: 'autre', status: 'PUBLIE' })).toBe(false);
+  });
+
+  // Boutons du back-office.
+  it('ne propose que les actions permises au rôle', () => {
+    // Le journaliste soumet son brouillon et ne peut rien faire d'autre.
+    expect(
+      allowedArticleActions(actorOf('JOURNALISTE'), {
+        authorId: 'JOURNALISTE',
+        status: 'BROUILLON',
+      }),
+    ).toEqual(['SOUMETTRE']);
+    // Il ne soumet pas le brouillon d'un autre.
+    expect(
+      allowedArticleActions(actorOf('JOURNALISTE'), { authorId: 'autre', status: 'BROUILLON' }),
+    ).toEqual([]);
+    // L'éditeur relit, mais ne publie pas (pas de permission article:publish).
+    expect(
+      allowedArticleActions(actorOf('EDITEUR'), { authorId: 'autre', status: 'EN_RELECTURE' }),
+    ).toEqual(['APPROUVER', 'DEMANDER_CORRECTION']);
+    // L'administrateur publie, planifie, renvoie en correction ou archive un article approuvé.
+    expect(
+      allowedArticleActions(actorOf('ADMIN'), { authorId: 'autre', status: 'APPROUVE' }),
+    ).toEqual(['DEMANDER_CORRECTION', 'PUBLIER', 'PLANIFIER', 'ARCHIVER']);
   });
 });
 

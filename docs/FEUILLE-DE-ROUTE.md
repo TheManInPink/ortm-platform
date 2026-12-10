@@ -50,6 +50,8 @@ Ajoute les deux applications à la CI et au docker-compose (profil « fronts »)
 
 ## Étape 3. Parcours de rédaction dans le back-office
 
+**Faite dans la PR #10.** Le back-office a sa connexion par BFF (jetons dans des cookies `HttpOnly`, renouvellement, protection CSRF), les deux écrans obligatoires du compte et tout le circuit d'un article. Un parcours Playwright le suit sur la vraie API, de la journaliste à l'administratrice. Le prompt reste ici pour garder la trace de ce qui a été demandé.
+
 ```text
 Dans apps/admin, réalise le parcours de rédaction complet en utilisant l'API existante.
 1. BFF : connexion (identifiant + mot de passe + code TOTP si demandé), jetons gardés dans des

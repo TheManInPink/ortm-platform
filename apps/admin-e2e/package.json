@@ -9,14 +9,17 @@
       "type:e2e"
     ],
     "implicitDependencies": [
-      "admin"
+      "admin",
+      "api",
+      "database"
     ],
     "targets": {
       "e2e": {
         "dependsOn": [
           {
             "projects": [
-              "admin"
+              "admin",
+              "api"
             ],
             "target": "build"
           }
@@ -25,9 +28,12 @@
           "default",
           "^production",
           "{workspaceRoot}/tools/fake-api.mjs",
+          "{workspaceRoot}/tools/e2e-api.mjs",
+          "{workspaceRoot}/packages/database/prisma/**/*",
           {
             "externalDependencies": [
-              "@playwright/test"
+              "@playwright/test",
+              "otplib"
             ]
           }
         ]

@@ -16,11 +16,16 @@
     "vitest.config.mts",
     "vitest.setup.ts",
     "src/**/*.ts",
-    "src/**/*.tsx"
+    "src/**/*.tsx",
+    "test/**/*.ts",
+    "test/**/*.tsx"
   ],
   "references": [
     {
       "path": "../../packages/ui"
+    },
+    {
+      "path": "../../packages/domain"
     },
     {
       "path": "../../packages/api-client"
