@@ -5,14 +5,14 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 // Fausses réponses réseau.
-import { delay, http, HttpResponse } from 'msw';
+import { http, HttpResponse } from 'msw';
 // Rendu en HTML, comme le fait le serveur Next.js.
 import { renderToString } from 'react-dom/server';
 // Fournisseur du jeton anti-CSRF.
 import { CsrfProvider } from '../lib/client/csrf';
 // Outils communs des tests.
 import { CSRF, problem, renderWithCsrf } from '../../test/fixtures';
-import { BFF, server } from '../../test/msw';
+import { BFF, holdResponse, server } from '../../test/msw';
 // Navigation remplacée par une fonction espionne.
 import { navigateTo } from '../lib/client/navigate';
 // Élément testé.
@@ -181,9 +181,11 @@ describe('LoginForm', () => {
   // Pendant l'envoi, le bouton est désactivé : pas de double envoi.
   it('désactive le bouton pendant l’envoi', async () => {
     const user = userEvent.setup();
+    // La réponse attend le signal du test.
+    const response = holdResponse();
     server.use(
       http.post(`${BFF}/bff/auth/login`, async () => {
-        await delay(100);
+        await response.held;
         return HttpResponse.json(problem(401, 'IDENTIFIANTS', 'Identifiants invalides'), {
           status: 401,
         });
@@ -194,6 +196,8 @@ describe('LoginForm', () => {
     await user.click(screen.getByRole('button', { name: 'Se connecter' }));
     // Pendant la requête.
     expect(await screen.findByRole('button', { name: 'Connexion…' })).toBeDisabled();
+    // La réponse peut maintenant arriver.
+    response.release();
     // Après la réponse.
     expect(await screen.findByRole('button', { name: 'Se connecter' })).toBeEnabled();
   });

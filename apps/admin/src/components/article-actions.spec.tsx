@@ -5,12 +5,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 // Fausses réponses réseau.
-import { delay, http, HttpResponse } from 'msw';
+import { http, HttpResponse } from 'msw';
 // Règles du domaine, pour calculer les boutons comme la page serveur.
 import { allowedArticleActions } from '@ortm/domain';
 // Outils communs des tests.
 import { ARTICLE_ID, articleOf, meOf, problem, renderWithCsrf } from '../../test/fixtures';
-import { BFF, server } from '../../test/msw';
+import { BFF, holdResponse, server } from '../../test/msw';
 // Acteur du domaine.
 import { toActor } from '../lib/labels';
 // Élément testé.
@@ -232,9 +232,11 @@ describe('ArticleActions', () => {
   // Boutons désactivés pendant l'envoi, et tant que le formulaire n'est pas enregistré.
   it('désactive les boutons pendant l’envoi ou avec des modifications en attente', async () => {
     const user = userEvent.setup();
+    // La réponse attend le signal du test.
+    const response = holdResponse();
     server.use(
       http.post(TRANSITIONS, async () => {
-        await delay(100);
+        await response.held;
         return HttpResponse.json(articleOf({ version: 4 }));
       }),
     );
@@ -256,6 +258,8 @@ describe('ArticleActions', () => {
     await user.click(button);
     // Pendant l'envoi.
     expect(button).toBeDisabled();
+    // La réponse peut maintenant arriver.
+    response.release();
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
   });
 });

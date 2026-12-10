@@ -6,7 +6,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 // Fausses réponses réseau.
-import { delay, http, HttpResponse } from 'msw';
+import { http, HttpResponse } from 'msw';
 // Outils communs des tests.
 import {
   ARTICLE_ID,
@@ -17,7 +17,7 @@ import {
   REGION_ID,
   renderWithCsrf,
 } from '../../test/fixtures';
-import { BFF, server } from '../../test/msw';
+import { BFF, holdResponse, server } from '../../test/msw';
 // Message de l'alerte de sortie.
 import { LEAVE_MESSAGE } from '../lib/client/unsaved-changes';
 // Élément testé.
@@ -214,9 +214,11 @@ describe('ArticleForm', () => {
   // Pendant l'envoi, le bouton est désactivé.
   it('désactive le bouton pendant l’enregistrement', async () => {
     const user = userEvent.setup();
+    // La réponse attend le signal du test.
+    const response = holdResponse();
     server.use(
       http.post(`${BFF}/bff/api/admin/articles`, async () => {
-        await delay(100);
+        await response.held;
         return HttpResponse.json(articleOf(), { status: 201 });
       }),
     );
@@ -224,6 +226,8 @@ describe('ArticleForm', () => {
     await user.type(screen.getByLabelText('Titre'), 'Un titre');
     await user.click(screen.getByRole('button', { name: 'Créer le brouillon' }));
     expect(await screen.findByRole('button', { name: 'Enregistrement…' })).toBeDisabled();
+    // La réponse peut maintenant arriver.
+    response.release();
     await waitFor(() => expect(router.push).toHaveBeenCalled());
   });
 
