@@ -118,6 +118,6 @@ Les tests serveur commencent par `// @vitest-environment node` : ils tournent da
 
 ## Le bloc `nx` de `package.json` et la configuration TypeScript
 
-Ils sont identiques à ceux du site public, expliqués dans [son README](../web/README.md). Seuls changent le nom (`admin`), le tag de portée (`scope:admin`, qui interdit d'importer le code du site) et le port (3001). `tsconfig.json` et `tsconfig.spec.json` font aussi référence à `packages/domain`, dont le back-office utilise les schémas et les règles. `tsconfig.spec.json` couvre en plus le dossier `test`.
+Ils sont identiques à ceux du site public, expliqués dans [son README](../web/README.md). Seuls changent le nom (`admin`), le tag de portée (`scope:admin`, qui interdit d'importer le code du site) et le port (3001). `tsconfig.app.json` et `tsconfig.spec.json` font aussi référence à `packages/domain`, dont le back-office utilise les schémas et les règles. `tsconfig.spec.json` couvre en plus le dossier `test`.
 
 Les dépendances propres au back-office sont `@ortm/domain` (schémas Zod et règles), `zod` (le même exemplaire que celui du domaine), `react-hook-form` et `@hookform/resolvers` (formulaires), `qrcode` (QR code de la double authentification) et `server-only` (interdit d'importer le code serveur dans le navigateur).
