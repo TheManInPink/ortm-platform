@@ -1,19 +1,18 @@
 // Tests unitaires du back-office (Vitest, React Testing Library et MSW).
 
-// Résolution de modules identique à celle de Node.js.
-import { createRequire } from 'node:module';
-// Construction de chemins.
-import { dirname, join } from 'node:path';
+// Conversion d'une adresse de fichier en chemin.
+import { fileURLToPath } from 'node:url';
 // Transformation du JSX pour les tests.
 import react from '@vitejs/plugin-react';
 // Fonction de configuration.
 import { defineConfig } from 'vitest/config';
 
 // « server-only » lève une erreur hors des composants serveur de Next.js. Dans les tests, on le
-// remplace par sa version vide, celle que Next.js utilise côté serveur.
-const serverOnlyEmpty = join(
-  dirname(createRequire(import.meta.url).resolve('server-only')),
-  'empty.js',
+// remplace par sa version vide, celle que Next.js utilise côté serveur. On calcule seulement le
+// chemin, sans chercher le paquet : Nx lit ce fichier pour construire son graphe, même dans
+// l'image Docker du site, où les dépendances du back-office ne sont pas installées.
+const serverOnlyEmpty = fileURLToPath(
+  new URL('./node_modules/server-only/empty.js', import.meta.url),
 );
 
 // On exporte la configuration.

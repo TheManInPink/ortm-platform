@@ -175,3 +175,5 @@ Avec React Hook Form, une liste de cases à cocher où il n'y a qu'une seule cas
 jsdom ne permet pas d'espionner `window.location.assign`. Les changements de page passent par une petite fonction `navigateTo`, que les tests remplacent.
 
 Playwright compile ses fichiers de test en CommonJS, où `import.meta` n'existe pas. Le module d'outils du parcours utilise `__dirname` à la place.
+
+La CI a refusé de construire l'image Docker du site. Pour connaître ses projets, Nx lit toutes les configurations Vitest, même celle du back-office quand on ne construit que le site. Cette configuration cherchait le paquet `server-only` dès sa lecture, alors que l'image du site n'installe pas les dépendances du back-office. Elle calcule maintenant seulement le chemin du fichier, sans chercher le paquet.

@@ -114,7 +114,7 @@ Les tests serveur commencent par `// @vitest-environment node` : ils tournent da
 
 ## L'image Docker
 
-`Dockerfile` suit le même principe que celui du site : compilation avec Nx, puis seulement le serveur autonome de Next.js, avec un utilisateur sans privilège. L'image écoute sur le port 3001. Dans `docker-compose.yml`, elle fait partie du profil `fronts` et répond sur http://localhost:3011. Le navigateur accepte les cookies `Secure` sur `localhost` même sans HTTPS.
+`Dockerfile` suit le même principe que celui du site : compilation avec Nx, puis seulement le serveur autonome de Next.js, avec un utilisateur sans privilège. Il copie en plus le `package.json` de `packages/domain`, pour que les dépendances du domaine (Zod) soient installées. L'image écoute sur le port 3001. Dans `docker-compose.yml`, elle fait partie du profil `fronts` et répond sur http://localhost:3011. Le navigateur accepte les cookies `Secure` sur `localhost` même sans HTTPS.
 
 ## Le bloc `nx` de `package.json` et la configuration TypeScript
 

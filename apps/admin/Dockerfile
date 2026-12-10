@@ -16,6 +16,8 @@ COPY tools/only-pnpm.mjs tools/
 COPY apps/admin/package.json apps/admin/
 COPY packages/ui/package.json packages/ui/
 COPY packages/api-client/package.json packages/api-client/
+# Le back-office utilise aussi les schémas et les règles du domaine.
+COPY packages/domain/package.json packages/domain/
 # Installation conforme au verrouillage.
 RUN pnpm install --frozen-lockfile
 # Sources.
