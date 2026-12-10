@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "out-tsc/prisma",
+    "tsBuildInfoFile": "out-tsc/prisma/tsconfig.prisma.tsbuildinfo",
+    "types": ["node"]
+  },
+  "include": ["prisma.config.ts", "prisma/**/*.ts"],
+  "references": [{ "path": "./tsconfig.lib.json" }, { "path": "../domain/tsconfig.lib.json" }]
+}
