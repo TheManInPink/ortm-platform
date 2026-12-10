@@ -29,7 +29,7 @@
           "cwd": "apps/web",
           "parallel": false,
           "commands": [
-            "tsc -p tsconfig.json",
+            "tsc -p tsconfig.app.json",
             "tsc -p tsconfig.spec.json"
           ]
         }

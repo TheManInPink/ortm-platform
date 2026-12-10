@@ -24,6 +24,9 @@ const nextConfig: NextConfig = {
   output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,
   // La bibliothèque de composants est livrée en TypeScript : Next.js la compile avec l'application.
   transpilePackages: ['@ortm/ui'],
+  // Configuration TypeScript de l'application. tsconfig.json ne fait que pointer vers elle et vers
+  // celle des tests, pour que l'éditeur trouve le bon projet pour chaque fichier.
+  typescript: { tsconfigPath: 'tsconfig.app.json' },
   // On n'annonce pas « X-Powered-By: Next.js ».
   poweredByHeader: false,
   // Vérifications supplémentaires de React en développement.
