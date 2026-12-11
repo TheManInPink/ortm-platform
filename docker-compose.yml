@@ -71,8 +71,11 @@ services:
       STORAGE_LOCAL_DIR: /tmp/ortm-medias
       MAIL_DRIVER: log
       LIVE_PROVIDER: fake
-      # Le back-office transmet l'adresse du visiteur avec ce secret (voir le service admin).
+      # Les fronts transmettent l'adresse du visiteur avec ce secret (voir web et admin).
       BFF_SHARED_SECRET: ${BFF_SHARED_SECRET:-}
+      # Après chaque publication, l'API prévient le site par le réseau Docker.
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}
+      REVALIDATE_URL: http://web:3000/api/revalidate
     ports:
       - '127.0.0.1:3334:3333'
     depends_on:
@@ -89,6 +92,14 @@ services:
     environment:
       # Adresse de l'API dans le réseau Docker : le serveur Next.js l'appelle directement.
       API_URL: http://api:3333
+      # Adresse de l'API vue par le navigateur (téléchargement des communiqués).
+      PUBLIC_API_URL: http://localhost:3334
+      # Adresse du site vue par le navigateur (adresses canoniques, plan du site).
+      PUBLIC_WEB_URL: http://localhost:3010
+      # Même secret que l'API : seule l'API peut vider le cache du site.
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}
+      # Même secret que l'API : elle croit alors l'adresse du visiteur (lettre d'information).
+      BFF_SHARED_SECRET: ${BFF_SHARED_SECRET:-}
     ports:
       # http://localhost:3010
       - '127.0.0.1:3010:3000'

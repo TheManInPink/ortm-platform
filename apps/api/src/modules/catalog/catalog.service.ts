@@ -16,6 +16,7 @@ import { conflict, notFound } from '../../common/errors.js';
 // Services techniques.
 import { AuditService } from '../../infra/audit.service.js';
 import { PrismaService } from '../../infra/prisma.service.js';
+import { RevalidationService } from '../../infra/revalidation.service.js';
 // Médias.
 import { MediaService } from '../media/media.service.js';
 
@@ -34,6 +35,7 @@ export class CatalogService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly media: MediaService,
+    private readonly revalidation: RevalidationService,
   ) {}
 
   // Catégories visibles.
@@ -57,6 +59,8 @@ export class CatalogService {
       entityType: 'Category',
       entityId: category.id,
     });
+    // Les menus et les pages de rubriques du site changent.
+    this.revalidation.notify(['referentiels']);
     // On renvoie le résultat.
     return category;
   }
@@ -74,6 +78,8 @@ export class CatalogService {
       entityType: 'Category',
       entityId: id,
     });
+    // Nom ou visibilité changés : le site se met à jour.
+    this.revalidation.notify(['referentiels']);
     // On retourne ce qu’on a obtenu.
     return category;
   }
@@ -95,6 +101,8 @@ export class CatalogService {
       entityType: 'Category',
       entityId: id,
     });
+    // La rubrique disparaît du site.
+    this.revalidation.notify(['referentiels']);
   }
 
   // Régions, district en dernier.
@@ -117,6 +125,8 @@ export class CatalogService {
       entityType: 'Region',
       entityId: region.id,
     });
+    // La liste des régions du site change.
+    this.revalidation.notify(['referentiels']);
     // On renvoie le résultat.
     return region;
   }
@@ -131,6 +141,8 @@ export class CatalogService {
       entityType: 'Region',
       entityId: id,
     });
+    // Le site se met à jour.
+    this.revalidation.notify(['referentiels']);
     // On retourne ce qu’on a obtenu.
     return region;
   }

@@ -65,6 +65,7 @@
   },
   "dependencies": {
     "@ortm/api-client": "workspace:*",
+    "@ortm/domain": "workspace:*",
     "@ortm/ui": "workspace:*",
     "next": "^16.5.1",
     "react": "^19.3.1",

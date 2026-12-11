@@ -26,6 +26,7 @@ import { pageArgs, toPage } from '../../common/pagination.js';
 // Services techniques.
 import { AuditService } from '../../infra/audit.service.js';
 import { PrismaService } from '../../infra/prisma.service.js';
+import { RevalidationService } from '../../infra/revalidation.service.js';
 // Médias.
 import { MediaService } from '../media/media.service.js';
 
@@ -58,6 +59,7 @@ export class BroadcastService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly media: MediaService,
+    private readonly revalidation: RevalidationService,
   ) {}
 
   // Normalise et vérifie une source de lecture.
@@ -224,6 +226,8 @@ export class BroadcastService {
       entityId: row.id,
       details: { statut: input.status },
     });
+    // Les journaux du jour sont dans le héros de l'accueil.
+    this.revalidation.notify(['accueil']);
     // On renvoie le résultat.
     return this.toNewscast(row);
   }

@@ -16,6 +16,7 @@ COPY tools/only-pnpm.mjs tools/
 COPY apps/web/package.json apps/web/
 COPY packages/ui/package.json packages/ui/
 COPY packages/api-client/package.json packages/api-client/
+COPY packages/domain/package.json packages/domain/
 # Installation conforme au verrouillage.
 RUN pnpm install --frozen-lockfile
 # Sources.

@@ -1,29 +1,84 @@
-// Commandes envoyées à la fausse API (tools/fake-api.mjs) pendant les tests.
+// Commandes envoyées à la fausse API (tools/fake-api.mjs) et au site pendant les tests.
 
 // Client HTTP fourni par Playwright.
 import type { APIRequestContext } from '@playwright/test';
 
-// Adresse de la fausse API, fixée dans playwright.config.mts.
-function fakeApiUrl(): string {
-  // Sans cette variable, les tests ne sauraient pas où envoyer leurs commandes.
-  const url = process.env['FAKE_API_URL'];
-  if (!url) throw new Error('FAKE_API_URL manque : lancez les tests avec playwright.config.mts');
-  return url;
+// Variable d'environnement fixée dans playwright.config.mts.
+function env(name: 'FAKE_API_URL' | 'REVALIDATE_SECRET'): string {
+  // Sans elle, les tests ne sauraient pas où envoyer leurs commandes.
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} manque : lancez les tests avec playwright.config.mts`);
+  return value;
+}
+
+// Vérifie qu'une commande a bien été prise en compte.
+async function ensureOk(response: { ok(): boolean; status(): number }, what: string) {
+  if (!response.ok()) throw new Error(`${what} : réponse ${response.status()}`);
 }
 
 // Simule une panne de l'API (false) ou son retour à la normale (true).
 export async function setApiReady(request: APIRequestContext, ready: boolean): Promise<void> {
   // Commande réservée aux tests.
-  const response = await request.post(`${fakeApiUrl()}/__test/etat?ready=${ready}`);
-  // La fausse API doit avoir pris la commande en compte.
-  if (!response.ok()) throw new Error(`La fausse API a répondu ${response.status()}`);
+  await ensureOk(
+    await request.post(`${env('FAKE_API_URL')}/__test/etat?ready=${ready}`),
+    'Fausse API',
+  );
+}
+
+// État vu par la fausse API.
+interface FakeApiState {
+  // Dernier identifiant de corrélation reçu.
+  lastRequestId: string | null;
+  // Dernière inscription à la lettre.
+  lastSubscription: { email: string; consent: boolean; forwardedIp: boolean } | null;
+}
+
+// Lecture de l'état de la fausse API.
+export async function fakeApiState(request: APIRequestContext): Promise<FakeApiState> {
+  const response = await request.get(`${env('FAKE_API_URL')}/__test/etat`);
+  return (await response.json()) as FakeApiState;
 }
 
 // Dernier identifiant de corrélation reçu par la fausse API.
 export async function lastRequestId(request: APIRequestContext): Promise<string | null> {
-  // Lecture de l'état.
-  const response = await request.get(`${fakeApiUrl()}/__test/etat`);
-  // Corps de la réponse.
-  const body = (await response.json()) as { lastRequestId: string | null };
-  return body.lastRequestId;
+  return (await fakeApiState(request)).lastRequestId;
 }
+
+// Change le titre d'un article dans la fausse API (le site ne le voit qu'après rafraîchissement).
+export async function renameArticle(
+  request: APIRequestContext,
+  slug: string,
+  title: string,
+): Promise<void> {
+  await ensureOk(
+    await request.post(`${env('FAKE_API_URL')}/__test/titre`, { data: { slug, title } }),
+    'Renommage',
+  );
+}
+
+// Remet la fausse API dans son état de départ, puis vide le cache du site : chaque test voit
+// les données de départ, même si un build précédent a gardé d'anciennes pages en cache.
+export async function resetSite(request: APIRequestContext): Promise<void> {
+  // Données de départ.
+  await ensureOk(
+    await request.post(`${env('FAKE_API_URL')}/__test/reinitialiser`),
+    'Réinitialisation',
+  );
+  // Même appel que celui de l'API après une publication, pour tous les contenus.
+  await ensureOk(await revalidate(request), 'Rafraîchissement');
+}
+
+// Appelle la route /api/revalidate du site, avec le secret (ou un autre, pour les refus).
+export function revalidate(
+  request: APIRequestContext,
+  secret = env('REVALIDATE_SECRET'),
+  contents = ['articles', 'accueil', 'communiques', 'reglages', 'referentiels'],
+) {
+  return request.post('/api/revalidate', {
+    headers: { authorization: `Bearer ${secret}` },
+    data: { contents },
+  });
+}
+
+// Jeton accepté par la fausse API pour la confirmation et la désinscription.
+export const VALID_TOKEN = 'jeton-de-test-valide-0123456789';

@@ -8,6 +8,7 @@ import { ENV, type Env } from '../config/env.js';
 import { AuditService } from './audit.service.js';
 import { MailService } from './mail.service.js';
 import { PrismaService } from './prisma.service.js';
+import { RevalidationService } from './revalidation.service.js';
 import { StorageService } from './storage.service.js';
 
 // Module global : inutile de l'importer dans chaque module métier.
@@ -17,7 +18,13 @@ export class InfraModule {
   // Construit le module à partir d'une configuration validée.
   static forRoot(env: Env): DynamicModule {
     // Services fournis et exportés.
-    const services = [PrismaService, AuditService, MailService, StorageService];
+    const services = [
+      PrismaService,
+      AuditService,
+      MailService,
+      StorageService,
+      RevalidationService,
+    ];
     // Définition dynamique.
     return {
       module: InfraModule,

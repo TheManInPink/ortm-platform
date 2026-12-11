@@ -1,31 +1,70 @@
 # Site public (`apps/web`)
 
-Le site que verront les visiteurs, en Next.js 16 avec l'App Router. Pour l'instant, il n'a qu'une page d'accueil minimale qui appelle l'API (`/api/v1/health/ready`) et affiche si elle répond. Le vrai portail arrive à l'étape 4 de la [feuille de route](../../docs/FEUILLE-DE-ROUTE.md).
+Le portail public de l'ORTM, en Next.js 16 avec l'App Router. Il est en lecture seule : on n'y crée pas de compte. Il montre l'accueil (directs, journaux du jour, articles à la une), la liste des articles avec ses filtres, la page de chaque article, les rubriques, les régions et les communiqués du Conseil des ministres. Les pages des directs, des journaux et des émissions arrivent à l'étape 5 de la [feuille de route](../../docs/FEUILLE-DE-ROUTE.md).
 
 ```bash
 pnpm dev:api    # l'API sur http://localhost:3333
 pnpm dev:web    # le site sur http://localhost:3000
 ```
 
-Le serveur Next.js appelle l'API à l'adresse `API_URL` (par défaut `http://localhost:3333`). Cette variable n'a pas le préfixe `NEXT_PUBLIC_`, donc elle n'est jamais envoyée au navigateur. Nx lit le fichier `.env` de la racine pour chaque tâche, alors c'est là qu'on la change.
+## Les variables d'environnement
+
+Nx lit le fichier `.env` de la racine pour chaque tâche, alors c'est là qu'on les change. Aucune n'a le préfixe `NEXT_PUBLIC_` : elles restent sur le serveur Next.js et ne partent jamais au navigateur.
+
+| Variable            | À quoi elle sert                                                                                                                                   |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `API_URL`           | Adresse de l'API vue par le serveur Next.js (`http://localhost:3333` par défaut).                                                                  |
+| `PUBLIC_API_URL`    | Adresse de l'API vue par le navigateur, pour télécharger les pièces jointes des communiqués. Par défaut, la même que `API_URL`.                    |
+| `PUBLIC_WEB_URL`    | Adresse publique du site, pour les adresses canoniques, Open Graph, le JSON-LD et le plan du site.                                                 |
+| `REVALIDATE_SECRET` | Secret de la route `/api/revalidate`, le même que celui de l'API. Sans lui, la route répond 503 et le cache se renouvelle seulement avec le temps. |
+| `BFF_SHARED_SECRET` | Secret partagé avec l'API, pour qu'elle croie l'adresse IP du visiteur (lettre d'information, redirections).                                       |
+| `APP_ENV`           | Seule la valeur `production` ouvre le site aux moteurs de recherche. Ailleurs, `robots.txt` ferme tout et les pages portent `noindex`.             |
 
 ## Comment c'est organisé
 
-`src/app/layout.tsx` est la mise en page commune : langue française, lien « Aller au contenu », bande aux trois couleurs du logo. `src/app/page.tsx` est la page d'accueil, un composant serveur qui appelle l'API à chaque visite. `src/lib/api.ts` crée le client typé de `@ortm/api-client` avec la bonne adresse. `src/app/icon.svg` est l'icône de l'onglet, copiée de `images/logos/ortm-icone.svg`.
+`src/app/layout.tsx` est la mise en page commune. On y trouve l'en-tête avec le logo réglé dans le back-office, l'horloge, le bandeau « À LA UNE », la zone principale, le bloc « Communiqué du Conseil des ministres » et le pied de page. Les morceaux sont dans `src/components`. Les pages sont rangées comme leurs adresses : `src/app/articles/page.tsx` pour `/articles`, `src/app/articles/[slug]/page.tsx` pour un article, et ainsi de suite pour `/categories`, `/regions`, `/communiques` et `/newsletter`.
 
-`src/proxy.ts` remplace l'ancien `middleware.ts` (Next.js 16 l'a renommé). Il s'exécute avant chaque page et crée un identifiant de requête (`x-request-id`). La page le transmet à l'API, qui l'écrit dans son journal. On peut donc relier une visite du site à ce qu'a fait l'API. L'identifiant envoyé par le navigateur est toujours remplacé, pour qu'on ne puisse pas glisser de fausses valeurs dans nos journaux. À l'étape 4, c'est aussi là que viendront les redirections 301 de l'ancien site.
+L'horloge (`live-clock.tsx`) n'est calculée que dans le navigateur, avec `Intl.DateTimeFormat` et le fuseau de l'appareil. Le serveur ne connaît pas l'heure du visiteur, et une page en cache afficherait sinon l'heure de sa construction. Pendant l'hydratation, une ligne vide de même hauteur évite que la page bouge.
+
+Le bandeau (`ticker.tsx`) fait défiler deux copies de la liste des titres. La seconde sert seulement à boucler sans trou : elle est cachée aux lecteurs d'écran et ses liens sont hors de la tabulation. Un bouton placé avant les titres met le défilement en pause, et le survol ou le focus clavier l'arrêtent aussi. Quand le système demande moins d'animations (`prefers-reduced-motion`), rien ne bouge et le bouton disparaît.
+
+Les filtres des listes vivent dans l'adresse de la page (`src/lib/filters.ts`). Les formulaires sont de simples formulaires GET, qui marchent sans JavaScript. Les valeurs sont nettoyées avant d'aller à l'API : une faute de frappe dans l'adresse ne doit pas donner une page d'erreur. Si l'adresse contient des champs vides ou des valeurs refusées, la page redirige vers sa forme propre. Une même recherche a donc toujours une seule adresse. Le bouton « Réinitialiser les filtres » ramène à la liste sans filtre.
+
+## Les données et le cache (ISR)
+
+Toutes les lectures passent par `src/lib/data.ts`, en GraphQL, avec les requêtes typées de `@ortm/api-client`. Chaque appel porte des étiquettes de cache (`articles`, `accueil`, `communiques`, `reglages`, `referentiels`) et une durée de vie : une minute pour l'accueil, cinq minutes pour le reste. Les pages sont donc construites une fois puis servies depuis le cache.
+
+Quand la rédaction publie, dépublie ou archive un article, l'API appelle `POST /api/revalidate` avec le secret `REVALIDATE_SECRET` et la liste des contenus touchés. Elle le fait aussi après un communiqué, un changement de réglages, de rubrique ou de région, un journal télévisé enregistré, et quand un direct commence ou s'arrête. La route vérifie le secret en temps constant, valide la liste avec le schéma partagé de `@ortm/domain`, puis invalide les étiquettes avec `revalidateTag(étiquette, { expire: 0 })`. La visite suivante reconstruit la page avec les nouvelles données. Si l'appel se perd, la durée de vie prend le relais.
+
+Pendant `next build`, l'API n'est pas toujours joignable (CI, image Docker). Les pages de l'accueil, des rubriques et des régions se construisent alors avec un contenu vide, et le message « API injoignable pendant le build » apparaît dans le journal. Elles sont reconstruites dès le premier appel de l'API, ou à la fin de leur durée de vie. Les pages d'articles, de rubriques et de régions ne sont jamais construites d'avance (`generateStaticParams` renvoie une liste vide) : chacune l'est à sa première visite. Hors du build, une erreur de l'API remonte : Next.js garde la dernière bonne version de la page, ou affiche `error.tsx` avec un bouton « Réessayer ».
+
+La mise en page ne fait jamais échouer une page. Sans API, elle prend des valeurs par défaut (sigle ORTM, année en cours).
+
+## Le référencement
+
+Chaque page donne son titre, sa description et son adresse canonique. Les articles ont aussi leur carte Open Graph et leurs données structurées `NewsArticle` (`src/lib/seo.ts`), placées dans une balise `script` où le caractère `<` est échappé. `src/app/sitemap.ts` liste les pages, les rubriques, les régions et tous les articles publiés. `src/app/robots.ts` ouvre le site en production seulement.
+
+`src/proxy.ts` remplace l'ancien `middleware.ts`. Il crée l'identifiant de requête `x-request-id`, et il redirige les adresses de l'ancien site. Pour une adresse qui n'appartient pas au nouveau site, il demande à l'API (`/api/v1/redirects/resolve`) si elle a une nouvelle destination, puis répond 301 ou 302. Les réponses sont gardées cinq minutes en mémoire, absences comprises, et l'API a 1,5 seconde pour répondre : une API lente ne bloque pas le site. Les adresses du nouveau site (`/articles`, `/categories`...) ne déclenchent aucun appel, donc on ne peut pas créer de redirection depuis une adresse qui commence ainsi.
+
+## La lettre d'information
+
+Le formulaire du pied de page passe par une action serveur (`src/lib/newsletter.ts`). Le navigateur ne parle jamais à l'API : le serveur Next.js l'appelle avec l'adresse du visiteur et `BFF_SHARED_SECRET`, sinon la limite de l'API (cinq demandes par minute) compterait tous les visiteurs ensemble. La saisie est gardée après une erreur, parce que React vide le formulaire après chaque envoi. Les pages `/newsletter/confirmation` et `/newsletter/desinscription` lisent le jeton après le `#` de l'adresse, que le navigateur n'envoie jamais au serveur. Elles attendent un clic avant d'appeler l'API, car certains antivirus de messagerie ouvrent les liens tout seuls.
+
+## L'accessibilité
+
+Le site vise le niveau AA de WCAG 2.2. Les couleurs viennent du thème de `@ortm/ui`, dont les contrastes sont vérifiés par un test. Chaque page a un titre de niveau 1, des zones nommées, et un lien « Aller au contenu » qui donne le focus à la zone principale. Les messages des formulaires sont dans une zone `role="status"`, et les champs en erreur sont marqués `aria-invalid`. Les cases cliquables font au moins 44 pixels de haut. La mise en page tient sur un écran de 320 pixels sans défilement horizontal. Les tests de bout en bout le vérifient avec axe, sur ordinateur et à 320 pixels.
 
 `next.config.ts` ajoute des en-têtes de sécurité à toutes les réponses (`nosniff`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`). La politique de sécurité du contenu (CSP) viendra à l'étape 9. Il demande aussi à Next.js de compiler `@ortm/ui`, livrée en TypeScript. La sortie `standalone` n'est activée que dans l'image Docker (`NEXT_OUTPUT=standalone`) : sous Windows, ses liens symboliques demandent des droits d'administrateur, et Nx n'arrive pas à les mettre en cache.
 
-Les styles passent par Tailwind CSS 4. `postcss.config.mjs` branche Tailwind, et `src/app/global.css` importe Tailwind puis le thème commun de `@ortm/ui`.
+Les styles passent par Tailwind CSS 4. `postcss.config.mjs` branche Tailwind, et `src/app/global.css` importe Tailwind, le thème commun de `@ortm/ui`, l'animation du bandeau et la mise en forme du texte des articles (du HTML saisi dans le back-office, sur lequel on ne peut pas poser de classes).
 
 ## Les tests
 
-`pnpm nx test web` lance les tests Vitest avec React Testing Library. Ils affichent la page d'accueil avec une API simulée qui répond, puis qui est en panne, et vérifient que l'identifiant de requête est bien transmis. Ceux de `proxy.ts` vérifient l'identifiant et les adresses concernées. Les tests de bout en bout, dans un vrai navigateur, sont dans [`apps/web-e2e`](../web-e2e/README.md).
+`pnpm nx test web` lance les tests Vitest avec React Testing Library. Ils couvrent l'ordre du héros de l'accueil, la pause du bandeau au clavier, l'horloge (et l'absence d'heure côté serveur), la pagination, le pied de page, les filtres lus dans l'adresse, la route `/api/revalidate` (secret, contenus refusés), les redirections du proxy (mémoire, panne de l'API, destination hors du site refusée), les actions de la lettre d'information et le JSON-LD. Les tests de bout en bout, dans un vrai navigateur, sont dans [`apps/web-e2e`](../web-e2e/README.md).
 
 ## L'image Docker
 
-`Dockerfile` construit l'application avec `pnpm nx run web:build`, puis ne garde que le serveur autonome de Next.js. L'image finale tourne avec un utilisateur sans privilège, sur le port 3000. Dans `docker-compose.yml`, elle fait partie du profil `fronts` et répond sur http://localhost:3010.
+`Dockerfile` construit l'application avec `pnpm nx run web:build`, puis ne garde que le serveur autonome de Next.js. Il copie d'abord les `package.json` des bibliothèques dont le site dépend (`ui`, `api-client` et `domain`), pour profiter du cache de Docker. L'image finale tourne avec un utilisateur sans privilège, sur le port 3000. Dans `docker-compose.yml`, elle fait partie du profil `fronts` et répond sur http://localhost:3010. L'API du même fichier l'appelle par le réseau Docker (`http://web:3000/api/revalidate`).
 
 ## Le bloc `nx` de `package.json`
 
@@ -41,12 +80,12 @@ Le format JSON n'accepte pas les commentaires, alors les explications sont ici. 
 | `targets.dev`       | `next dev` sur le port 3000, après la compilation du client typé.                                                                                                |
 | `targets.start`     | `next start` sur le port 3000, en production.                                                                                                                    |
 
-Les `dependencies` sont Next.js, React et les deux bibliothèques du dépôt (`@ortm/ui` et `@ortm/api-client`). Next.js, React et React DOM sont aussi déclarés dans les `devDependencies` de la racine (voir le README de la racine). Les outils (Nx, Vitest, Testing Library) ont besoin de les trouver depuis la racine, et pnpm installe la même version aux deux endroits.
+Les `dependencies` sont Next.js, React et les trois bibliothèques du dépôt : `@ortm/ui`, `@ortm/api-client` et `@ortm/domain` (pour la liste des contenus que l'API peut rafraîchir et les règles de la lettre d'information). Next.js, React et React DOM sont aussi déclarés dans les `devDependencies` de la racine (voir le README de la racine). Les outils (Nx, Vitest, Testing Library) ont besoin de les trouver depuis la racine, et pnpm installe la même version aux deux endroits.
 
 ## Configuration TypeScript
 
 `tsconfig.json` ne vérifie rien lui-même. Il pointe seulement vers `tsconfig.app.json` et `tsconfig.spec.json`, comme dans les autres projets du dépôt. C'est le fichier que l'éditeur cherche : grâce à ces références, il trouve pour chaque fichier le bon projet. Avant, les tests étaient exclus de `tsconfig.json` et l'éditeur ne connaissait pas `tsconfig.spec.json` : il vérifiait les tests sans les types de Vitest et signalait `Cannot find name 'describe'`.
 
-`tsconfig.app.json` sert au code de l'application et à `next build`. `next.config.ts` le désigne avec `typescript.tsconfigPath`, sinon Next.js lirait `tsconfig.json`. Next.js impose certaines valeurs : `jsx: react-jsx`, `module: esnext`, `moduleResolution: bundler`, `esModuleInterop`, `resolveJsonModule` et `isolatedModules`. On ajoute les types du navigateur (`lib`), `noEmit` (Next.js compile lui-même, TypeScript ne fait que vérifier), le greffon `next` pour l'éditeur, et les références vers le `tsconfig.lib.json` de `packages/ui` et de `packages/api-client` (Nx les tient à jour avec `nx sync`). Les fichiers inclus sont `src`, `next.config.ts` et les types que Next.js génère dans `.next/types` et `next-env.d.ts`. Ces deux derniers n'existent qu'après un `next build` ou un `next dev`, et la vérification des types marche sans eux. Un seul fichier généré est exclu : `.next/dev/types/validator.ts`, écrit par `next dev`. Next.js 16.5 y importe des types pour les route handlers dès que l'application a un fichier comme `icon.svg`, sans jamais s'en servir, et notre règle `noUnusedLocals` refusait alors toute vérification après un `next dev`. `next build` vérifie quand même les routes avec son propre fichier, `.next/types/validator.ts`. Next.js rajoute à chaque lancement les dossiers qu'il veut dans `include`, mais il ne touche pas à `exclude`.
+`tsconfig.app.json` sert au code de l'application et à `next build`. `next.config.ts` le désigne avec `typescript.tsconfigPath`, sinon Next.js lirait `tsconfig.json`. Next.js impose certaines valeurs : `jsx: react-jsx`, `module: esnext`, `moduleResolution: bundler`, `esModuleInterop`, `resolveJsonModule` et `isolatedModules`. On ajoute les types du navigateur (`lib`), `noEmit` (Next.js compile lui-même, TypeScript ne fait que vérifier), le greffon `next` pour l'éditeur, et les références vers le `tsconfig.lib.json` de `packages/ui`, `packages/domain` et `packages/api-client` (Nx les tient à jour avec `nx sync`). Les fichiers inclus sont `src`, `next.config.ts` et les types que Next.js génère dans `.next/types` et `next-env.d.ts`. Ces deux derniers n'existent qu'après un `next build` ou un `next dev`, et la vérification des types marche sans eux. Un seul fichier généré est exclu : `.next/dev/types/validator.ts`, écrit par `next dev`. Next.js 16.5 y importe des types pour les route handlers dès que l'application a un fichier comme `icon.svg`, sans jamais s'en servir, et notre règle `noUnusedLocals` refusait alors toute vérification après un `next dev`. `next build` vérifie quand même les routes avec son propre fichier, `.next/types/validator.ts`. Next.js rajoute à chaque lancement les dossiers qu'il veut dans `include`, mais il ne touche pas à `exclude`.
 
 `tsconfig.spec.json` sert aux tests. Il ajoute les types globaux de Vitest et couvre tous les fichiers de `src`, `next.config.ts`, `vitest.config.mts` et `vitest.setup.ts`.

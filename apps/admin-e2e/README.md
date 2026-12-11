@@ -11,7 +11,7 @@ Nx compile d'abord le back-office et l'API. Playwright démarre ensuite quatre s
 
 ## Projet « socle » : la fausse API
 
-`src/socle.spec.ts` utilise une fausse API (`tools/fake-api.mjs`, port 3191) et l'application compilée (`next start`, port 3101). La fausse API répond à `/api/v1/health/ready` comme la vraie, et les tests peuvent lui demander de simuler une panne. Ces tests vérifient la page de connexion, l'état de l'API, le renvoi vers la connexion sans session, l'identifiant de requête et les trois protections contre l'indexation. Ils n'ont pas besoin de base de données.
+`src/socle.spec.ts` utilise une fausse API (`tools/fake-api.mjs`, port 3191) et l'application compilée (`next start`, port 3101). La fausse API répond à `/api/v1/health/ready` comme la vraie, et les tests peuvent lui demander de simuler une panne. C'est la même que celle du site public, qui y ajoute GraphQL et les routes du portail (voir le README de `apps/web-e2e`) : le back-office ne s'en sert pas. Ces tests vérifient la page de connexion, l'état de l'API, le renvoi vers la connexion sans session, l'identifiant de requête et les trois protections contre l'indexation. Ils n'ont pas besoin de base de données.
 
 ## Projet « parcours » : la vraie API
 

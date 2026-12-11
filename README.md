@@ -2,7 +2,7 @@
 
 Ce dépôt contient la nouvelle plateforme numérique de l'Office de Radio et Télévision du Mali (ORTM). L'idée n'est pas de refaire un simple site d'actualités : la plateforme gère aussi la rédaction (relecture, publication), les directs YouTube et leurs replays, et les publications officielles comme les communiqués du Conseil des ministres.
 
-Le **back-end est terminé** : une API NestJS qui répond en REST et en GraphQL, avec sa base PostgreSQL. Les deux fronts en Next.js 16 existent aussi. Le back-office permet déjà tout le circuit d'un article : connexion, écrans obligatoires du compte, rédaction, relecture et publication (voir [son README](apps/admin/README.md)). Le site public n'a encore qu'une page d'accueil qui vérifie que l'API répond. Ses vraies pages arrivent dans les étapes suivantes (voir [la feuille de route](docs/FEUILLE-DE-ROUTE.md)).
+Le **back-end est terminé** : une API NestJS qui répond en REST et en GraphQL, avec sa base PostgreSQL. Les deux fronts en Next.js 16 existent aussi. Le back-office permet déjà tout le circuit d'un article : connexion, écrans obligatoires du compte, rédaction, relecture et publication (voir [son README](apps/admin/README.md)). Le site public a son accueil (directs, journaux du jour, articles à la une), ses listes d'articles avec filtres, ses pages d'articles, de rubriques, de régions et de communiqués. Ses pages sont mises en cache et se rafraîchissent dès que l'API annonce une publication (voir [son README](apps/web/README.md)). Les pages des directs, des journaux et des émissions arrivent à l'étape suivante (voir [la feuille de route](docs/FEUILLE-DE-ROUTE.md)).
 
 Le projet est un monorepo Nx. On utilise **uniquement pnpm**.
 
@@ -24,7 +24,7 @@ pnpm dev:admin        # back-office sur http://localhost:3001 (dans un autre ter
 
 Le mot de passe du Super-Admin est la valeur `SEED_ADMIN_PASSWORD` du fichier `.env`. Il faudra le changer à la première connexion.
 
-Les deux fronts appellent l'API depuis leur serveur, à l'adresse `API_URL` du fichier `.env` (`http://localhost:3333` par défaut). Le navigateur ne parle jamais directement à l'API.
+Les deux fronts appellent l'API depuis leur serveur, à l'adresse `API_URL` du fichier `.env` (`http://localhost:3333` par défaut). Le navigateur ne parle jamais directement à l'API, sauf pour télécharger une pièce jointe ou afficher une image (`PUBLIC_API_URL`). Après chaque publication, l'API prévient le site par `POST /api/revalidate`, avec le secret `REVALIDATE_SECRET` que les deux partagent. Un fichier `.env` créé avant l'étape 4 n'a pas ce secret : ajoutez une ligne `REVALIDATE_SECRET=` avec au moins 32 caractères aléatoires, sinon le site se rafraîchit seulement toutes les cinq minutes.
 
 Si vous préférez Docker, `pnpm docker:up` lance la base, les migrations et l'API dans des conteneurs, sur les ports 5434 et 3334. `pnpm docker:fronts` ajoute le site et le back-office (profil `fronts`), sur les ports 3010 et 3011. `pnpm docker:down` arrête tout.
 
@@ -168,7 +168,7 @@ Il active `json.schemaDownload.enable` pour ce projet. L'éditeur télécharge a
 
 ### Les `package.json`
 
-Ils n'ont jamais eu de commentaires. Les scripts de la racine sont décrits dans « Lancer le projet en local » et « Vérifier son travail ». Next.js, React et React DOM sont déclarés deux fois. Chaque front les met dans ses `dependencies`, parce qu'il en a besoin pour tourner. La racine les met dans ses `devDependencies`, parce que les outils lancés depuis la racine (Vitest, Testing Library, le greffon Nx de Next.js) doivent les trouver. pnpm installe la même version aux deux endroits. Il ne faut pas les mettre dans les `dependencies` de la racine : `pnpm deploy` les ajouterait à l'image Docker de l'API, qui passerait de 970 Mo à 1,5 Go. Le bloc `nx` de chaque projet est expliqué dans son README.
+Ils n'ont jamais eu de commentaires. Les scripts de la racine sont décrits dans « Lancer le projet en local » et « Vérifier son travail ». Next.js, React et React DOM sont déclarés deux fois. Chaque front les met dans ses `dependencies`, parce qu'il en a besoin pour tourner. La racine les met dans ses `devDependencies`, parce que les outils lancés depuis la racine (Vitest, Testing Library, le greffon Nx de Next.js) doivent les trouver. pnpm installe la même version aux deux endroits. La racine déclare aussi `@axe-core/playwright`, qui passe les pages du site dans axe pendant les tests de bout en bout, et `graphql`, avec lequel la fausse API de ces tests (`tools/fake-api.mjs`) exécute les requêtes du site sur le contrat de l'API. Il ne faut pas mettre Next.js et React dans les `dependencies` de la racine : `pnpm deploy` les ajouterait à l'image Docker de l'API, qui passerait de 970 Mo à 1,5 Go. Le bloc `nx` de chaque projet est expliqué dans son README.
 
 ## Documentation
 

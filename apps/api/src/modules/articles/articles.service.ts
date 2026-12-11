@@ -33,6 +33,7 @@ import { pageArgs, toPage } from '../../common/pagination.js';
 // Services techniques.
 import { AuditService } from '../../infra/audit.service.js';
 import { PrismaService } from '../../infra/prisma.service.js';
+import { RevalidationService } from '../../infra/revalidation.service.js';
 // Services métier.
 import { MediaService } from '../media/media.service.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -76,6 +77,14 @@ const ADMIN_SORTS: Record<AdminArticleQuery['sort'], Prisma.ArticleOrderByWithRe
   titre: [{ title: 'asc' }, { id: 'asc' }],
 };
 
+// Actions qui font apparaître ou disparaître un article du site public : après chacune, on
+// demande au site de rafraîchir ses pages.
+const PUBLIC_ACTIONS: ReadonlySet<ArticleTransitionInput['action']> = new Set([
+  'PUBLIER',
+  'DEPUBLIER',
+  'ARCHIVER',
+]);
+
 // Nombre maximal de résultats d'une recherche textuelle.
 const SEARCH_LIMIT = 500;
 
@@ -94,6 +103,7 @@ export class ArticlesService {
     private readonly audit: AuditService,
     private readonly media: MediaService,
     private readonly settings: SettingsService,
+    private readonly revalidation: RevalidationService,
   ) {}
 
   // Représentations
@@ -642,6 +652,8 @@ export class ArticlesService {
         tx,
       );
     });
+    // Le site public change : on lui demande de rafraîchir ses pages d'articles.
+    if (PUBLIC_ACTIONS.has(input.action)) this.revalidation.notify(['articles']);
     // Article à jour.
     return this.getAdmin(actor, id);
   }
@@ -750,6 +762,8 @@ export class ArticlesService {
         tx,
       );
     });
+    // Le bandeau « À LA UNE » du site change.
+    this.revalidation.notify(['articles']);
     // Article à jour.
     return this.getAdmin(actor, id);
   }
@@ -771,12 +785,14 @@ export class ArticlesService {
         tx,
       );
     });
+    // Un article supprimé disparaît aussi du site, s'il y était.
+    this.revalidation.notify(['articles']);
   }
 
   // Publie les articles planifiés arrivés à échéance. Idempotent et sûr avec plusieurs instances.
   async publishDue(now = new Date()): Promise<number> {
     // Une seule transaction : publication et trace sont indissociables.
-    return this.prisma.transaction(async (tx) => {
+    const count = await this.prisma.transaction(async (tx) => {
       // La condition sur le statut garantit qu'un article n'est publié qu'une fois.
       const rows = await tx.$queryRaw<{ id: string }[]>`
         UPDATE articles
@@ -802,5 +818,9 @@ export class ArticlesService {
       // Nombre d'articles publiés.
       return rows.length;
     });
+    // Au moins un article vient d'apparaître : le site rafraîchit ses pages.
+    if (count > 0) this.revalidation.notify(['articles']);
+    // Nombre d'articles publiés.
+    return count;
   }
 }

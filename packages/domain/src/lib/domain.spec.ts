@@ -27,6 +27,7 @@ import {
   paginationSchema,
   redirectSchema,
   settingsUpdateSchema,
+  siteRevalidationSchema,
 } from './schemas.js';
 // Fonctions testées : texte.
 import { editorialDay, formatPublicationDate, parseYouTubeId, slugify } from './text.js';
@@ -286,6 +287,20 @@ describe('schémas Zod', () => {
   it('refuse un paramètre inconnu', () => {
     // Clé non prévue.
     expect(settingsUpdateSchema.safeParse({ 'source.code': 'x' }).success).toBe(false);
+  });
+
+  // Rafraîchissement du site : seuls les contenus connus passent.
+  it('n’accepte qu’une liste de contenus connus pour rafraîchir le site', () => {
+    // Demande normale, envoyée par l'API après une publication.
+    expect(siteRevalidationSchema.parse({ contents: ['articles'] })).toEqual({
+      contents: ['articles'],
+    });
+    // Liste vide, contenu inconnu ou champ en trop : refusés.
+    expect(siteRevalidationSchema.safeParse({ contents: [] }).success).toBe(false);
+    expect(siteRevalidationSchema.safeParse({ contents: ['tout'] }).success).toBe(false);
+    expect(siteRevalidationSchema.safeParse({ contents: ['articles'], path: '/' }).success).toBe(
+      false,
+    );
   });
 });
 

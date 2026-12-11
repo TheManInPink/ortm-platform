@@ -70,6 +70,8 @@ Dans apps/admin, réalise le parcours de rédaction complet en utilisant l'API e
 
 ## Étape 4. Site public : accueil et articles
 
+**Faite dans la PR #14.** Le site public a sa mise en page commune (logo des réglages, horloge du navigateur, bandeau « À LA UNE » avec pause, bloc des communiqués, pied de page avec lettre d'information), l'accueil, les listes et les pages d'articles, de rubriques, de régions et de communiqués. Les pages sont en ISR et l'API appelle `/api/revalidate` après chaque publication. Le référencement (métadonnées, JSON-LD, plan du site, robots.txt, redirections 301) et l'accessibilité (axe dans Playwright, sur ordinateur et à 320 pixels) sont vérifiés par les tests. Le prompt reste ici pour garder la trace de ce qui a été demandé.
+
 ```text
 Dans apps/web, construis le portail public en lecture seule (sans compte).
 1. Mise en page commune : en-tête avec logo venant de /settings, horloge en temps réel rendue
@@ -105,6 +107,8 @@ Dans apps/web et apps/admin, ajoute l'audiovisuel.
 ```
 
 ## Étape 6. Institution et réglages
+
+Une partie est déjà faite à l'étape 4, parce que la mise en page commune en avait besoin : la page des communiqués avec ses filtres jour, mois et année, l'inscription à la lettre d'information et les pages de confirmation et de désinscription. Il reste les autres pages de la Direction et tout le back-office.
 
 ```text
 Dans apps/web et apps/admin, ajoute les communiqués (filtres jour, mois, année), la Direction

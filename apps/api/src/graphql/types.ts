@@ -122,6 +122,8 @@ export class ArticleSummaryType {
   @Field(() => GraphQLISODateTime, { nullable: true }) publishedAt!: Date | null;
   // Date affichable.
   @Field(() => String, { nullable: true }) publishedLabel!: string | null;
+  // Dernière modification, pour le plan du site et les moteurs de recherche.
+  @Field(() => GraphQLISODateTime) updatedAt!: Date;
   // À la une.
   @Field(() => Boolean) isFeatured!: boolean;
 }

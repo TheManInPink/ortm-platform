@@ -25,6 +25,7 @@ import { pageArgs, toPage } from '../../common/pagination.js';
 // Services techniques.
 import { AuditService } from '../../infra/audit.service.js';
 import { PrismaService } from '../../infra/prisma.service.js';
+import { RevalidationService } from '../../infra/revalidation.service.js';
 // Médias.
 import { MediaService } from '../media/media.service.js';
 
@@ -44,6 +45,7 @@ export class InstitutionService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly media: MediaService,
+    private readonly revalidation: RevalidationService,
   ) {}
 
   // Vérifie qu'un fichier joint est un document existant.
@@ -226,6 +228,8 @@ export class InstitutionService {
       entityId: row.id,
       details: { statut: input.status },
     });
+    // Le bloc « Communiqué du Conseil des ministres » du site change.
+    this.revalidation.notify(['communiques']);
     // Forme renvoyée au client.
     return this.toCommunique(row);
   }

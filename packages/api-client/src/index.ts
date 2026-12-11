@@ -11,6 +11,11 @@ import type { components, paths } from './generated/openapi.js';
 export type { components, paths };
 // Types GraphQL générés par GraphQL Code Generator, regroupés sous « Gql ».
 export type * as Gql from './generated/graphql.js';
+// Requêtes du site public (src/operations/site.graphql) : documents typés (HomeDocument...),
+// types de leurs réponses (HomeQuery...) et de leurs variables.
+export * from './generated/operations.js';
+// Envoi d'une requête GraphQL typée.
+export * from './graphql.js';
 
 // Valeur de tri permise par une route REST qui accepte « sort ».
 type SortOf<P extends keyof paths> = paths[P] extends {
