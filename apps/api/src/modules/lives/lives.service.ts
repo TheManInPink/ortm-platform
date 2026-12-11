@@ -29,6 +29,7 @@ import { pageArgs, toPage } from '../../common/pagination.js';
 // Services techniques.
 import { AuditService } from '../../infra/audit.service.js';
 import { PrismaService } from '../../infra/prisma.service.js';
+import { RevalidationService } from '../../infra/revalidation.service.js';
 // Médias.
 import { MediaService } from '../media/media.service.js';
 // Fournisseur.
@@ -58,6 +59,7 @@ export class LivesService {
     private readonly audit: AuditService,
     private readonly media: MediaService,
     @Inject(LIVE_PROVIDER) private readonly provider: LiveProvider,
+    private readonly revalidation: RevalidationService,
   ) {}
 
   // Représentation publique : aucun identifiant de flux ni clé.
@@ -326,7 +328,7 @@ export class LivesService {
     actorId?: string | null,
   ): Promise<boolean> {
     // Transaction unique : statut et trace.
-    return this.prisma.transaction(async (tx) => {
+    const moved = await this.prisma.transaction(async (tx) => {
       // Le statut de départ doit être inchangé.
       const { count } = await tx.liveEvent.updateMany({
         where: { id: row.id, status: row.status },
@@ -348,6 +350,11 @@ export class LivesService {
       // Changement effectué.
       return true;
     });
+    // Un direct commence ou s'arrête : le héros de l'accueil du site change.
+    if (moved && (to === 'EN_DIRECT' || row.status === 'EN_DIRECT'))
+      this.revalidation.notify(['accueil']);
+    // Le statut a-t-il changé ?
+    return moved;
   }
 
   // Recharge un direct.

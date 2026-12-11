@@ -17,6 +17,7 @@ type AdminArticle {
   slug: String!
   status: EditorialStatus!
   title: String!
+  updatedAt: DateTime!
   version: Int!
 }
 
@@ -42,6 +43,7 @@ type Article {
   related: [ArticleSummary!]!
   slug: String!
   title: String!
+  updatedAt: DateTime!
 }
 
 type ArticlePage {
@@ -73,6 +75,7 @@ type ArticleSummary {
   region: NamedRef
   slug: String!
   title: String!
+  updatedAt: DateTime!
 }
 
 type Category {

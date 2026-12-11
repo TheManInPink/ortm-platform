@@ -439,6 +439,23 @@ export const auditQuerySchema = paginationSchema.extend({
   entityType: z.string().trim().max(60).optional(),
   entityId: z.string().trim().max(60).optional(),
 });
+// Contenus du site public qu'on peut faire rafraîchir après un changement. Chaque nom est aussi
+// une étiquette de cache du site (apps/web) : l'API dit ce qui a changé, et le site sait
+// lui-même quelles pages en dépendent.
+export const SITE_CONTENTS = [
+  'articles',
+  'accueil',
+  'communiques',
+  'reglages',
+  'referentiels',
+] as const;
+// Demande de rafraîchissement envoyée par l'API au site (route /api/revalidate du site).
+export const siteRevalidationSchema = z
+  .object({
+    // Au moins un contenu, chacun pris dans la liste fermée ci-dessus.
+    contents: z.array(z.enum(SITE_CONTENTS)).min(1).max(SITE_CONTENTS.length),
+  })
+  .strict();
 
 // Types déduits des schémas
 
@@ -492,3 +509,7 @@ export type DocumentQuery = z.output<typeof documentQuerySchema>;
 export type SettingsUpdate = z.output<typeof settingsUpdateSchema>;
 // Audit.
 export type AuditQuery = z.output<typeof auditQuerySchema>;
+// Contenu du site public.
+export type SiteContent = (typeof SITE_CONTENTS)[number];
+// Demande de rafraîchissement du site.
+export type SiteRevalidation = z.output<typeof siteRevalidationSchema>;

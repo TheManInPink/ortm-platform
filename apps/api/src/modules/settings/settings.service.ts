@@ -11,6 +11,7 @@ import { ENV, type Env } from '../../config/env.js';
 // Services techniques.
 import { AuditService } from '../../infra/audit.service.js';
 import { PrismaService } from '../../infra/prisma.service.js';
+import { RevalidationService } from '../../infra/revalidation.service.js';
 
 // Clés visibles publiquement ; toute nouvelle clé est privée par défaut.
 const PUBLIC_KEYS = [
@@ -33,6 +34,7 @@ export class SettingsService {
     @Inject(ENV) private readonly env: Env,
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly revalidation: RevalidationService,
   ) {}
 
   // Tous les paramètres.
@@ -116,6 +118,8 @@ export class SettingsService {
         tx,
       );
     });
+    // L'en-tête et le pied de page du site (logo, coordonnées, réseaux) changent.
+    this.revalidation.notify(['reglages']);
     // Paramètres à jour.
     return this.all();
   }

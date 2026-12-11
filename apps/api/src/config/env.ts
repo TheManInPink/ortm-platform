@@ -44,6 +44,16 @@ const envSchema = z
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
     // Secret partagé avec le BFF Next.js pour transmettre l'adresse IP réelle du visiteur.
     BFF_SHARED_SECRET: optional,
+    // Secret partagé avec le site public : l'API le présente quand elle demande au site de
+    // rafraîchir ses pages après une publication. Sans lui, aucune demande n'est envoyée et
+    // le site se met à jour tout seul, au bout de quelques minutes.
+    REVALIDATE_SECRET: optional.pipe(
+      z.string().min(32, 'REVALIDATE_SECRET doit compter au moins 32 caractères').optional(),
+    ),
+    // Adresse de la route de rafraîchissement du site, vue depuis l'API. Par défaut, celle du
+    // site public (PUBLIC_WEB_URL/api/revalidate). On la change quand l'API joint le site par
+    // une adresse interne, par exemple http://web:3000 dans Docker Compose.
+    REVALIDATE_URL: optional.pipe(z.url().optional()),
     // Identifiants HTTP Basic qui protègent Swagger et GraphiQL quand ils sont ouverts en ligne.
     DOCS_USER: optional,
     DOCS_PASSWORD: optional,
