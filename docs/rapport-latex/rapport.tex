@@ -247,6 +247,54 @@ l'activation de la double authentification pour les administrateurs, avec un QR 
 codes de secours montrés une seule fois.
 
 % ---------------------------------------------------------------------------------------
+\subsection{Le site public}
+Le site public est le portail que voient les visiteurs, en lecture seule. Il montre l'accueil
+(d'abord les directs, puis les journaux du jour, puis les articles à la une), la liste des
+articles avec ses filtres, la page de chaque article, les rubriques, les régions et les
+communiqués du Conseil des ministres. Les filtres et le numéro de page sont dans l'adresse : on
+peut partager une recherche ou revenir en arrière sans rien perdre.
+
+Les données passent par GraphQL. Les requêtes du site sont écrites dans le client partagé, et un
+générateur en tire le type exact de chaque résultat : si l'API retire un champ dont le site a
+besoin, la compilation échoue. Les pages sont rendues en ISR~\cite{next} : Next.js construit une
+page une fois, la garde en cache, puis la reconstruit. Quand la rédaction publie un article,
+l'API appelle une route du site protégée par un secret, qui invalide les pages concernées. La
+publication ne dépend jamais de cet appel : si le site ne répond pas, le cache se renouvelle
+de lui-même après quelques minutes (figure~\ref{fig:revalidation}).
+
+\begin{figure}[H]
+\centering
+% Chemin d'une publication jusqu'au site public.
+\begin{tabular}{|l|l|}
+  \hline
+  \textbf{Étape} & \textbf{Ce qui se passe} \\ \hline
+  1. Publication & l'éditeur publie l'article dans le back-office \\ \hline
+  2. Appel & l'API envoie \texttt{POST /api/revalidate} avec le secret partagé \\ \hline
+  3. Invalidation & le site marque les pages « articles » comme périmées \\ \hline
+  4. Visite suivante & la page est reconstruite avec l'article publié \\ \hline
+  Secours & sans appel, la page se renouvelle après cinq minutes au plus \\ \hline
+\end{tabular}
+\caption{Rafraîchissement du site après une publication}
+\label{fig:revalidation}
+\end{figure}
+
+L'en-tête porte une horloge calculée dans le navigateur, avec le fuseau de l'appareil : une page
+en cache afficherait sinon l'heure de sa construction. Le bandeau « À LA UNE » fait défiler les
+titres prioritaires, mais un bouton l'arrête, le focus clavier aussi, et il reste immobile quand
+le système demande moins d'animations. C'est une exigence des WCAG~\cite{wcag} pour tout contenu
+qui bouge seul.
+
+Pour le référencement, chaque page a son titre, sa description et son adresse canonique. Les
+articles ont des données structurées \texttt{NewsArticle}, que les moteurs utilisent pour leurs
+pages d'actualités. Le plan du site liste tous les articles publiés. Les adresses de l'ancien site
+sont redirigées vers les nouvelles pages avec un code 301, d'après une table gérée dans le
+back-office. Le site ne s'ouvre aux moteurs qu'en production.
+
+Le site vise le niveau AA des WCAG 2.2. Chaque type de page est contrôlé par axe~\cite{axe}
+pendant les tests Playwright, sur un ordinateur et sur un téléphone de 320 pixels de large, et le
+moindre défaut fait échouer la CI.
+
+% ---------------------------------------------------------------------------------------
 \section{Sécurité}
 On s'est appuyé sur le classement de l'OWASP~\cite{owasp}, en particulier sur le contrôle d'accès,
 qui est le premier risque de la liste.
@@ -278,9 +326,13 @@ absentes et les tentatives d'accès non autorisé.
 Les fronts sont testés de deux manières. Avec Vitest et React Testing Library, les composants et
 les pages sont affichés sans serveur, avec une API simulée qui répond ou qui est en panne. Avec
 Playwright~\cite{playwright}, chaque front est compilé puis ouvert dans un vrai navigateur. Ces
-tests utilisent une petite fausse API, qui peut simuler une panne et qui garde le dernier
-identifiant de requête reçu. On vérifie ainsi que l'identifiant créé par le front arrive bien à
-l'API.
+tests utilisent une fausse API, qui peut simuler une panne et qui garde le dernier identifiant de
+requête reçu. On vérifie ainsi que l'identifiant créé par le front arrive bien à l'API. Pour le
+site public, cette fausse API exécute les vraies requêtes GraphQL sur le contrat de l'API, avec
+des données de démonstration. Elle peut aussi changer le titre d'un article : un test vérifie
+que le site garde l'ancienne page en cache, puis montre le nouveau titre dès que la route de
+rafraîchissement est appelée. Ces tests ont trouvé de vrais défauts, par exemple un formulaire
+qui perdait l'adresse saisie après une erreur.
 
 Le back-office a en plus un parcours Playwright sur la vraie API et une vraie base. Il suit une
 journaliste, un éditeur et une administratrice, du mot de passe provisoire à la publication, en
@@ -293,10 +345,10 @@ maintenant désactivés jusque-là.
 \begin{tabular}{|l|r|l|}
   \hline
   \textbf{Type de test} & \textbf{Nombre} & \textbf{Résultat} \\ \hline
-  Tests unitaires du back-end (domaine, API, client) & 55 & Réussis \\ \hline
-  Tests unitaires des fronts (composants, site, back-office) & 130 & Réussis \\ \hline
-  Tests de bout en bout de l'API & 82 & Réussis \\ \hline
-  Tests Playwright des fronts & 21 & Réussis \\ \hline
+  Tests unitaires du back-end (domaine, API, client) & 68 & Réussis \\ \hline
+  Tests unitaires des fronts (composants, site, back-office) & 184 & Réussis \\ \hline
+  Tests de bout en bout de l'API & 86 & Réussis \\ \hline
+  Tests Playwright des fronts (dont axe à 320 pixels) & 75 & Réussis \\ \hline
   Requêtes Postman & 38 & Réussies \\ \hline
 \end{tabular}
 \end{center}
@@ -326,9 +378,9 @@ pull request. En ligne, les deux fronts seront déployés sur Vercel.
 L'adaptateur YouTube a été testé avec des réponses simulées. Un essai réel est prévu avec un compte
 personnel, puis avec celui de l'ORTM. La mise en ligne sur Render reste à faire.
 
-Le back-office a son parcours de rédaction, mais le site public n'a encore qu'une page
-d'accueil. La suite du projet construit le portail public, puis les autres écrans du
-back-office (directs, journaux, comptes). Les deux applications restent séparées, pour que le
+Le back-office a son parcours de rédaction, et le site public a son accueil, ses articles et
+ses communiqués. La suite du projet ajoute l'audiovisuel (journaux, émissions, radios, pages des
+directs), puis les autres écrans du back-office (régie des directs, réglages, comptes). Les deux applications restent séparées, pour que le
 code de l'administration ne soit jamais envoyé aux visiteurs.
 
 % ---------------------------------------------------------------------------------------
