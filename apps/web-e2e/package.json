@@ -25,6 +25,7 @@
           "default",
           "^production",
           "{workspaceRoot}/tools/fake-api.mjs",
+          "{workspaceRoot}/apps/api/contract/schema.graphql",
           {
             "externalDependencies": [
               "@playwright/test"

@@ -60,6 +60,10 @@ services:
         sync: false
       - key: BFF_SHARED_SECRET
         generateValue: true
+      # Secret de la route /api/revalidate du site (au moins 32 caractères), à saisir aussi dans
+      # les variables du site sur Vercel. L'API appelle PUBLIC_WEB_URL/api/revalidate.
+      - key: REVALIDATE_SECRET
+        sync: false
       # Adresse du service, par exemple https://ortm-api.onrender.com
       - key: PUBLIC_API_URL
         sync: false

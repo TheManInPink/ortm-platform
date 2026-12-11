@@ -18,6 +18,9 @@ const baseURL = 'http://127.0.0.1:3100';
 // processus de Playwright héritent (voir src/support/fake-api.ts).
 const fakeApiUrl = 'http://127.0.0.1:3190';
 process.env['FAKE_API_URL'] = fakeApiUrl;
+// Secret de la route /api/revalidate, connu du serveur Next.js et des tests (même mécanisme).
+const revalidateSecret = 'secret-des-tests-e2e-du-site-public-0123456789';
+process.env['REVALIDATE_SECRET'] = revalidateSecret;
 // Racine du dépôt.
 const root = join(import.meta.dirname, '..', '..');
 
@@ -50,13 +53,33 @@ export default defineConfig({
       command: 'pnpm exec next start --port 3100 --hostname 127.0.0.1',
       cwd: join(root, 'apps', 'web'),
       url: baseURL,
-      // Mode production, et adresse de la fausse API pour le serveur Next.js.
-      env: { NODE_ENV: 'production', API_URL: fakeApiUrl },
+      // Mode production, adresses de la fausse API (serveur et navigateur), adresse publique du
+      // site, secrets de rafraîchissement et de transmission de l'adresse du visiteur.
+      // APP_ENV est fixé ici : Nx charge le fichier .env du poste (APP_ENV=development), et le
+      // site fermerait alors robots.txt, alors qu'en CI il n'y a pas de .env.
+      env: {
+        NODE_ENV: 'production',
+        APP_ENV: 'production',
+        API_URL: fakeApiUrl,
+        PUBLIC_API_URL: fakeApiUrl,
+        PUBLIC_WEB_URL: baseURL,
+        REVALIDATE_SECRET: revalidateSecret,
+        BFF_SHARED_SECRET: 'secret-partage-des-tests-e2e',
+      },
       reuseExistingServer: !isCI,
       // Le premier démarrage peut être lent sur une machine chargée.
       timeout: 120_000,
     },
   ],
-  // Un seul navigateur pour l'instant. Les écrans mobiles viendront avec le portail (étape 4).
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    // Ordinateur : tous les parcours.
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: /mobile\.spec\.ts/ },
+    // Petit téléphone de 320 pixels de large (le minimum de WCAG 1.4.10, « Redistribution ») :
+    // vérifications d'accessibilité et absence de défilement horizontal.
+    {
+      name: 'mobile-320',
+      use: { ...devices['Pixel 7'], viewport: { width: 320, height: 720 } },
+      testMatch: /(accessibilite|mobile)\.spec\.ts/,
+    },
+  ],
 });

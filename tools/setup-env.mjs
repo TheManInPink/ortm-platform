@@ -96,8 +96,12 @@ const lines = [
   'YOUTUBE_PRIVACY=unlisted',
   // Mot de passe de la base Docker (docker-compose.yml).
   `POSTGRES_PASSWORD=${dbPassword}`,
-  // Secret partagé avec le BFF du back-office (même valeur pour l'API et pour Next.js).
+  // Secret partagé avec les serveurs Next.js (même valeur pour l'API et pour Next.js).
   `BFF_SHARED_SECRET=${token(32)}`,
+  // Secret de rafraîchissement du site public (même valeur pour l'API et pour le site).
+  `REVALIDATE_SECRET=${token(32)}`,
+  // Adresse par défaut : http://localhost:3000/api/revalidate.
+  'REVALIDATE_URL=',
   // Facultative en local, obligatoire en production.
   'MFA_REQUIRED=false',
   // Limitation de débit active.

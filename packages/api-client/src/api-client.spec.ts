@@ -2,7 +2,18 @@
 // les lignes marquées @ts-expect-error doivent rester des erreurs de type.
 
 // Élément testé.
-import { checkApiHealth, createApiClient, type Gql, type Sorts } from './index.js';
+import {
+  ApiRequestError,
+  ArticleDocument,
+  ArticlesDocument,
+  CategoriesDocument,
+  checkApiHealth,
+  createApiClient,
+  operationName,
+  requestGraphql,
+  type Gql,
+  type Sorts,
+} from './index.js';
 
 // Construit un client dont les appels réseau sont simulés.
 function clientWithFakeFetch(body: unknown, status = 200) {
@@ -170,5 +181,118 @@ describe('checkApiHealth', () => {
     });
     // Aucune exception : juste l'état « unavailable ».
     expect(await checkApiHealth(client)).toBe('unavailable');
+  });
+});
+
+// Requêtes GraphQL du site public.
+describe('requestGraphql', () => {
+  // Faux fetch GraphQL : mémorise l'appel et renvoie le corps donné.
+  function graphqlFetch(body: unknown, status = 200) {
+    // Appels reçus (adresse et options).
+    const calls: { url: string; init: RequestInit }[] = [];
+    // Faux fetch.
+    const fakeFetch = (async (url: string, init: RequestInit) => {
+      // On garde l'appel.
+      calls.push({ url, init });
+      // Réponse simulée.
+      return new Response(JSON.stringify(body), { status });
+    }) as unknown as typeof fetch;
+    // Les deux, pour le test.
+    return { fakeFetch, calls };
+  }
+
+  // Cas normal.
+  it('envoie la requête, ses variables et son nom, puis renvoie des données typées', async () => {
+    // L'API renvoie un article.
+    const { fakeFetch, calls } = graphqlFetch({
+      data: { article: { slug: 'festival', title: 'Festival sur le Niger' } },
+    });
+    // Appel avec la variable obligatoire.
+    const data = await requestGraphql(ArticleDocument, {
+      baseUrl: 'http://api.test',
+      variables: { slug: 'festival' },
+      fetch: fakeFetch,
+      // Option propre à l'appelant, transmise telle quelle à fetch.
+      init: { headers: { 'x-test': 'oui' } },
+    });
+    // Données renvoyées.
+    expect(data.article.title).toBe('Festival sur le Niger');
+    // Adresse, méthode et corps.
+    const [call] = calls;
+    expect(call?.url).toBe('http://api.test/graphql');
+    expect(call?.init.method).toBe('POST');
+    const sent = JSON.parse(String(call?.init.body)) as Record<string, unknown>;
+    expect(sent['operationName']).toBe('Article');
+    expect(sent['variables']).toEqual({ slug: 'festival' });
+    expect(String(sent['query'])).toContain('query Article($slug: String!)');
+    // En-têtes : JSON, plus ceux de l'appelant.
+    const headers = new Headers(call?.init.headers);
+    expect(headers.get('content-type')).toBe('application/json');
+    expect(headers.get('x-test')).toBe('oui');
+  });
+
+  // Erreur métier : article absent.
+  it('lève une ApiRequestError avec le code et le statut donnés par l’API', async () => {
+    // Réponse de l'API pour un article inconnu.
+    const { fakeFetch } = graphqlFetch({
+      data: null,
+      errors: [
+        { message: 'Article introuvable', extensions: { code: 'INTROUVABLE', status: 404 } },
+      ],
+    });
+    // L'appel échoue avec le code de l'API.
+    await expect(
+      requestGraphql(ArticleDocument, {
+        baseUrl: 'http://api.test',
+        variables: { slug: 'absent' },
+        fetch: fakeFetch,
+      }),
+    ).rejects.toMatchObject({ name: 'ApiRequestError', code: 'INTROUVABLE', status: 404 });
+  });
+
+  // Panne réseau.
+  it('lève API_INJOIGNABLE quand le serveur ne répond pas', async () => {
+    // Faux fetch qui échoue comme un serveur éteint.
+    const failing = (async () => {
+      throw new TypeError('fetch failed');
+    }) as unknown as typeof fetch;
+    // Requête sans variable : « variables » peut être omis.
+    const error = await requestGraphql(CategoriesDocument, {
+      baseUrl: 'http://api.test',
+      fetch: failing,
+    }).catch((caught: unknown) => caught);
+    // Erreur reconnaissable par le site.
+    expect(error).toBeInstanceOf(ApiRequestError);
+    expect(error).toMatchObject({ code: 'API_INJOIGNABLE', status: 503 });
+  });
+
+  // Réponse qui n'est pas du JSON.
+  it('lève REPONSE_INVALIDE quand la réponse est illisible', async () => {
+    // Page d'erreur HTML d'un proxy.
+    const html = (async () =>
+      new Response('<html>502</html>', { status: 502 })) as unknown as typeof fetch;
+    // L'appel échoue proprement.
+    await expect(
+      requestGraphql(CategoriesDocument, { baseUrl: 'http://api.test', fetch: html }),
+    ).rejects.toMatchObject({ code: 'REPONSE_INVALIDE' });
+  });
+
+  // Nom de l'opération.
+  it('lit le nom de l’opération dans le texte de la requête', () => {
+    expect(operationName('query Home { home { today } }')).toBe('Home');
+    expect(operationName('{ categories { slug } }')).toBeUndefined();
+  });
+
+  // Vérifications faites par TypeScript (cible typecheck).
+  it('refuse à la compilation une variable obligatoire manquante', () => {
+    // Fonction jamais exécutée : seule sa compilation compte.
+    const neverCalled = () => {
+      // @ts-expect-error : la requête Article exige la variable « slug ».
+      void requestGraphql(ArticleDocument, { baseUrl: 'http://api.test' });
+      // @ts-expect-error : « page » est un nombre.
+      void requestGraphql(ArticlesDocument, { baseUrl: 'x', variables: { page: 'deux' } });
+    };
+    // La fonction existe bien.
+    expect(typeof neverCalled).toBe('function');
   });
 });

@@ -1,52 +1,108 @@
-// Tests de la page d'accueil avec React Testing Library. L'API et les en-têtes de Next.js
-// sont simulés : le test ne dépend d'aucun serveur.
+// Tests de la page d'accueil avec React Testing Library. Les données de l'API sont simulées :
+// le test ne dépend d'aucun serveur.
 
 // Rendu et requêtes accessibles.
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+// Type des données de l'accueil.
+import type { ArticleCardFragment, HomeQuery } from '@ortm/api-client';
 // Page testée.
 import HomePage from './page';
 // Fonction simulée ci-dessous.
-import { getApiHealth } from '../lib/api';
+import { getHome } from '../lib/data';
 
-// Simulation de l'appel à l'API.
-vi.mock('../lib/api', () => ({ getApiHealth: vi.fn() }));
-// Simulation des en-têtes : la requête porte l'identifiant posé par proxy.ts.
-vi.mock('next/headers', () => ({
-  headers: async () => new Headers({ 'x-request-id': 'id-de-test-1234' }),
-}));
+// Simulation de l'accès aux données.
+vi.mock('../lib/data', () => ({ getHome: vi.fn() }));
 
-// Raccourci typé vers la fonction simulée.
-const health = vi.mocked(getApiHealth);
+// Article de test.
+const article = (id: string, title: string): ArticleCardFragment => ({
+  id,
+  slug: `article-${id}`,
+  title,
+  excerpt: `Résumé de ${title}`,
+  publishedAt: '2026-12-10T08:00:00.000Z',
+  publishedLabel: '10 12, 2026',
+  hero: null,
+  categories: [{ slug: 'politique', name: 'Politique' }],
+  region: null,
+});
+
+// Accueil complet : un direct, un journal du jour et un article, dans l'ordre de l'API.
+const home: HomeQuery = {
+  home: {
+    today: '2026-12-10',
+    hero: [
+      {
+        kind: 'DIRECT',
+        live: {
+          id: 'l1',
+          slug: 'session-assemblee',
+          title: 'Session de l’Assemblée nationale',
+          description: 'En direct de Bamako.',
+          status: 'EN_DIRECT',
+          channel: { name: 'ORTM 1' },
+          player: { url: 'https://www.youtube-nocookie.com/embed/abc' },
+        },
+        newscast: null,
+        article: null,
+      },
+      {
+        kind: 'JOURNAL',
+        live: null,
+        newscast: {
+          id: 'n1',
+          title: 'Journal de 20 heures',
+          summary: 'Les titres du jour.',
+          airDate: '2026-12-10',
+          slot: { label: 'Soir', time: '20:00' },
+          channel: { name: 'ORTM 1' },
+          thumbnail: null,
+          player: null,
+        },
+        article: null,
+      },
+      { kind: 'ARTICLE', live: null, newscast: null, article: article('a1', 'Article à la une') },
+    ],
+    latestArticles: [article('a2', 'Deuxième article'), article('a3', 'Troisième article')],
+  },
+};
 
 // Page d'accueil.
 describe('page d’accueil du site', () => {
   // Chaque test part d'une simulation vierge.
-  beforeEach(() => health.mockReset());
+  beforeEach(() => vi.mocked(getHome).mockReset());
 
-  // Cas normal.
-  it('affiche le titre et indique que l’API répond', async () => {
-    // L'API est prête.
-    health.mockResolvedValue('ok');
+  // Ordre du héros.
+  it('montre le direct, puis le journal du jour, puis les articles', async () => {
+    vi.mocked(getHome).mockResolvedValue(home);
     // Composant serveur asynchrone : on attend son résultat, puis on l'affiche.
     render(await HomePage());
-    // Titre principal.
+    // Titre de la page pour les lecteurs d'écran.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('ORTM');
+    // Héros : direct en premier, puis journal, puis article.
+    const hero = screen.getByRole('region', { name: /L’essentiel/ });
+    const titles = within(hero)
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => heading.textContent);
+    expect(titles[0]).toContain('Session de l’Assemblée nationale');
+    expect(titles[1]).toContain('Journal de 20 heures');
+    expect(titles[2]).toContain('Article à la une');
+    // Le lien du direct annonce l'ouverture d'un nouvel onglet.
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Office de Radio et Télévision du Mali' }),
-    ).toBeInTheDocument();
-    // Message d'état.
-    expect(screen.getByRole('status')).toHaveTextContent('L’API répond normalement.');
-    // L'identifiant de la visite est bien transmis à l'API.
-    expect(health).toHaveBeenCalledWith('id-de-test-1234');
+      within(hero).getByRole('link', { name: /Session de l’Assemblée nationale.*nouvel onglet/ }),
+    ).toHaveAttribute('target', '_blank');
+    // Derniers articles.
+    const latest = screen.getByRole('region', { name: 'Derniers articles' });
+    expect(within(latest).getByRole('link', { name: 'Deuxième article' })).toHaveAttribute(
+      'href',
+      '/articles/article-a2',
+    );
   });
 
-  // Cas d'erreur.
-  it('reste affichée et prévient quand l’API ne répond pas', async () => {
-    // L'API est en panne.
-    health.mockResolvedValue('unavailable');
-    // Rendu.
+  // Accueil vide (build sans API).
+  it('affiche un message quand rien n’est encore publié', async () => {
+    vi.mocked(getHome).mockResolvedValue({ home: { today: '', hero: [], latestArticles: [] } });
     render(await HomePage());
-    // La page s'affiche quand même, avec un message clair.
-    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('L’API ne répond pas pour le moment.');
+    expect(screen.queryByRole('region', { name: /L’essentiel/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/Les articles arrivent bientôt/)).toBeInTheDocument();
   });
 });

@@ -1,45 +1,89 @@
-// Mise en page commune à toutes les pages du site public.
+// Mise en page commune à toutes les pages du site public : en-tête, bandeau « À LA UNE »,
+// zone principale, bloc des communiqués et pied de page.
 
 // Types des métadonnées et de la fenêtre d'affichage.
 import type { Metadata, Viewport } from 'next';
 // Lien « Aller au contenu » partagé avec le back-office.
 import { SkipLink } from '@ortm/ui';
+// Morceaux de la mise en page.
+import { CommuniqueBlock } from '../components/communique-block';
+import { SiteFooter } from '../components/site-footer';
+import { SiteHeader } from '../components/site-header';
+import { Ticker } from '../components/ticker';
+// Champs Open Graph communs.
+import { OPEN_GRAPH_BASE } from '../lib/seo';
+// Adresses et règle d'indexation.
+import { indexingAllowed, publicApiUrl, siteUrl } from '../lib/api';
+// Données communes (réglages, bandeau, communiqués), avec le cache ISR.
+import { getLayout } from '../lib/data';
 // Styles globaux : Tailwind et thème de l'ORTM.
 import './global.css';
 
-// Métadonnées par défaut. Les pages des sous-dossiers donneront leur titre, complété par
-// « · ORTM ». La page d'accueil, au même niveau que ce fichier, garde le titre par défaut.
-export const metadata: Metadata = {
-  title: { default: 'ORTM · Office de Radio et Télévision du Mali', template: '%s · ORTM' },
-  description:
-    'Site de l’Office de Radio et Télévision du Mali : actualités, journaux, émissions et directs.',
-  applicationName: 'ORTM',
-};
+// Nom complet utilisé tant que les réglages ne sont pas lus.
+const DEFAULT_NAME = 'Office de Radio et Télévision du Mali';
+
+// Métadonnées par défaut, calculées au rendu : l'adresse du site vient de l'environnement.
+// Les pages donnent leur titre, complété par « · ORTM », et leur adresse canonique.
+export function generateMetadata(): Metadata {
+  return {
+    // Base des adresses relatives (canonique, images Open Graph).
+    metadataBase: new URL(siteUrl()),
+    title: { default: `ORTM · ${DEFAULT_NAME}`, template: '%s · ORTM' },
+    description:
+      'Site de l’Office de Radio et Télévision du Mali : actualités, journaux, émissions et directs.',
+    applicationName: 'ORTM',
+    // Partage sur les réseaux sociaux.
+    openGraph: { ...OPEN_GRAPH_BASE, type: 'website' },
+    // Une copie de démonstration ou un poste local ne doit pas être indexé.
+    robots: indexingAllowed() ? undefined : { index: false, follow: false },
+  };
+}
 
 // Couleur de la barre du navigateur sur mobile (vert foncé du thème).
 export const viewport: Viewport = { themeColor: '#29782c' };
 
-// Composant de mise en page.
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+// Composant de mise en page (composant serveur, mis en cache avec les pages).
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Données communes. Sans API, null : la page s'affiche quand même, avec les valeurs par défaut.
+  const data = await getLayout();
+  const settings = data?.settings;
+  // Nom du site réglé dans le back-office.
+  const siteName = settings?.siteName || DEFAULT_NAME;
+  // Années qui ont des communiqués, sans doublon, de la plus récente à la plus ancienne.
+  const years = [...new Set(data?.communiqueArchive.map((entry) => entry.year) ?? [])].sort(
+    (a, b) => b - a,
+  );
   return (
     // Langue de la page, utilisée par les lecteurs d'écran et les moteurs de recherche.
     <html lang="fr">
-      <body className="min-h-dvh font-sans antialiased">
+      <body className="flex min-h-dvh flex-col font-sans antialiased">
         {/* Premier élément atteint au clavier. */}
         <SkipLink />
-        <header className="bg-papier">
-          {/* Bande aux trois couleurs du logo, purement décorative. */}
-          <div aria-hidden="true" className="flex h-1.5">
-            <span className="flex-1 bg-vert-500" />
-            <span className="flex-1 bg-jaune-400" />
-            <span className="flex-1 bg-rouge-600" />
-          </div>
-          {/* Nom du site. Le vrai logo, lu dans les réglages de l'API, arrivera à l'étape 4. */}
-          <p className="mx-auto max-w-5xl px-4 py-4 text-2xl font-black text-vert-700 italic">
-            ORTM
-          </p>
-        </header>
-        {children}
+        <SiteHeader logoUrl={settings?.logoUrl ?? null} siteName={siteName} />
+        {/* Titres prioritaires choisis par la rédaction. */}
+        <Ticker items={[...(data?.home.ticker ?? [])]} />
+        {/* Contenu propre à chaque page. Le lien d'évitement mène ici. */}
+        <main id="contenu" tabIndex={-1} className="flex-1 outline-none">
+          {children}
+        </main>
+        {/* Dernier communiqué du Conseil des ministres et recherche par date. */}
+        <CommuniqueBlock
+          latest={data?.communiques.items[0] ?? null}
+          photoUrl={settings?.communiquePhotoUrl ?? null}
+          years={years}
+          apiUrl={publicApiUrl()}
+        />
+        <SiteFooter
+          siteName={siteName}
+          address={settings?.address ?? null}
+          phone={settings?.phone ?? null}
+          email={settings?.email ?? null}
+          facebook={settings?.facebook ?? null}
+          x={settings?.x ?? null}
+          youtube={settings?.youtube ?? null}
+          // Sans API, l'année du rendu (la page sera reconstruite dès que l'API répondra).
+          copyrightYear={settings?.copyrightYear ?? new Date().getFullYear()}
+        />
       </body>
     </html>
   );

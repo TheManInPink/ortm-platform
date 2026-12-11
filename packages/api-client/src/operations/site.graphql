@@ -1,0 +1,284 @@
+# Requêtes GraphQL du site public (apps/web).
+# GraphQL Code Generator lit ce fichier, vérifie chaque champ dans le schéma publié par l'API, puis
+# écrit dans src/generated/operations.ts un document typé par requête (HomeDocument...).
+# Si l'API retire ou renomme un champ utilisé ici, c'est la génération qui échoue.
+
+# Vignette d'article : ce qu'affichent l'accueil, les listes et les articles liés.
+fragment ArticleCard on ArticleSummary {
+  id
+  slug
+  title
+  excerpt
+  publishedAt
+  publishedLabel
+  hero {
+    url
+    altText
+  }
+  categories {
+    slug
+    name
+  }
+  region {
+    slug
+    name
+  }
+}
+
+# Communiqué du Conseil des ministres, avec sa pièce jointe.
+fragment CommuniqueCard on Communique {
+  id
+  slug
+  title
+  sessionDate
+  file {
+    downloadPath
+    sizeBytes
+    mimeType
+  }
+}
+
+# Mise en page commune : logo et coordonnées, bandeau « À LA UNE », dernier communiqué et ses
+# filtres, rubriques du menu.
+query Layout {
+  settings {
+    siteName
+    logoUrl
+    communiquePhotoUrl
+    address
+    phone
+    email
+    facebook
+    x
+    youtube
+    copyrightYear
+  }
+  home {
+    ticker {
+      id
+      slug
+      title
+    }
+  }
+  communiques(pageSize: 1) {
+    items {
+      ...CommuniqueCard
+    }
+  }
+  communiqueArchive {
+    year
+    month
+    count
+  }
+  categories {
+    id
+    slug
+    name
+  }
+}
+
+# Page d'accueil : le héros (directs, puis journaux du jour, puis articles) et les derniers articles.
+query Home {
+  home {
+    today
+    hero {
+      kind
+      live {
+        id
+        slug
+        title
+        description
+        status
+        channel {
+          name
+        }
+        player {
+          url
+        }
+      }
+      newscast {
+        id
+        title
+        summary
+        airDate
+        slot {
+          label
+          time
+        }
+        channel {
+          name
+        }
+        thumbnail {
+          url
+          altText
+        }
+        player {
+          url
+        }
+      }
+      article {
+        ...ArticleCard
+      }
+    }
+    latestArticles {
+      ...ArticleCard
+    }
+  }
+}
+
+# Liste filtrée des articles, avec les catégories et les régions des filtres.
+query Articles(
+  $page: Int
+  $pageSize: Int
+  $q: String
+  $category: String
+  $region: String
+  $sort: String
+) {
+  articles(
+    page: $page
+    pageSize: $pageSize
+    q: $q
+    category: $category
+    region: $region
+    sort: $sort
+  ) {
+    page
+    pageCount
+    total
+    items {
+      ...ArticleCard
+    }
+  }
+  categories {
+    id
+    slug
+    name
+  }
+  regions {
+    id
+    slug
+    name
+  }
+}
+
+# Article complet et articles liés.
+query Article($slug: String!) {
+  article(slug: $slug) {
+    id
+    slug
+    title
+    excerpt
+    body
+    byline
+    publishedAt
+    publishedLabel
+    updatedAt
+    hero {
+      url
+      altText
+      credit
+    }
+    categories {
+      slug
+      name
+    }
+    region {
+      slug
+      name
+    }
+    related {
+      ...ArticleCard
+    }
+  }
+}
+
+# Toutes les catégories.
+query Categories {
+  categories {
+    id
+    slug
+    name
+  }
+}
+
+# Toutes les régions et le district de Bamako.
+query Regions {
+  regions {
+    id
+    slug
+    name
+    type
+    capital
+  }
+}
+
+# Page d'une catégorie : son nom et ses derniers articles.
+query CategoryArticles($slug: String!) {
+  categories {
+    id
+    slug
+    name
+  }
+  articles(category: $slug, pageSize: 12) {
+    total
+    items {
+      ...ArticleCard
+    }
+  }
+}
+
+# Page d'une région : son nom et ses derniers articles.
+query RegionArticles($slug: String!) {
+  regions {
+    id
+    slug
+    name
+    type
+    capital
+  }
+  articles(region: $slug, pageSize: 12) {
+    total
+    items {
+      ...ArticleCard
+    }
+  }
+}
+
+# Communiqués filtrés par jour, mois et année, avec les années et mois disponibles.
+query Communiques($page: Int, $year: Int, $month: Int, $day: Int) {
+  communiques(page: $page, pageSize: 10, year: $year, month: $month, day: $day) {
+    page
+    pageCount
+    total
+    items {
+      ...CommuniqueCard
+    }
+  }
+  communiqueArchive {
+    year
+    month
+    count
+  }
+}
+
+# Plan du site : une page d'articles publiés (50 au plus, la taille maximale de l'API).
+query SitemapArticles($page: Int!) {
+  articles(page: $page, pageSize: 50, sort: "ancien") {
+    pageCount
+    items {
+      slug
+      updatedAt
+    }
+  }
+}
+
+# Plan du site : rubriques et régions.
+query SitemapReferences {
+  categories {
+    slug
+  }
+  regions {
+    slug
+  }
+}
