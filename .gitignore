@@ -18,6 +18,7 @@ node_modules
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
+!.vscode/tailwind.css-data.json
 
 # Journaux et couverture
 *.log

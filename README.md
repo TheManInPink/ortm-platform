@@ -166,6 +166,14 @@ Il recommande trois extensions à l'ouverture du projet : Playwright (lancer et 
 
 Il active `json.schemaDownload.enable` pour ce projet. L'éditeur télécharge alors sur schemastore.org les schémas de `package.json` et des `tsconfig`, ce qui donne l'autocomplétion et la vérification de ces fichiers. Cursor désactive ce téléchargement par défaut, d'où le message « Unable to load schema ».
 
+`css.customData` donne à l'analyseur CSS de l'éditeur la liste des directives de Tailwind, rangée dans `.vscode/tailwind.css-data.json` (voir plus bas). Sans elle, il souligne `@theme` et `@source` avec le message « Unknown at rule ». Le chemin part de la racine du dépôt : il faut donc ouvrir le dépôt entier dans l'éditeur, pas seulement `apps/web`.
+
+### `.vscode/tailwind.css-data.json`
+
+L'analyseur CSS intégré à VS Code et à Cursor ne connaît que les règles du CSS standard. Les directives de Tailwind CSS 4 (`@theme`, `@source`, `@utility`, `@variant`, `@custom-variant`, `@slot`, `@apply`, `@reference`, `@config`, `@plugin` et l'ancienne `@tailwind`) n'en font pas partie : il les signalait comme des fautes, alors que le build les comprend. Ce fichier les déclare, au format « custom data » de l'éditeur (`version` 1.1, liste `atDirectives`). Chaque entrée a un nom, une phrase d'aide affichée au survol et un lien vers la documentation de Tailwind.
+
+On garde la vérification du CSS : une directive mal écrite, comme `@themee`, est toujours signalée. Cette solution ne dépend d'aucune extension. Si l'extension Tailwind CSS recommandée est installée, elle ajoute l'autocomplétion des classes, mais l'avertissement disparaît aussi sans elle. Après une mise à jour de Tailwind qui ajoute une directive, il suffit d'ajouter une entrée ici. Si l'avertissement reste affiché, rechargez la fenêtre de l'éditeur (« Developer: Reload Window »).
+
 ### Les `package.json`
 
 Ils n'ont jamais eu de commentaires. Les scripts de la racine sont décrits dans « Lancer le projet en local » et « Vérifier son travail ». Next.js, React et React DOM sont déclarés deux fois. Chaque front les met dans ses `dependencies`, parce qu'il en a besoin pour tourner. La racine les met dans ses `devDependencies`, parce que les outils lancés depuis la racine (Vitest, Testing Library, le greffon Nx de Next.js) doivent les trouver. pnpm installe la même version aux deux endroits. La racine déclare aussi `@axe-core/playwright`, qui passe les pages du site dans axe pendant les tests de bout en bout, et `graphql`, avec lequel la fausse API de ces tests (`tools/fake-api.mjs`) exécute les requêtes du site sur le contrat de l'API. Il ne faut pas mettre Next.js et React dans les `dependencies` de la racine : `pnpm deploy` les ajouterait à l'image Docker de l'API, qui passerait de 970 Mo à 1,5 Go. Le bloc `nx` de chaque projet est expliqué dans son README.
