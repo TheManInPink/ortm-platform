@@ -119,7 +119,7 @@ Le format JSON n'accepte pas les commentaires, et l'éditeur les signale comme d
 
 Les cinq greffons de `plugins` :
 
-- `@nx/js/typescript` crée les tâches `typecheck` et `build`. Le `build` d'une bibliothèque utilise son `tsconfig.lib.json`.
+- `@nx/js/typescript` crée les tâches `typecheck` et `build`. Le `build` d'une bibliothèque utilise son `tsconfig.lib.json`. Pour une bibliothèque, il fait aussi attendre `typecheck` jusqu'à la fin de `build`, parce que les deux écrivent dans `dist`. Un projet qui écrit sa propre liste `dependsOn` pour `typecheck` remplace celle de Nx : il doit y remettre `build`, comme `api-client`, `database` et l'API.
 - `@nx/eslint/plugin` crée la tâche `lint`.
 - `@nx/vitest` crée la tâche `test`, et `test-ci` pour la CI.
 - `@nx/next/plugin` crée les tâches `dev`, `build` et `start` des applications Next.js, en lisant leur `next.config.ts`.

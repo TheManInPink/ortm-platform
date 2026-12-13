@@ -54,6 +54,9 @@ Le format JSON n'accepte pas de commentaires, alors les explications sont ici.
 | `targets.generate.inputs`            | Les deux contrats, `codegen.ts` et les requêtes de `src/operations`. Tant qu'ils ne changent pas, Nx reprend le résultat en cache. |
 | `targets.generate.outputs`           | `src/generated`, que Git ignore : les types sont recréés à chaque fois.                                                            |
 | `build`, `typecheck`, `test`, `lint` | Chacune lance d'abord `generate`, pour ne jamais travailler sur des types périmés.                                                 |
+| `targets.typecheck.dependsOn`        | Attend aussi la fin de `build` (voir ci-dessous).                                                                                  |
+
+`typecheck` attend la fin de `build`. Les deux tâches lancent `tsc --build` sur le même `tsconfig.lib.json`, donc elles écrivent les mêmes fichiers dans `dist`. Lancées en même temps, elles se gênent sous Windows : un fichier qu'on vient d'écrire peut rester verrouillé un instant, souvent par l'antivirus, et l'autre tâche échoue avec `EBUSY`. Une fois le build fini, `tsc` voit que le projet est à jour et n'écrit plus rien : le typecheck ne fait que vérifier. Nx met ce lien tout seul pour une bibliothèque, mais une liste `dependsOn` écrite ici remplace la sienne au lieu de la compléter : il faut donc y garder `build`.
 
 Les `devDependencies` contiennent les outils de génération : `openapi-typescript`, `@graphql-codegen/cli` et ses greffons (`typescript` pour les types du schéma, `typescript-operations` pour ceux des requêtes, `typed-document-node` pour les documents typés). `@graphql-typed-document-node/core` y est aussi : le fichier généré n'en importe qu'un type, qui disparaît à la compilation, donc la bibliothèque livrée n'en a pas besoin.
 
