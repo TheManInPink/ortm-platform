@@ -1,8 +1,11 @@
-// En-têtes qui transmettent à l'API l'adresse du visiteur, quand le serveur Next.js l'appelle
-// pour lui (inscription à la lettre d'information).
-// Même principe que le BFF du back-office (apps/admin/src/lib/session/upstream.ts) : sans ces
-// en-têtes, l'API verrait toutes les inscriptions venir du serveur Next.js, et sa limite
-// (5 demandes par minute) bloquerait tout le monde en même temps.
+// En-têtes qui disent à l'API pour qui le serveur Next.js l'appelle.
+// Vue de l'API, toutes les requêtes du site viennent de l'adresse du serveur Next.js. Sans ces
+// en-têtes, ses limites de débit (par exemple 5 inscriptions par minute) bloqueraient tous les
+// visiteurs en même temps. Le serveur présente donc le secret partagé BFF_SHARED_SECRET :
+// - avec l'adresse du visiteur, quand il agit pour lui (inscription, recherche, redirection) ;
+// - seul, quand il lit pour lui-même pour remplir son cache. L'API compte alors ces lectures à
+//   part, avec un plafond plus haut.
+// Même principe que le BFF du back-office (apps/admin/src/lib/session/upstream.ts).
 
 // Adresse IP du visiteur, si le serveur peut la connaître.
 // Next.js recopie l'adresse de la connexion dans « x-forwarded-for » seulement quand l'en-tête
@@ -18,18 +21,25 @@ export function clientIp(source: Headers): string | null {
   return real && /^[0-9a-fA-F:.]{2,45}$/.test(real) ? real : null;
 }
 
-// En-têtes à joindre à l'appel de l'API.
+// En-tête des lectures que le serveur fait pour lui-même (cache des pages). La valeur ne change
+// jamais d'une requête à l'autre : c'est important, parce que Next.js met les en-têtes dans la
+// clé de son cache. L'adresse du visiteur, elle, créerait une copie du cache par visiteur.
+export function serverHeaders(): Record<string, string> {
+  // Sans secret configuré, l'API compte ces lectures comme celles d'un visiteur.
+  const secret = process.env['BFF_SHARED_SECRET'];
+  return secret ? { 'x-bff-key': secret } : {};
+}
+
+// En-têtes à joindre à un appel fait pour un visiteur.
 export function visitorHeaders(source: Headers): Record<string, string> {
-  // Identifiant de corrélation posé par proxy.ts, pour relier les journaux.
+  // Identifiant de corrélation posé par proxy.ts, pour relier les journaux, puis le secret.
   const headers: Record<string, string> = {
     'x-request-id': source.get('x-request-id') ?? crypto.randomUUID(),
+    ...serverHeaders(),
   };
-  // L'API ne croit l'adresse que si elle vient avec le secret partagé.
-  const secret = process.env['BFF_SHARED_SECRET'];
+  // L'API ne croit l'adresse que si elle vient avec le secret partagé. Si on ne la connaît pas,
+  // l'appel est compté pour le serveur, comme une lecture du cache.
   const ip = clientIp(source);
-  if (secret && ip) {
-    headers['x-bff-key'] = secret;
-    headers['x-client-ip'] = ip;
-  }
+  if (headers['x-bff-key'] && ip) headers['x-client-ip'] = ip;
   return headers;
 }

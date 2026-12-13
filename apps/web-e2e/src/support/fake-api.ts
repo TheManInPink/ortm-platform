@@ -31,6 +31,20 @@ interface FakeApiState {
   lastRequestId: string | null;
   // Dernière inscription à la lettre.
   lastSubscription: { email: string; consent: boolean; forwardedIp: boolean } | null;
+  // Dernières requêtes GraphQL : opération, mot cherché, et ce qu'elles disent de l'appelant.
+  graphqlCalls: GraphqlCall[];
+}
+
+// Une requête GraphQL vue par la fausse API.
+export interface GraphqlCall {
+  // Nom de l'opération (« Articles », « Layout »...).
+  operationName: string | null;
+  // Mot cherché, s'il y en a un.
+  q: string | null;
+  // Le secret partagé était présent (le serveur du site est reconnu).
+  serverKey: boolean;
+  // L'adresse d'un visiteur était transmise.
+  visitorIp: boolean;
 }
 
 // Lecture de l'état de la fausse API.

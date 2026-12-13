@@ -4,6 +4,8 @@
 // en dépendent sont alors reconstruites à la visite suivante. Sans cet appel, elles se
 // reconstruisent de toute façon après quelques minutes (revalidate).
 
+// En-têtes de la requête du visiteur (pour une recherche).
+import { headers as requestHeaders } from 'next/headers';
 // Déduplication des appels pendant le rendu d'une page (mise en page et page lisent les mêmes
 // données).
 import { cache } from 'react';
@@ -36,6 +38,8 @@ import {
 import type { SiteContent } from '@ortm/domain';
 // Adresse de l'API.
 import { apiUrl } from './api';
+// En-têtes qui disent à l'API pour qui on l'appelle (voir visitor.ts).
+import { serverHeaders, visitorHeaders } from './visitor';
 
 // Durées de vie du cache, en secondes. L'accueil change souvent (directs, journaux du jour) ;
 // les autres pages attendent surtout l'appel de l'API après une publication.
@@ -61,8 +65,10 @@ async function query<TResult, TVariables>(
   const options = {
     baseUrl: apiUrl(),
     variables,
-    // « next » est l'option de fetch propre à Next.js : mise en cache et étiquettes.
-    init: { next: { revalidate, tags } },
+    // Le serveur lit pour lui-même : la clé seule, toujours la même, pour que l'API compte ces
+    // lectures à part sans découper le cache. « next » est l'option de fetch propre à
+    // Next.js : mise en cache et étiquettes.
+    init: { headers: serverHeaders(), next: { revalidate, tags } },
   } as GraphqlRequestOptions<TVariables>;
   // Appel.
   return requestGraphql(document, options);
@@ -126,10 +132,20 @@ export const getHome = cache((): Promise<HomeQuery> =>
 );
 
 // Liste filtrée des articles, avec les catégories et les régions des filtres.
-export function getArticles(variables: ArticlesQueryVariables): Promise<ArticlesQuery> {
-  return query(ArticlesDocument, variables, {
-    tags: ['articles', 'referentiels'],
-    revalidate: REVALIDATE_CONTENT,
+export async function getArticles(variables: ArticlesQueryVariables): Promise<ArticlesQuery> {
+  // Sans mot cherché, la même liste sert à tous les visiteurs : elle passe par le cache.
+  if (!variables.q)
+    return query(ArticlesDocument, variables, {
+      tags: ['articles', 'referentiels'],
+      revalidate: REVALIDATE_CONTENT,
+    });
+  // Une recherche ne se répète presque jamais : le cache ne servirait à rien. On l'envoie donc
+  // directement, au nom du visiteur. L'API la compte alors pour lui seul : quelqu'un qui
+  // enchaîne les recherches est freiné sans bloquer les autres.
+  return requestGraphql(ArticlesDocument, {
+    baseUrl: apiUrl(),
+    variables,
+    init: { cache: 'no-store', headers: visitorHeaders(await requestHeaders()) },
   });
 }
 

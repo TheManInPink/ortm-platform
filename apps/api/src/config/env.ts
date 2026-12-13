@@ -71,6 +71,13 @@ const envSchema = z
     MFA_REQUIRED: bool(true),
     // Limitation de débit (désactivable pour les tests uniquement).
     RATE_LIMIT_ENABLED: bool(true),
+    // Requêtes permises par minute et par route à un visiteur.
+    RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(240),
+    // Requêtes permises par minute et par route à un front de confiance qui lit pour lui-même :
+    // le serveur du site, quand il remplit son cache. Il présente BFF_SHARED_SECRET sans adresse
+    // de visiteur. Sans ce plafond à part, tous les lecteurs du site se partageraient la limite
+    // d'un seul visiteur, puisque l'API ne voit que l'adresse du serveur Next.js.
+    RATE_LIMIT_SERVER_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(3000),
     // Base de données.
     DATABASE_URL: z.string().startsWith('postgres'),
     // Taille du groupe de connexions.

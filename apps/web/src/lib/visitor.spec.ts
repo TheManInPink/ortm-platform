@@ -1,7 +1,7 @@
 // Tests de la transmission de l'adresse du visiteur à l'API.
 
 // Éléments testés.
-import { clientIp, visitorHeaders } from './visitor';
+import { clientIp, serverHeaders, visitorHeaders } from './visitor';
 
 // Variables d'environnement remises en place après chaque test.
 afterEach(() => vi.unstubAllEnvs());
@@ -33,5 +33,25 @@ describe('adresse du visiteur', () => {
       'x-bff-key': 'secret',
       'x-client-ip': '203.0.113.9',
     });
+  });
+
+  // Adresse inconnue : l'appel est compté pour le serveur.
+  it('envoie le secret seul quand l’adresse du visiteur est inconnue', () => {
+    vi.stubEnv('BFF_SHARED_SECRET', 'secret');
+    expect(visitorHeaders(new Headers({ 'x-request-id': 'id-1234567' }))).toEqual({
+      'x-request-id': 'id-1234567',
+      'x-bff-key': 'secret',
+    });
+  });
+});
+
+describe('lectures du serveur', () => {
+  // Toujours la même valeur, pour ne pas découper le cache de Next.js.
+  it('envoie seulement le secret, sans adresse ni identifiant', () => {
+    // Sans secret : rien.
+    expect(serverHeaders()).toEqual({});
+    // Avec secret : la clé seule.
+    vi.stubEnv('BFF_SHARED_SECRET', 'secret');
+    expect(serverHeaders()).toEqual({ 'x-bff-key': 'secret' });
   });
 });

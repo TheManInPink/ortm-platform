@@ -16,6 +16,7 @@ import type { IncomingMessage } from 'node:http';
 import { IdempotencyInterceptor } from '../common/idempotency.interceptor.js';
 import { ProblemFilter } from '../common/problem.filter.js';
 import { RateLimitGuard } from '../common/rate-limit.guard.js';
+import { currentContext } from '../common/request-context.js';
 import { validationPipe } from '../common/validation.js';
 // Configuration.
 import type { Env } from '../config/env.js';
@@ -74,9 +75,19 @@ export class AppModule {
               : {}),
           },
         }),
-        // 240 requêtes par minute et par visiteur par défaut.
+        // Requêtes par minute et par route : 240 par visiteur par défaut, et un plafond à part,
+        // plus haut, pour un front de confiance qui lit pour lui-même (le cache du site). Les
+        // routes sensibles (connexion, lettre d'information) gardent leur propre limite.
         ThrottlerModule.forRoot({
-          throttlers: [{ ttl: 60_000, limit: 240 }],
+          throttlers: [
+            {
+              ttl: 60_000,
+              limit: () =>
+                currentContext()?.trustedServer
+                  ? env.RATE_LIMIT_SERVER_PER_MINUTE
+                  : env.RATE_LIMIT_PER_MINUTE,
+            },
+          ],
           skipIf: () => !env.RATE_LIMIT_ENABLED,
         }),
         // Tâches planifiées.

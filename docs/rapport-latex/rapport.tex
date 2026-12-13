@@ -278,6 +278,11 @@ de lui-même après quelques minutes (figure~\ref{fig:revalidation}).
 \label{fig:revalidation}
 \end{figure}
 
+Vue de l'API, toutes les lectures du site viennent du même serveur. Sans précaution, tout le
+public se serait partagé la limite de débit d'un seul visiteur. Le serveur du site se fait donc
+reconnaître avec un secret partagé, et l'API lui donne un plafond à part. Les recherches, qui ne
+profitent pas du cache, partent avec l'adresse du visiteur et sont comptées pour lui seul.
+
 L'en-tête porte une horloge calculée dans le navigateur, avec le fuseau de l'appareil : une page
 en cache afficherait sinon l'heure de sa construction. Le bandeau « À LA UNE » fait défiler les
 titres prioritaires, mais un bouton l'arrête, le focus clavier aussi, et il reste immobile quand
@@ -346,9 +351,9 @@ maintenant désactivés jusque-là.
   \hline
   \textbf{Type de test} & \textbf{Nombre} & \textbf{Résultat} \\ \hline
   Tests unitaires du back-end (domaine, API, client) & 68 & Réussis \\ \hline
-  Tests unitaires des fronts (composants, site, back-office) & 184 & Réussis \\ \hline
-  Tests de bout en bout de l'API & 86 & Réussis \\ \hline
-  Tests Playwright des fronts (dont axe à 320 pixels) & 75 & Réussis \\ \hline
+  Tests unitaires des fronts (composants, site, back-office) & 188 & Réussis \\ \hline
+  Tests de bout en bout de l'API & 87 & Réussis \\ \hline
+  Tests Playwright des fronts (dont axe à 320 pixels) & 76 & Réussis \\ \hline
   Requêtes Postman & 38 & Réussies \\ \hline
 \end{tabular}
 \end{center}
