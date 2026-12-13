@@ -61,6 +61,12 @@
           "command": "node dist/export-contract.js",
           "cwd": "apps/api"
         }
+      },
+      "typecheck": {
+        "dependsOn": [
+          "build",
+          "^typecheck"
+        ]
       }
     }
   },

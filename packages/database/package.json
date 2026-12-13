@@ -46,6 +46,7 @@
       "typecheck": {
         "dependsOn": [
           "generate",
+          "build",
           "^typecheck"
         ]
       },
