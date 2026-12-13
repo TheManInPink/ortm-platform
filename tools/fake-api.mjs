@@ -287,6 +287,9 @@ let ready = true;
 let lastRequestId = null;
 // Dernière inscription reçue (adresse et transmission de l'adresse IP du visiteur).
 let lastSubscription = null;
+// Dernières requêtes GraphQL reçues, avec ce qu'elles disent de l'appelant : le secret partagé
+// (le serveur du site) et l'adresse d'un visiteur. On ne garde que leur présence.
+let graphqlCalls = [];
 
 // Envoie une réponse JSON.
 function json(response, status, body, headers = {}) {
@@ -337,6 +340,16 @@ const server = createServer(async (request, response) => {
         ],
       });
     const body = await readJson(request);
+    // Trace de l'appel, limitée aux 50 derniers.
+    graphqlCalls = [
+      ...graphqlCalls,
+      {
+        operationName: body?.operationName ?? null,
+        q: body?.variables?.q ?? null,
+        serverKey: Boolean(request.headers['x-bff-key']),
+        visitorIp: Boolean(request.headers['x-client-ip']),
+      },
+    ].slice(-50);
     const result = await graphql({
       schema,
       source: body?.query ?? '',
@@ -403,7 +416,7 @@ const server = createServer(async (request, response) => {
   // Commandes réservées aux tests.
   // Lecture de l'état.
   if (request.method === 'GET' && url.pathname === '/__test/etat') {
-    return json(response, 200, { ready, lastRequestId, lastSubscription });
+    return json(response, 200, { ready, lastRequestId, lastSubscription, graphqlCalls });
   }
   // Panne ou retour à la normale : /__test/etat?ready=false
   if (request.method === 'POST' && url.pathname === '/__test/etat') {
@@ -423,6 +436,7 @@ const server = createServer(async (request, response) => {
     reset();
     ready = true;
     lastSubscription = null;
+    graphqlCalls = [];
     return json(response, 200, { ok: true });
   }
 

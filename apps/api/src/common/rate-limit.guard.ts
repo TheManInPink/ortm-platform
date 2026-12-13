@@ -30,7 +30,12 @@ export class RateLimitGuard extends ThrottlerGuard {
 
   // Identifie l'appelant par l'adresse IP réelle du visiteur.
   protected override async getTracker(request: Request): Promise<string> {
+    // Contexte de la requête.
+    const context = currentContext();
     // Adresse vérifiée par le contexte (BFF de confiance), sinon adresse directe.
-    return currentContext()?.ip ?? request.ip ?? 'inconnue';
+    const ip = context?.ip ?? request.ip ?? 'inconnue';
+    // Un front de confiance qui lit pour lui-même a son propre compteur, séparé de celui d'un
+    // visiteur qui viendrait de la même adresse (son plafond est réglé dans app.module.ts).
+    return context?.trustedServer ? `serveur:${ip}` : ip;
   }
 }

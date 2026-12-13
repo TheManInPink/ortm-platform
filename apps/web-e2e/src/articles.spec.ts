@@ -4,7 +4,7 @@
 // Outils de test de Playwright.
 import { expect, test } from '@playwright/test';
 // Commandes de la fausse API.
-import { resetSite } from './support/fake-api';
+import { fakeApiState, resetSite } from './support/fake-api';
 
 // Chaque test repart des données de départ, avec un cache du site vidé.
 test.beforeEach(async ({ request }) => {
@@ -63,6 +63,43 @@ test('la recherche trouve un article et se partage par l’adresse', async ({ pa
     .getByRole('link', { name: 'Le budget 2027 adopté en Conseil des ministres' })
     .click();
   await expect(page).toHaveURL('/articles/budget-2027-adopte');
+});
+
+// Limite de débit : l'API compte une liste pour le serveur du site, une recherche pour le visiteur.
+test('une liste est lue au nom du serveur, une recherche au nom du visiteur', async ({
+  page,
+  request,
+}) => {
+  // Liste filtrée : le serveur la lit pour son cache.
+  await page.goto('/articles?categorie=economie');
+  await expect(page.getByRole('heading', { level: 1, name: 'Articles' })).toBeVisible();
+  // Recherche : envoyée pour le visiteur.
+  await page.goto('/articles?q=budget');
+  await expect(
+    page
+      .getByRole('main')
+      .getByRole('link', { name: 'Le budget 2027 adopté en Conseil des ministres' }),
+  ).toBeVisible();
+  // Ce que la fausse API a reçu pour la liste des articles.
+  const calls = (await fakeApiState(request)).graphqlCalls.filter(
+    (call) => call.operationName === 'Articles',
+  );
+  // La liste : le secret seul, sans adresse (sinon le cache serait découpé par visiteur).
+  expect(calls).toContainEqual({
+    operationName: 'Articles',
+    q: null,
+    serverKey: true,
+    visitorIp: false,
+  });
+  // La recherche : le secret et l'adresse du visiteur.
+  expect(calls).toContainEqual({
+    operationName: 'Articles',
+    q: 'budget',
+    serverKey: true,
+    visitorIp: true,
+  });
+  // Aucune lecture sans mot cherché ne porte l'adresse d'un visiteur.
+  expect(calls.filter((call) => !call.q).every((call) => !call.visitorIp)).toBe(true);
 });
 
 // Page d'un article.

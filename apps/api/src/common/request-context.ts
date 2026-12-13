@@ -19,6 +19,9 @@ export interface RequestContext {
   userAgent: string | null;
   // Acteur authentifié, renseigné par le garde d'authentification.
   actor?: AuthenticatedActor;
+  // Vrai quand un front de confiance (secret partagé correct) appelle pour lui-même, sans
+  // adresse de visiteur : le serveur du site qui remplit son cache. Il a sa propre limite.
+  trustedServer?: boolean;
 }
 
 // Conteneur du contexte.
@@ -58,10 +61,12 @@ export function requestContextMiddleware(bffSecret?: string) {
     const bffKey = request.header('x-bff-key');
     // Adresse IP du visiteur transmise par le BFF.
     const bffIp = request.header('x-client-ip');
-    // L'en-tête n'est cru que si le secret partagé est correct.
-    const trusted = Boolean(bffSecret && bffKey && bffIp && sameSecret(bffKey, bffSecret));
-    // Adresse retenue.
-    const ip = trusted ? (bffIp ?? null) : (request.ip ?? null);
+    // Le front (BFF du back-office ou serveur du site) n'est cru que si le secret est correct.
+    const trustedKey = Boolean(bffSecret && bffKey && sameSecret(bffKey, bffSecret));
+    // Avec une adresse de visiteur, le front appelle pour ce visiteur : on retient son adresse.
+    const ip = trustedKey && bffIp ? bffIp : (request.ip ?? null);
+    // Sans adresse de visiteur, le front lit pour lui-même.
+    const trustedServer = trustedKey && !bffIp;
     // Renvoie l'identifiant au client pour faciliter l'assistance.
     response.setHeader('x-request-id', requestId);
     // Mémorise l'identifiant pour la journalisation HTTP.
@@ -71,6 +76,7 @@ export function requestContextMiddleware(bffSecret?: string) {
       {
         requestId,
         ip,
+        trustedServer,
         // Longueur bornée avant tout enregistrement.
         userAgent: request.header('user-agent')?.slice(0, 300) ?? null,
       },

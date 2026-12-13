@@ -644,4 +644,41 @@ describe('protections HTTP', () => {
       await limited.stop();
     }
   });
+
+  // Débit des lectures : les visiteurs, et le serveur du site qui remplit son cache.
+  it('donne au serveur du site sa propre limite et compte chaque visiteur à part', async () => {
+    // Secret partagé avec les fronts.
+    const secret = 'secret-partage-des-tests-de-debit';
+    // Plafonds bas, pour ne pas envoyer des centaines de requêtes.
+    const limited = await Harness.start({
+      RATE_LIMIT_ENABLED: 'true',
+      RATE_LIMIT_PER_MINUTE: '3',
+      RATE_LIMIT_SERVER_PER_MINUTE: '6',
+      BFF_SHARED_SECRET: secret,
+    });
+    try {
+      // Envoie plusieurs lectures de la même route avec les mêmes en-têtes, et rend les statuts.
+      const read = async (count: number, headers: Record<string, string> = {}) => {
+        const statuses: number[] = [];
+        for (let i = 0; i < count; i += 1)
+          statuses.push((await limited.http.get('/api/v1/categories').set(headers)).status);
+        return statuses;
+      };
+      // Une adresse sans secret : trois lectures, puis refus.
+      expect(await read(4)).toEqual([200, 200, 200, 429]);
+      // Le serveur du site, depuis la même adresse, a son propre compteur et un plafond plus haut.
+      expect(await read(7, { 'x-bff-key': secret })).toEqual([200, 200, 200, 200, 200, 200, 429]);
+      // Pour une recherche, le site transmet l'adresse du visiteur : il est compté pour lui seul.
+      const visitor = { 'x-bff-key': secret, 'x-client-ip': '203.0.113.20' };
+      expect(await read(4, visitor)).toEqual([200, 200, 200, 429]);
+      // Un autre visiteur n'est pas gêné.
+      expect(await read(1, { 'x-bff-key': secret, 'x-client-ip': '203.0.113.21' })).toEqual([200]);
+      // Un faux secret ne donne pas le plafond du serveur : on retombe sur l'adresse directe,
+      // déjà bloquée.
+      expect(await read(1, { 'x-bff-key': 'devine' })).toEqual([429]);
+    } finally {
+      // Arrêt.
+      await limited.stop();
+    }
+  });
 });

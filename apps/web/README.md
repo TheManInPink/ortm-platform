@@ -11,14 +11,14 @@ pnpm dev:web    # le site sur http://localhost:3000
 
 Nx lit le fichier `.env` de la racine pour chaque tâche, alors c'est là qu'on les change. Aucune n'a le préfixe `NEXT_PUBLIC_` : elles restent sur le serveur Next.js et ne partent jamais au navigateur.
 
-| Variable            | À quoi elle sert                                                                                                                                   |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `API_URL`           | Adresse de l'API vue par le serveur Next.js (`http://localhost:3333` par défaut).                                                                  |
-| `PUBLIC_API_URL`    | Adresse de l'API vue par le navigateur, pour télécharger les pièces jointes des communiqués. Par défaut, la même que `API_URL`.                    |
-| `PUBLIC_WEB_URL`    | Adresse publique du site, pour les adresses canoniques, Open Graph, le JSON-LD et le plan du site.                                                 |
-| `REVALIDATE_SECRET` | Secret de la route `/api/revalidate`, le même que celui de l'API. Sans lui, la route répond 503 et le cache se renouvelle seulement avec le temps. |
-| `BFF_SHARED_SECRET` | Secret partagé avec l'API, pour qu'elle croie l'adresse IP du visiteur (lettre d'information, redirections).                                       |
-| `APP_ENV`           | Seule la valeur `production` ouvre le site aux moteurs de recherche. Ailleurs, `robots.txt` ferme tout et les pages portent `noindex`.             |
+| Variable            | À quoi elle sert                                                                                                                                                                                                        |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `API_URL`           | Adresse de l'API vue par le serveur Next.js (`http://localhost:3333` par défaut).                                                                                                                                       |
+| `PUBLIC_API_URL`    | Adresse de l'API vue par le navigateur, pour télécharger les pièces jointes des communiqués. Par défaut, la même que `API_URL`.                                                                                         |
+| `PUBLIC_WEB_URL`    | Adresse publique du site, pour les adresses canoniques, Open Graph, le JSON-LD et le plan du site.                                                                                                                      |
+| `REVALIDATE_SECRET` | Secret de la route `/api/revalidate`, le même que celui de l'API. Sans lui, la route répond 503 et le cache se renouvelle seulement avec le temps.                                                                      |
+| `BFF_SHARED_SECRET` | Secret partagé avec l'API. Il lui fait croire l'adresse IP du visiteur (recherche, lettre d'information, redirections) et reconnaître le serveur du site quand il remplit son cache (voir « Les données et le cache »). |
+| `APP_ENV`           | Seule la valeur `production` ouvre le site aux moteurs de recherche. Ailleurs, `robots.txt` ferme tout et les pages portent `noindex`.                                                                                  |
 
 ## Comment c'est organisé
 
@@ -39,6 +39,8 @@ Quand la rédaction publie, dépublie ou archive un article, l'API appelle `POST
 Pendant `next build`, l'API n'est pas toujours joignable (CI, image Docker). Les pages de l'accueil, des rubriques et des régions se construisent alors avec un contenu vide, et le message « API injoignable pendant le build » apparaît dans le journal. Elles sont reconstruites dès le premier appel de l'API, ou à la fin de leur durée de vie. Les pages d'articles, de rubriques et de régions ne sont jamais construites d'avance (`generateStaticParams` renvoie une liste vide) : chacune l'est à sa première visite. Hors du build, une erreur de l'API remonte : Next.js garde la dernière bonne version de la page, ou affiche `error.tsx` avec un bouton « Réessayer ».
 
 La mise en page ne fait jamais échouer une page. Sans API, elle prend des valeurs par défaut (sigle ORTM, année en cours).
+
+Vue de l'API, toutes ces lectures viennent de la même adresse, celle du serveur Next.js. Si l'API les comptait comme celles d'un visiteur, tout le public se partagerait la limite d'une seule personne (240 requêtes par minute et par route). Les lectures du cache présentent donc `BFF_SHARED_SECRET` seul (`serverHeaders` dans `src/lib/visitor.ts`). L'API les reconnaît et leur applique un plafond à part, plus haut (`RATE_LIMIT_SERVER_PER_MINUTE`, 3000 par défaut). Cette valeur ne change jamais, et c'est important : Next.js met les en-têtes dans la clé de son cache, et l'adresse de chaque visiteur créerait une copie du cache par visiteur. Les recherches font exception. Elles ne se répètent presque jamais, donc le cache ne leur sert à rien : `getArticles` les envoie sans cache (`cache: 'no-store'`), avec l'adresse du visiteur. L'API compte alors chaque recherche pour la personne qui la fait. Quelqu'un qui enchaîne les recherches est freiné sans bloquer les autres.
 
 ## Le référencement
 

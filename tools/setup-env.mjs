@@ -104,8 +104,10 @@ const lines = [
   'REVALIDATE_URL=',
   // Facultative en local, obligatoire en production.
   'MFA_REQUIRED=false',
-  // Limitation de débit active.
+  // Limitation de débit active, avec les plafonds par défaut (visiteur, serveur du site).
   'RATE_LIMIT_ENABLED=true',
+  'RATE_LIMIT_PER_MINUTE=',
+  'RATE_LIMIT_SERVER_PER_MINUTE=',
   // Groupe de connexions.
   'DATABASE_POOL_SIZE=10',
   // Comptes de démonstration locaux.
