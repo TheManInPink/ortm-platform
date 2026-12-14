@@ -22,3 +22,6 @@ docs/rapport-latex
 postman
 # Contrats générés par « pnpm contract ».
 apps/api/contract
+# Fichiers qu'une extension de l'éditeur (GitHub Copilot modernization) crée sur le poste.
+# Git les ignore grâce au .gitignore de leur dossier, mais Prettier ne lit que celui de la racine.
+.github/modernize
