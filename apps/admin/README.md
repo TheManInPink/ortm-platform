@@ -92,12 +92,12 @@ Les fichiers de `src/lib/server` commencent par `import 'server-only'` : si un c
 
 ## Les variables d'environnement
 
-| Variable                 | Rôle                                                                              |
-| ------------------------ | --------------------------------------------------------------------------------- |
-| `API_URL`                | adresse de l'API vue par le serveur Next.js (`http://localhost:3333` par défaut)  |
-| `BFF_SHARED_SECRET`      | secret partagé avec l'API, pour lui transmettre l'adresse du visiteur             |
-| `ADMIN_ORIGIN`           | adresse publique du back-office en ligne ; vide en local                          |
-| `REFRESH_TOKEN_TTL_DAYS` | durée de vie des cookies de session, la même que dans l'API (14 jours par défaut) |
+| Variable                 | Rôle                                                                                                                |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `API_URL`                | adresse de l'API vue par le serveur Next.js (`http://localhost:3333` par défaut)                                    |
+| `BFF_SHARED_SECRET`      | secret partagé avec l'API, pour lui transmettre l'adresse du visiteur ; obligatoire en ligne, même valeur que l'API |
+| `ADMIN_ORIGIN`           | adresse publique du back-office en ligne ; vide en local                                                            |
+| `REFRESH_TOKEN_TTL_DAYS` | durée de vie des cookies de session, la même que dans l'API (14 jours par défaut)                                   |
 
 Nx charge le fichier `.env` de la racine pour `pnpm dev:admin`.
 

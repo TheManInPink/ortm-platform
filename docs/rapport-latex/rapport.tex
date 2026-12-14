@@ -282,6 +282,8 @@ Vue de l'API, toutes les lectures du site viennent du même serveur. Sans préca
 public se serait partagé la limite de débit d'un seul visiteur. Le serveur du site se fait donc
 reconnaître avec un secret partagé, et l'API lui donne un plafond à part. Les recherches, qui ne
 profitent pas du cache, partent avec l'adresse du visiteur et sont comptées pour lui seul.
+Oublier ce secret au déploiement ramènerait le problème sans aucun message : l'API refuse donc
+de démarrer en ligne sans lui.
 
 L'en-tête porte une horloge calculée dans le navigateur, avec le fuseau de l'appareil : une page
 en cache afficherait sinon l'heure de sa construction. Le bandeau « À LA UNE » fait défiler les

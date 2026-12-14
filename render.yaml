@@ -59,6 +59,8 @@ services:
         # Exactement 32 octets en base64 : générez-la avec « openssl rand -base64 32 ».
         sync: false
       - key: BFF_SHARED_SECRET
+        # Valeur aléatoire créée par Render. Obligatoire : l'API refuse de démarrer en ligne sans
+        # elle. À recopier dans les variables du site et du back-office sur Vercel.
         generateValue: true
       # Secret de la route /api/revalidate du site (au moins 32 caractères), à saisir aussi dans
       # les variables du site sur Vercel. L'API appelle PUBLIC_WEB_URL/api/revalidate.

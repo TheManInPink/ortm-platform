@@ -193,6 +193,8 @@ describe('documentation protégée en staging', () => {
       WEB_ORIGINS: 'https://ortm-demo.example',
       MFA_REQUIRED: 'true',
       RATE_LIMIT_ENABLED: 'true',
+      // Secret partagé avec les serveurs Next.js, créé par Render.
+      BFF_SHARED_SECRET: 'secret-partage-de-la-demonstration',
       SWAGGER_ENABLED: 'true',
       GRAPHQL_INTROSPECTION: 'true',
       DOCS_USER: credentials.user,

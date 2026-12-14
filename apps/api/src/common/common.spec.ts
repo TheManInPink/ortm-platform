@@ -20,6 +20,7 @@ const PRODUCTION = {
   ...BASE,
   NODE_ENV: 'production',
   WEB_ORIGINS: 'https://ortm.example',
+  BFF_SHARED_SECRET: 'b'.repeat(40),
   STORAGE_DRIVER: 's3',
   S3_BUCKET: 'medias',
   S3_REGION: 'auto',
@@ -54,6 +55,9 @@ describe('configuration', () => {
       { WEB_ORIGINS: 'https://*.example' },
       { JWT_SECRET: 'court' },
       { ENCRYPTION_KEY: 'abcd' },
+      // Secret partagé avec les serveurs Next.js absent ou trop court.
+      { BFF_SHARED_SECRET: '' },
+      { BFF_SHARED_SECRET: 'b'.repeat(31) },
       // Swagger et GraphiQL restent fermés en production.
       { SWAGGER_ENABLED: 'true' },
       { GRAPHQL_INTROSPECTION: 'true' },
@@ -71,6 +75,7 @@ describe('configuration', () => {
       NODE_ENV: 'production',
       APP_ENV: 'staging',
       WEB_ORIGINS: 'https://ortm-demo.example',
+      BFF_SHARED_SECRET: 'b'.repeat(32),
     };
     // Accepté tel quel.
     expect(loadEnv(staging).APP_ENV).toBe('staging');
@@ -79,6 +84,8 @@ describe('configuration', () => {
     expect(() => loadEnv({ ...staging, WEB_ORIGINS: 'http://x.example' })).toThrow(
       'Configuration invalide',
     );
+    // Le secret partagé avec les serveurs Next.js aussi.
+    expect(() => loadEnv({ ...staging, BFF_SHARED_SECRET: '' })).toThrow('BFF_SHARED_SECRET');
     // Documentation ouverte en ligne : un mot de passe est obligatoire.
     const docs = { ...staging, SWAGGER_ENABLED: 'true', GRAPHQL_INTROSPECTION: 'true' };
     expect(() => loadEnv(docs)).toThrow('Configuration invalide');

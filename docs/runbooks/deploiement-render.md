@@ -29,6 +29,9 @@ Pour une démonstration ou un rendu de cours, c'est suffisant. Pour la vraie pro
 | `YOUTUBE_*`                                                      | à laisser vide tant que `LIVE_PROVIDER=fake`                                                                             |
 
 4. Valider. Le premier déploiement prend quelques minutes.
+
+   Render crée lui-même `JWT_SECRET` et `BFF_SHARED_SECRET`. Recopiez la valeur de `BFF_SHARED_SECRET` (onglet « Environment » du service) dans les variables du site et du back-office sur Vercel. L'API refuse de démarrer en ligne sans ce secret. Si les fronts ne l'ont pas, l'API ne reconnaît pas leurs serveurs : tout le site partage alors la limite de débit d'un seul visiteur.
+
 5. Ouvrir `https://<service>.onrender.com/api/v1/health/ready` : la réponse doit être `{"status":"ok"}`.
 6. Sur GitHub, onglet « Actions », lancer le workflow **Smoke test** avec cette adresse.
 
