@@ -258,6 +258,81 @@ query Communiques($page: Int, $year: Int, $month: Int, $day: Int) {
   }
 }
 
+# Un communiqué du Conseil des ministres, avec son texte, pour sa propre page.
+query Communique($slug: String!) {
+  communique(slug: $slug) {
+    ...CommuniqueCard
+    body
+  }
+}
+
+# Institution (étape 6)
+
+# Document de la Direction tel que l'affiche une carte : type, dates, région et fichier.
+fragment DocumentCard on InstitutionalDocument {
+  id
+  type
+  title
+  description
+  year
+  deadlineAt
+  publishedAt
+  region {
+    slug
+    name
+  }
+  file {
+    downloadPath
+    sizeBytes
+    mimeType
+  }
+}
+
+# Page d'accueil de la Direction : les trois derniers documents de chaque rubrique, en une
+# seule requête grâce aux alias de GraphQL.
+query DirectionOverview {
+  tenders: documents(type: "APPEL_OFFRES", pageSize: 3) {
+    total
+    items {
+      ...DocumentCard
+    }
+  }
+  tariffs: documents(type: "TARIF", pageSize: 3) {
+    total
+    items {
+      ...DocumentCard
+    }
+  }
+  biographies: documents(type: "BIOGRAPHIE_DG", pageSize: 3) {
+    total
+    items {
+      ...DocumentCard
+    }
+  }
+}
+
+# Une rubrique de la Direction (appels d'offres, tarifs ou anciens DG), page par page.
+query DirectionSection($type: String!, $page: Int) {
+  documents(type: $type, page: $page, pageSize: 12) {
+    page
+    pageCount
+    total
+    items {
+      ...DocumentCard
+    }
+  }
+}
+
+# Plan du site : les derniers communiqués publiés (50 au plus).
+query SitemapCommuniques {
+  communiques(pageSize: 50) {
+    items {
+      slug
+      sessionDate
+    }
+  }
+}
+
 # Plan du site : une page d'articles publiés (50 au plus, la taille maximale de l'API).
 query SitemapArticles($page: Int!) {
   articles(page: $page, pageSize: 50, sort: "ancien") {

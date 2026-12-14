@@ -1,6 +1,6 @@
 # Back-office (`apps/admin`)
 
-L'espace de travail de la rédaction et de la régie, en Next.js 16 avec l'App Router. C'est une application séparée du site public (voir l'[ADR 0010](../../docs/adr/0010-trois-applications.md)) : son code n'est jamais envoyé aux visiteurs du site. Depuis l'étape 3 de la [feuille de route](../../docs/FEUILLE-DE-ROUTE.md), on peut s'y connecter et suivre tout le circuit d'un article : la journaliste l'écrit, l'éditeur le relit, l'administrateur le publie. Depuis l'étape 5, la régie des directs permet de planifier un direct, d'obtenir sa clé de diffusion, de le tester, de le démarrer, de le terminer ou de l'annuler.
+L'espace de travail de la rédaction et de la régie, en Next.js 16 avec l'App Router. C'est une application séparée du site public (voir l'[ADR 0010](../../docs/adr/0010-trois-applications.md)) : son code n'est jamais envoyé aux visiteurs du site. Depuis l'étape 3 de la [feuille de route](../../docs/FEUILLE-DE-ROUTE.md), on peut s'y connecter et suivre tout le circuit d'un article : la journaliste l'écrit, l'éditeur le relit, l'administrateur le publie. Depuis l'étape 5, la régie des directs permet de planifier un direct, d'obtenir sa clé de diffusion, de le tester, de le démarrer, de le terminer ou de l'annuler. Depuis l'étape 6, on y gère aussi les communiqués du Conseil des ministres, les documents de la Direction, les réglages du site, les comptes et leurs permissions, les redirections des anciennes adresses, et on y lit le journal d'audit et la liste des abonnés.
 
 ```bash
 pnpm dev:api      # l'API sur http://localhost:3333
@@ -10,19 +10,31 @@ pnpm db:seed:demo # comptes demo.journaliste, demo.editeur et demo.admin (mot de
 
 ## Les pages
 
-| Adresse                           | Ce qu'on y fait                                                               |
-| --------------------------------- | ----------------------------------------------------------------------------- |
-| `/connexion`                      | identifiant et mot de passe, puis le code de vérification si l'API le demande |
-| `/`                               | tableau de bord : raccourcis selon le rôle, derniers articles, état de l'API  |
-| `/articles`                       | liste filtrable (recherche, statut, « mes articles », tri, pagination)        |
-| `/articles/nouveau`               | rédaction d'un nouvel article                                                 |
-| `/articles/[id]`                  | actions éditoriales, formulaire ou aperçu, historique des relectures          |
-| `/directs`                        | régie : liste des directs, relue toutes les 15 secondes                       |
-| `/directs/nouveau`                | planification d'un direct (titre, description, chaîne, début prévu)           |
-| `/directs/[id]`                   | régie d'un direct : état, clé de diffusion, commandes, alerte des 12 heures   |
-| `/compte`                         | identité, rôle, état de la sécurité                                           |
-| `/compte/mot-de-passe`            | changement du mot de passe, obligatoire tant qu'il est provisoire             |
-| `/compte/double-authentification` | QR code, premier code, codes de secours ; obligatoire pour un administrateur  |
+| Adresse                                     | Ce qu'on y fait                                                                   |
+| ------------------------------------------- | --------------------------------------------------------------------------------- |
+| `/connexion`                                | identifiant et mot de passe, puis le code de vérification si l'API le demande     |
+| `/`                                         | tableau de bord : raccourcis selon le rôle, derniers articles, état de l'API      |
+| `/articles`                                 | liste filtrable (recherche, statut, « mes articles », tri, pagination)            |
+| `/articles/nouveau`                         | rédaction d'un nouvel article                                                     |
+| `/articles/[id]`                            | actions éditoriales, formulaire ou aperçu, historique des relectures              |
+| `/directs`                                  | régie : liste des directs, relue toutes les 15 secondes                           |
+| `/directs/nouveau`                          | planification d'un direct (titre, description, chaîne, début prévu)               |
+| `/directs/[id]`                             | régie d'un direct : état, clé de diffusion, commandes, alerte des 12 heures       |
+| `/communiques`                              | communiqués du Conseil, brouillons compris, filtrés par jour, mois, année, statut |
+| `/communiques/nouveau`, `/communiques/[id]` | titre, date de la séance, texte, pièce jointe PDF, statut                         |
+| `/direction`                                | appels d'offres, tarifs et biographies des anciens DG, filtrés par type et statut |
+| `/direction/nouveau`, `/direction/[id]`     | type, présentation, année, région, date limite (appel d'offres), fichier          |
+| `/reglages`                                 | nom du site, logo, photo du Conseil, coordonnées, réseaux, quatre yeux            |
+| `/comptes`                                  | comptes, recherche par nom ou adresse, filtres par rôle et statut                 |
+| `/comptes/nouveau`                          | invitation d'un compte, avec un rôle de rang inférieur au sien                    |
+| `/comptes/[id]`                             | identité, rôle, statut, permissions individuelles datées, renvoi, suppression     |
+| `/comptes/roles`                            | tableau des rôles ; modification et transfert du Super-Admin pour son titulaire   |
+| `/redirections`                             | anciennes adresses du site et leur destination, ajout et suppression              |
+| `/abonnes`                                  | abonnés à la lettre d'information, en lecture seule                               |
+| `/journal`                                  | journal d'audit, filtré par famille d'actions, type d'élément, personne           |
+| `/compte`                                   | identité, rôle, état de la sécurité                                               |
+| `/compte/mot-de-passe`                      | changement du mot de passe, obligatoire tant qu'il est provisoire                 |
+| `/compte/double-authentification`           | QR code, premier code, codes de secours ; obligatoire pour un administrateur      |
 
 Les pages de l'espace de travail sont dans le groupe `src/app/(espace)`. Les parenthèses ne changent pas l'adresse : le groupe sert seulement à partager la barre de navigation (`(espace)/layout.tsx`) et la page d'erreur (`(espace)/error.tsx`). La page de connexion est en dehors, sans barre.
 
@@ -81,6 +93,22 @@ La clé de diffusion n'est demandée qu'au clic sur « Afficher la clé de diffu
 
 YouTube ne garde l'archive d'un direct que s'il dure moins de 12 heures. Dès 11 h 30 de direct (`isNearArchiveLimit` du domaine, la même règle que l'API), la fiche affiche une alerte qui demande de terminer le direct et d'en ouvrir un autre. Le problème signalé par la vérification automatique de l'API (`lastError`, par exemple un replay devenu illisible) s'affiche aussi en haut de la fiche et dans la liste.
 
+## L'institution et les réglages
+
+Les communiqués et les documents de la Direction ont chacun une liste, une page de création et une fiche. Les listes montrent aussi les brouillons, grâce à deux routes de lecture ajoutées à l'API pour l'étape 6 (`GET /admin/communiques` et `GET /admin/documents`, avec leur version par identifiant). Leurs filtres vivent dans l'adresse, comme ceux des articles : `src/lib/list-params.ts` les vérifie avec le schéma de l'API et ignore une valeur fausse au lieu de faire planter la page.
+
+La pièce jointe d'un communiqué et le fichier d'un document partent vers l'API en `PRIVE`. Personne ne peut donc les lire par l'adresse des médias. Le site ne les sert qu'une fois le contenu publié, par sa propre adresse de téléchargement : un appel d'offres en brouillon ne fuit pas avant l'heure. La date limite d'un appel d'offres est saisie à l'heure de l'ordinateur, puis envoyée en UTC.
+
+Les réglages utilisent les clés de l'API (`contact.email`, `social.x`...). Comme React Hook Form lit les points comme des objets imbriqués, le formulaire a ses propres noms et les traduit à l'envoi. Un réseau laissé vide est envoyé comme `null` : le site ne l'affiche plus. Le logo et la photo du Conseil réutilisent le composant de l'illustration des articles, avec leurs propres textes.
+
+## Les comptes et les permissions
+
+Le back-office suit les limites de l'API, et les explique au lieu de laisser échouer un envoi. Un compte de rang égal ou supérieur au sien (un autre administrateur, le Super-Admin, ou soi-même) reste en lecture seule, avec une phrase qui dit pourquoi. Le formulaire ne propose que les rôles de rang inférieur dont on a toutes les permissions. Une permission qu'on n'a pas soi-même ne peut être ni donnée ni retirée, donc sa case est désactivée, et `role:manage` n'est jamais proposé pour un autre rôle. Enfin, le rôle d'un compte n'est envoyé que s'il change, parce que l'API revérifie tout rôle reçu, même identique.
+
+L'API reste la seule à décider : une requête forgée avec un vrai jeton anti-CSRF est refusée (`ELEVATION_INTERDITE`, `RANG_INSUFFISANT`), ce que vérifie le parcours Playwright. Le transfert du rôle de Super-Admin redemande le mot de passe et un code. Un mauvais code renvoie une erreur 401 `REAUTHENTIFICATION` : le BFF ne la prend pas pour une session expirée, donc il ne renouvelle rien et ne déconnecte personne.
+
+Chaque page vérifie la permission dont elle a besoin. Sans elle, la page « Accès refusé » nomme la permission manquante en clair et propose de revenir au tableau de bord. Les liens de la barre suivent les mêmes règles (`src/lib/navigation.ts`), permissions individuelles comprises.
+
 ## Les écrans obligatoires du compte
 
 Un compte créé par un administrateur reçoit un mot de passe provisoire. Tant qu'il n'est pas changé, toute page renvoie vers `/compte/mot-de-passe`, puis revient à la page demandée. De même, quand l'API exige la double authentification (`MFA_REQUIRED=true`, obligatoire en ligne), elle refuse les demandes d'un administrateur qui ne l'a pas activée, avec le code `MFA_A_ACTIVER`. Le back-office l'envoie alors vers `/compte/double-authentification`. Le QR code est produit dans le navigateur avec la bibliothèque `qrcode` : le secret ne part vers aucun service extérieur. Les dix codes de secours ne sont montrés qu'une fois, et le bouton « Continuer » attend qu'on coche « J'ai rangé ces codes en lieu sûr ».
@@ -122,9 +150,11 @@ Nx charge le fichier `.env` de la racine pour `pnpm dev:admin`.
 
 - le rendu, la validation et les interactions des formulaires (connexion avec code, mot de passe, double authentification, article, illustration, boutons d'action, planification d'un direct) ;
 - la régie d'un direct : relecture régulière de l'état, clé demandée au clic puis copiée et masquée, commandes avec confirmation, refus de l'API, alerte des 12 heures et règles de `src/lib/live-control.ts` ;
+- les formulaires de l'étape 6 : communiqué, document de la Direction (date limite, année, région), fichier joint, réglages, invitation et modification d'un compte, permissions individuelles et d'un rôle, transfert du Super-Admin, actions sur un compte, redirections ;
+- les refus : page « Accès refusé », liens cachés selon les droits, messages `ELEVATION_INTERDITE`, `RANG_INSUFFISANT` et permission manquante ;
 - les cas d'erreur : identifiants refusés, trop d'essais, réseau coupé, conflit 409, erreurs par champ, article incomplet ;
 - les boutons désactivés pendant l'envoi et l'alerte avant de quitter ;
-- les route handlers du BFF (liste blanche, origine, jeton anti-CSRF, renouvellement puis nouvel essai, cookies `HttpOnly`, aucun jeton dans les réponses) et `proxy.ts` (redirection, renouvellement unique pour des requêtes simultanées).
+- les route handlers du BFF (liste blanche, `PUT`, origine, jeton anti-CSRF, renouvellement puis nouvel essai, session gardée après une réauthentification ratée, cookies `HttpOnly`, aucun jeton dans les réponses) et `proxy.ts` (redirection, renouvellement unique pour des requêtes simultanées).
 
 Les tests serveur commencent par `// @vitest-environment node` : ils tournent dans Node.js, sans faux navigateur. L'envoi réussi d'une image n'est pas testé ici, parce que le `fetch` de Node.js et MSW ne s'entendent pas sur les corps multipart dans jsdom. Le parcours Playwright le fait avec une vraie image. Les tests de bout en bout sont dans [`apps/admin-e2e`](../admin-e2e/README.md).
 

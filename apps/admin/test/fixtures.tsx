@@ -9,7 +9,15 @@ import type { ReactElement } from 'react';
 // Fournisseur du jeton anti-CSRF.
 import { CsrfProvider } from '../src/lib/client/csrf';
 // Formes des données.
-import type { AdminArticle, AdminLive, Me } from '../src/lib/types';
+import type {
+  AdminArticle,
+  AdminCommunique,
+  AdminDocument,
+  AdminLive,
+  AdminUser,
+  Me,
+  RoleInfo,
+} from '../src/lib/types';
 
 // Jeton anti-CSRF des tests (43 caractères base64url).
 export const CSRF = 'jeton-csrf-de-test-0123456789abcdefghijklmn';
@@ -115,6 +123,85 @@ export function articleOf(overrides: Partial<AdminArticle> = {}): AdminArticle {
     archiveReason: null,
     availableActions: ['SOUMETTRE', 'ARCHIVER'],
     reviews: [],
+    ...overrides,
+  };
+}
+
+// Identifiants des contenus de l'étape 6.
+export const COMMUNIQUE_ID = '0193f5a4-0000-7000-8000-0000000000f1';
+export const DOCUMENT_ID = '0193f5a4-0000-7000-8000-0000000000f2';
+export const USER_ID = '0193f5a4-0000-7000-8000-0000000000b1';
+export const MEDIA_ID = '0193f5a4-0000-7000-8000-0000000000f3';
+
+// Communiqué de test, en brouillon.
+export function communiqueOf(overrides: Partial<AdminCommunique> = {}): AdminCommunique {
+  return {
+    id: COMMUNIQUE_ID,
+    slug: 'conseil-des-ministres-du-9-decembre-2026',
+    title: 'Conseil des ministres du 9 décembre 2026',
+    sessionDate: '2026-12-09',
+    body: '<p>Le Conseil des ministres s’est réuni.</p>',
+    status: 'BROUILLON',
+    file: null,
+    documentId: null,
+    fileName: null,
+    createdAt: '2026-12-09T10:00:00.000Z',
+    updatedAt: '2026-12-09T11:00:00.000Z',
+    ...overrides,
+  };
+}
+
+// Document de test : un appel d'offres en brouillon.
+export function documentOf(overrides: Partial<AdminDocument> = {}): AdminDocument {
+  return {
+    id: DOCUMENT_ID,
+    type: 'APPEL_OFFRES',
+    title: 'Acquisition d’émetteurs FM',
+    description: 'Fourniture et installation.',
+    year: 2026,
+    region: null,
+    regionId: null,
+    deadlineAt: '2026-12-31T17:00:00.000Z',
+    publishedAt: null,
+    status: 'BROUILLON',
+    file: null,
+    mediaId: null,
+    fileName: null,
+    createdAt: '2026-12-09T10:00:00.000Z',
+    updatedAt: '2026-12-09T11:00:00.000Z',
+    ...overrides,
+  };
+}
+
+// Rôles tels que /admin/roles les renvoie, du plus élevé au plus faible.
+export const ROLE_INFOS: RoleInfo[] = [...ROLES]
+  .sort((a, b) => b.rank - a.rank)
+  .map((role) => ({
+    id: `role-${role.code.toLowerCase()}`,
+    code: role.code,
+    label: role.label,
+    rank: role.rank,
+    assignable: role.code !== 'SUPER_ADMIN',
+    permissions: [...role.permissions].sort(),
+  }));
+
+// Compte de test : un journaliste actif.
+export function userOf(overrides: Partial<AdminUser> = {}): AdminUser {
+  // Définition du rôle journaliste.
+  const role = ROLE_INFOS.find((item) => item.code === 'JOURNALISTE');
+  if (!role) throw new Error('JOURNALISTE');
+  return {
+    id: USER_ID,
+    email: 'awa.traore@ortm.test',
+    username: 'awa.traore',
+    displayName: 'Awa Traoré',
+    jobTitle: 'Reporter',
+    status: 'ACTIF',
+    mfaEnabled: false,
+    lastLoginAt: null,
+    createdAt: '2026-12-01T10:00:00.000Z',
+    role: { code: role.code, label: role.label, rank: role.rank },
+    grants: [],
     ...overrides,
   };
 }

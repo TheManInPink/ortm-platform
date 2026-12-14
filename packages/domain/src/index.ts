@@ -8,5 +8,7 @@ export * from './lib/editorial.js';
 export * from './lib/live.js';
 // Texte, dates et identifiants.
 export * from './lib/text.js';
+// Adresses du site public.
+export * from './lib/site.js';
 // Schémas de validation Zod et types associés.
 export * from './lib/schemas.js';

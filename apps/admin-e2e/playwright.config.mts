@@ -29,6 +29,8 @@ const bffSecret = 'secret-partage-du-parcours-e2e-0123456789';
 
 // Valeurs lues par les tests. Les processus de Playwright héritent de ces variables.
 process.env['FAKE_API_URL'] = fakeApiUrl;
+// Vraie API du parcours, pour vérifier ce que le site public en reçoit.
+process.env['REAL_API_URL'] = realApiUrl;
 // Mot de passe des comptes du parcours, créés par packages/database/prisma/seed-e2e.ts.
 process.env['E2E_PASSWORD'] = 'Une phrase de passe du parcours 2026';
 
@@ -93,7 +95,7 @@ export default defineConfig({
     },
     {
       name: 'parcours',
-      testMatch: /(parcours|regie)\.spec\.ts$/,
+      testMatch: /(parcours|regie|institution)\.spec\.ts$/,
       use: { ...devices['Desktop Chrome'], baseURL: parcoursURL },
     },
   ],

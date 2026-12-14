@@ -92,6 +92,34 @@ describe('ArticleActions', () => {
     expect(router.refresh).toHaveBeenCalled();
   });
 
+  // La page relue n'offre plus aucune action à l'autrice : la confirmation doit rester. Le
+  // parcours Playwright a trouvé ce cas, où le message disparaissait avec le bloc.
+  it('garde la confirmation quand la page relue n’offre plus d’action', async () => {
+    const user = userEvent.setup();
+    acceptTransitions();
+    const { rerender } = renderWithCsrf(
+      <ArticleActions
+        article={articleOf()}
+        actions={['SOUMETTRE']}
+        canDelete={false}
+        blocked={false}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Soumettre à la relecture' }));
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    // Ce que renvoie la page serveur après router.refresh().
+    rerender(
+      <ArticleActions
+        article={articleOf({ status: 'EN_RELECTURE', version: 4 })}
+        actions={[]}
+        canDelete={false}
+        blocked={false}
+      />,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('L’article est envoyé en relecture.');
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
   // Action destructive : confirmation, et motif obligatoire.
   it('demande un motif et une confirmation avant d’archiver', async () => {
     const user = userEvent.setup();

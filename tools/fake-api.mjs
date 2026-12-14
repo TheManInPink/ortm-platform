@@ -1,7 +1,8 @@
 // Fausse API pour les tests Playwright des deux fronts.
 // Avec elle, les tests ne dépendent ni de PostgreSQL ni de la vraie API, et on peut simuler une
 // panne ou une modification de contenu.
-// - REST : sonde de santé, résolution des anciennes adresses, lettre d'information, médias.
+// - REST : sonde de santé, résolution des anciennes adresses, lettre d'information, médias,
+//   fichiers des communiqués et des documents de la Direction.
 // - Faux flux : un son WAV muet (radio, épisode) et un flux HLS en panne (« Flux indisponible »).
 // - GraphQL : les requêtes du site sont exécutées pour de vrai sur le contrat de l'API
 //   (apps/api/contract/schema.graphql), avec les données de démonstration ci-dessous. Une
@@ -113,7 +114,11 @@ function makeCommunique(index, sessionDate) {
     slug: `communique-${sessionDate}`,
     title: `Communiqué du Conseil des ministres du ${sessionDate.split('-').reverse().join('/')}`,
     sessionDate,
-    body: '',
+    // Le plus récent a aussi un texte, lu sur sa propre page.
+    body:
+      index === 1
+        ? '<p>Le Conseil des ministres s’est réuni en sa session ordinaire au palais de Koulouba.</p><h2>Au titre du ministère de la Communication</h2><p>Le Conseil a adopté un projet de décret.</p>'
+        : '',
     file: {
       downloadPath: `/api/v1/communiques/communique-${sessionDate}/download`,
       sizeBytes: 245_760,
@@ -121,6 +126,63 @@ function makeCommunique(index, sessionDate) {
     },
   };
 }
+
+// Document de la Direction (appel d'offres, tarifs, biographie d'un ancien directeur général).
+function makeDocument(id, type, title, extra = {}) {
+  return {
+    id,
+    type,
+    title,
+    description: '',
+    year: 2026,
+    region: null,
+    deadlineAt: null,
+    publishedAt: '2026-12-01T09:00:00.000Z',
+    file: {
+      downloadPath: `/api/v1/documents/${id}/download`,
+      sizeBytes: 524_288,
+      mimeType: 'application/pdf',
+    },
+    ...extra,
+  };
+}
+
+// Documents publiés : treize appels d'offres (deux pages de douze), dont un clos, deux grilles
+// de tarifs et deux biographies, dont une rédigée sans fichier.
+const DOCUMENTS = [
+  makeDocument('d1', 'APPEL_OFFRES', 'Acquisition de caméras pour ORTM 2', {
+    description: 'Fourniture de six caméras de reportage et de leurs accessoires.',
+    deadlineAt: '2099-01-15T17:00:00.000Z',
+    publishedAt: '2026-12-08T09:00:00.000Z',
+  }),
+  makeDocument('d2', 'APPEL_OFFRES', 'Rénovation du studio de Radio Rurale de Kayes', {
+    region: { slug: 'kayes', name: 'Kayes' },
+    deadlineAt: '2026-11-15T17:00:00.000Z',
+    publishedAt: '2026-10-20T09:00:00.000Z',
+  }),
+  ...Array.from({ length: 11 }, (_, index) =>
+    makeDocument(`d${index + 10}`, 'APPEL_OFFRES', `Appel d’offres numéro ${index + 3}`, {
+      deadlineAt: '2099-03-01T17:00:00.000Z',
+      publishedAt: `2026-09-${String(index + 10).padStart(2, '0')}T09:00:00.000Z`,
+    }),
+  ),
+  makeDocument('d3', 'TARIF', 'Tarifs publicitaires 2027', {
+    year: 2027,
+    publishedAt: '2026-12-02T09:00:00.000Z',
+    file: {
+      downloadPath: '/api/v1/documents/d3/download',
+      sizeBytes: 1_572_864,
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    },
+  }),
+  makeDocument('d4', 'TARIF', 'Tarifs des communiqués radio'),
+  makeDocument('d5', 'BIOGRAPHIE_DG', 'Directeur général de 1992 à 1999', {
+    description: 'Journaliste de formation.\nIl a lancé la deuxième chaîne de télévision.',
+    year: null,
+    file: null,
+  }),
+  makeDocument('d6', 'BIOGRAPHIE_DG', 'Directrice générale de 2005 à 2011', { year: null }),
+];
 
 // Chaînes, dans l'ordre réglé dans le back-office. Radio Mali a un flux audio simple, la
 // Chaîne 2 un flux HLS qui ne répond pas, la Radio Rurale pas de flux du tout.
@@ -438,6 +500,21 @@ const rootValue = {
       .map(summary);
     return { ...article, related };
   },
+  // Un communiqué et son texte.
+  communique: ({ slug }) => {
+    const communique = data.communiques.find((item) => item.slug === slug);
+    if (!communique) throw notFound('Communiqué introuvable');
+    return communique;
+  },
+  // Documents de la Direction filtrés par type, les plus récents d'abord.
+  documents: ({ page = 1, pageSize = 20, type }) =>
+    paginate(
+      DOCUMENTS.filter((item) => !type || item.type === type).sort((a, b) =>
+        b.publishedAt.localeCompare(a.publishedAt),
+      ),
+      page,
+      pageSize,
+    ),
   // Communiqués filtrés par date de séance.
   communiques: ({ page = 1, pageSize = 20, year, month, day }) => {
     const items = data.communiques.filter((item) => {
@@ -682,8 +759,11 @@ const server = createServer(async (request, response) => {
     );
   }
 
-  // Pièce jointe d'un communiqué (un PDF minimal).
-  if (request.method === 'GET' && /^\/api\/v1\/communiques\/[\w-]+\/download$/.test(url.pathname)) {
+  // Pièce jointe d'un communiqué ou fichier d'un document de la Direction (un PDF minimal).
+  if (
+    request.method === 'GET' &&
+    /^\/api\/v1\/(communiques\/[\w-]+|documents\/d\d+)\/download$/.test(url.pathname)
+  ) {
     response.writeHead(200, { 'content-type': 'application/pdf' });
     return response.end('%PDF-1.4\n%%EOF\n');
   }

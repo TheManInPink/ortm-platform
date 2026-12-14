@@ -4,6 +4,7 @@
 
 // Codes du domaine : rôles, permissions, statuts et actions des articles, statuts des directs.
 import type {
+  DOCUMENT_TYPES,
   EditorialAction,
   EditorialStatus,
   LiveStatus,
@@ -153,6 +154,10 @@ export interface MediaAsset {
   // Texte alternatif et crédit enregistrés.
   altText: string;
   credit: string;
+  // Nom du fichier envoyé, type et poids (utiles pour un document).
+  originalName?: string;
+  mimeType?: string;
+  sizeBytes?: number;
 }
 
 // Chaîne de télévision ou de radio (liste /channels).
@@ -208,4 +213,167 @@ export interface TokenPair {
   refreshToken: string;
   // Durée de vie du jeton d'accès, en secondes.
   expiresIn: number;
+}
+
+// Statut de publication d'un communiqué ou d'un document.
+export type PublicationStatus = 'BROUILLON' | 'PUBLIE' | 'ARCHIVE';
+
+// Type d'un document de la Direction.
+export type DocumentType = (typeof DOCUMENT_TYPES)[number];
+
+// Fichier joint, tel que l'API le décrit (sans son emplacement de stockage).
+export interface FileInfo {
+  // Nom d'origine, type et poids.
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  // Adresse de téléchargement publique (servie seulement une fois le contenu publié).
+  downloadPath: string;
+}
+
+// Communiqué du Conseil des ministres, vu par le back-office.
+export interface AdminCommunique {
+  // Identifiant et adresse publique.
+  id: string;
+  slug: string;
+  // Titre, date de la séance (AAAA-MM-JJ) et texte HTML.
+  title: string;
+  sessionDate: string;
+  body: string;
+  // Statut de publication.
+  status: PublicationStatus;
+  // Pièce jointe : description publique, identifiant du média et nom du fichier.
+  file: FileInfo | null;
+  documentId: string | null;
+  fileName: string | null;
+  // Dates de création et de dernière modification.
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Document de la Direction, vu par le back-office.
+export interface AdminDocument {
+  // Identifiant.
+  id: string;
+  // Appel d'offres, tarifs ou biographie d'un ancien directeur général.
+  type: DocumentType;
+  // Titre et présentation.
+  title: string;
+  description: string;
+  // Année et région, facultatives.
+  year: number | null;
+  region: { name: string; slug: string } | null;
+  regionId: string | null;
+  // Date limite d'un appel d'offres.
+  deadlineAt: string | null;
+  // Première publication, et statut.
+  publishedAt: string | null;
+  status: PublicationStatus;
+  // Fichier : description publique, identifiant du média et nom du fichier.
+  file: FileInfo | null;
+  mediaId: string | null;
+  fileName: string | null;
+  // Dates de création et de dernière modification.
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Statut d'un compte.
+export type UserStatus = 'INVITE' | 'ACTIF' | 'SUSPENDU';
+
+// Compte, tel que l'API d'administration le renvoie (ni mot de passe, ni secret).
+export interface AdminUser {
+  // Identifiant et identité.
+  id: string;
+  email: string;
+  username: string;
+  displayName: string;
+  jobTitle: string | null;
+  // État du compte et double authentification.
+  status: UserStatus;
+  mfaEnabled: boolean;
+  // Dernière connexion et création.
+  lastLoginAt: string | null;
+  createdAt: string;
+  // Rôle et rang.
+  role: { code: RoleCode; label: string; rank: number };
+  // Permissions individuelles, éventuellement limitées dans le temps.
+  grants: { permissionCode: PermissionCode; expiresAt: string | null }[];
+}
+
+// Rôle et ses permissions.
+export interface RoleInfo {
+  // Identifiant et code.
+  id: string;
+  code: RoleCode;
+  // Libellé, rang hiérarchique, et attribuable par un formulaire (faux pour le Super-Admin).
+  label: string;
+  rank: number;
+  assignable: boolean;
+  // Permissions du rôle, triées.
+  permissions: PermissionCode[];
+}
+
+// Permission du catalogue, avec son libellé.
+export interface PermissionInfo {
+  // Code technique.
+  code: PermissionCode;
+  // Phrase affichée.
+  label: string;
+}
+
+// Redirection d'une ancienne adresse.
+export interface RedirectRule {
+  // Identifiant.
+  id: string;
+  // Ancienne adresse et nouvelle destination.
+  fromPath: string;
+  toPath: string;
+  // 301 (définitive) ou 302 (temporaire).
+  permanent: boolean;
+  // Date de création.
+  createdAt: string;
+}
+
+// Ligne du journal d'audit.
+export interface AuditEntry {
+  // Numéro (texte : JSON ne connaît pas les grands entiers).
+  id: string;
+  // Auteur de l'action (null pour une tâche automatique) et son nom.
+  actorId: string | null;
+  actor: { displayName: string } | null;
+  // Action (« compte.creer »...), type et identifiant de l'élément touché.
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  // Détails propres à l'action.
+  details: Record<string, unknown> | null;
+  // Adresse IP et identifiant de la requête.
+  ip: string | null;
+  requestId: string | null;
+  // Moment de l'action.
+  createdAt: string;
+}
+
+// Abonné à la lettre d'information.
+export interface Subscriber {
+  // Identifiant et adresse.
+  id: string;
+  email: string;
+  // En attente de confirmation, confirmé ou désinscrit.
+  status: 'EN_ATTENTE' | 'CONFIRME' | 'DESINSCRIT';
+  // Date du consentement et de la confirmation.
+  consentAt: string;
+  confirmedAt: string | null;
+}
+
+// Réglages du site, tels que /admin/settings les renvoie (clés à points).
+export type SiteSettings = Record<string, unknown>;
+
+// Réglages publics, avec les adresses des images (/settings).
+export interface PublicSettings {
+  // Adresse du logo, ou null.
+  'site.logoUrl': string | null;
+  // Adresse de la photo du bloc des communiqués, ou null.
+  'site.communiquePhotoUrl': string | null;
 }

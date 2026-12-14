@@ -22,6 +22,8 @@ import {
 import { canManageRank, forbiddenGrants, ROLES, type Actor } from './permissions.js';
 // Fonctions testées : validation.
 import {
+  adminCommuniqueQuerySchema,
+  adminDocumentQuerySchema,
   articleTransitionSchema,
   loginSchema,
   paginationSchema,
@@ -29,6 +31,8 @@ import {
   settingsUpdateSchema,
   siteRevalidationSchema,
 } from './schemas.js';
+// Fonctions testées : adresses du site.
+import { isSitePath } from './site.js';
 // Fonctions testées : texte.
 import { editorialDay, formatPublicationDate, parseYouTubeId, slugify } from './text.js';
 
@@ -283,6 +287,31 @@ describe('schémas Zod', () => {
       expect(redirectSchema.safeParse({ fromPath: '/a', toPath }).success).toBe(false);
   });
 
+  // Une page du nouveau site passe avant toute redirection : inutile d'en enregistrer une.
+  it('refuse de rediriger une adresse du nouveau site', () => {
+    // Accueil, page d'article, page de la Direction (avec des paramètres) : refusés.
+    for (const fromPath of ['/', '/articles/budget', '/direction?type=tarifs'])
+      expect(redirectSchema.safeParse({ fromPath, toPath: '/a' }).success).toBe(false);
+    // Une ancienne adresse de l'ancien site passe, même si elle ressemble à une page.
+    expect(
+      redirectSchema.safeParse({ fromPath: '/index.php?option=com_content', toPath: '/' }).success,
+    ).toBe(true);
+    expect(redirectSchema.safeParse({ fromPath: '/articles-2019', toPath: '/' }).success).toBe(
+      true,
+    );
+  });
+
+  // Les recherches du back-office ajoutent le statut aux filtres publics.
+  it('filtre les listes du back-office par statut', () => {
+    // Communiqués : statut et date ensemble.
+    expect(adminCommuniqueQuerySchema.parse({ status: 'BROUILLON', year: '2026' })).toMatchObject({
+      status: 'BROUILLON',
+      year: 2026,
+    });
+    // Documents : statut inconnu refusé.
+    expect(adminDocumentQuerySchema.safeParse({ status: 'EN_RELECTURE' }).success).toBe(false);
+  });
+
   // Clés fermées.
   it('refuse un paramètre inconnu', () => {
     // Clé non prévue.
@@ -299,12 +328,39 @@ describe('schémas Zod', () => {
     expect(siteRevalidationSchema.parse({ contents: ['audiovisuel', 'directs'] }).contents).toEqual(
       ['audiovisuel', 'directs'],
     );
+    // Documents de la Direction.
+    expect(siteRevalidationSchema.parse({ contents: ['direction'] }).contents).toEqual([
+      'direction',
+    ]);
     // Liste vide, contenu inconnu ou champ en trop : refusés.
     expect(siteRevalidationSchema.safeParse({ contents: [] }).success).toBe(false);
     expect(siteRevalidationSchema.safeParse({ contents: ['tout'] }).success).toBe(false);
     expect(siteRevalidationSchema.safeParse({ contents: ['articles'], path: '/' }).success).toBe(
       false,
     );
+  });
+});
+
+// Adresses du site public.
+describe('adresses du site', () => {
+  // Pages du nouveau site.
+  it('reconnaît les pages du nouveau site, sans tenir compte des paramètres', () => {
+    // Accueil, page, sous-page, page avec paramètres ou ancre.
+    for (const path of [
+      '/',
+      '/direction',
+      '/direction/tarifs',
+      '/communiques?annee=2026',
+      '/sport#x',
+    ])
+      expect(isSitePath(path)).toBe(true);
+  });
+
+  // Anciennes adresses.
+  it('laisse passer les adresses qui ne sont pas des pages du site', () => {
+    // Un début commun ne suffit pas : il faut le chemin entier ou un « / » après.
+    for (const path of ['/index.php', '/directions', '/articles.html', '/rubrique/sport'])
+      expect(isSitePath(path)).toBe(false);
   });
 });
 

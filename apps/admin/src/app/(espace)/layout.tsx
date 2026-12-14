@@ -3,12 +3,12 @@
 
 // Lien interne de Next.js.
 import Link from 'next/link';
-// Vérification des permissions.
-import { can } from '@ortm/domain';
 // Bouton de déconnexion.
 import { LogoutButton } from '../../components/logout-button';
 // Libellé du rôle et acteur.
 import { roleLabel, toActor } from '../../lib/labels';
+// Liens selon les droits.
+import { workspaceLinks } from '../../lib/navigation';
 // Profil (renvoie vers la connexion sans session).
 import { getMe } from '../../lib/server/api';
 
@@ -16,13 +16,8 @@ import { getMe } from '../../lib/server/api';
 export default async function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   // Personne connectée.
   const me = await getMe();
-  // Liens de la barre de navigation : la régie seulement pour qui peut planifier un direct.
-  const links = [
-    { href: '/', label: 'Tableau de bord' },
-    { href: '/articles', label: 'Articles' },
-    ...(can(toActor(me), 'live:create') ? [{ href: '/directs', label: 'Directs' }] : []),
-    { href: '/compte', label: 'Mon compte' },
-  ];
+  // Liens de la barre de navigation : chaque page n'apparaît que pour qui peut l'utiliser.
+  const links = workspaceLinks(toActor(me));
   return (
     <>
       <div className="border-b border-encre-douce/20 bg-papier">

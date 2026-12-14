@@ -14,7 +14,7 @@ import { forgetRefreshes } from '../../../../lib/session/refresh';
 // Noms des cookies.
 import { ACCESS_COOKIE, CSRF_COOKIE, REFRESH_COOKIE } from '../../../../lib/session/session';
 // Élément testé.
-import { DELETE, GET, PATCH, POST } from './route';
+import { DELETE, GET, PATCH, POST, PUT } from './route';
 
 // Jeton de renouvellement de test (« session.secret »).
 const REFRESH = 'session-de-test.secret-de-test-assez-long';
@@ -33,14 +33,49 @@ describe('BFF /bff/api/*', () => {
   // Chaque test repart sans renouvellement en mémoire.
   beforeEach(() => forgetRefreshes());
 
-  // Liste blanche.
+  // Liste blanche : le journal et les abonnés se lisent seulement côté serveur.
   it('refuse une route qui n’est pas dans la liste', async () => {
-    const response = await GET(
-      nextRequest('/bff/api/admin/users', { cookies: sessionCookies() }),
-      context('admin/users'),
+    for (const path of ['admin/audit-logs', 'admin/newsletter/subscribers']) {
+      const response = await GET(
+        nextRequest(`/bff/api/${path}`, { cookies: sessionCookies() }),
+        context(path),
+      );
+      expect(response.status).toBe(404);
+      expect(await response.json()).toMatchObject({ code: 'INTROUVABLE' });
+    }
+  });
+
+  // Remplacement complet (PUT) : permissions d'un compte, avec son corps.
+  it('transmet un remplacement PUT des permissions d’un compte', async () => {
+    const user = '0193f5a4-0000-7000-8000-0000000000b1';
+    let received: unknown = null;
+    server.use(
+      http.put(`${API}/admin/users/${user}/permissions`, async ({ request }) => {
+        received = await request.json();
+        return HttpResponse.json({ id: user, grants: [] });
+      }),
     );
-    expect(response.status).toBe(404);
-    expect(await response.json()).toMatchObject({ code: 'INTROUVABLE' });
+    const response = await PUT(
+      nextRequest(`/bff/api/admin/users/${user}/permissions`, {
+        method: 'PUT',
+        cookies: sessionCookies(),
+        headers: { ...sameOrigin(CSRF), 'content-type': 'application/json' },
+        body: JSON.stringify({ grants: [{ permission: 'audit:read', expiresAt: null }] }),
+      }),
+      context(`admin/users/${user}/permissions`),
+    );
+    expect(response.status).toBe(200);
+    expect(received).toEqual({ grants: [{ permission: 'audit:read', expiresAt: null }] });
+    // PUT n'est pas permis partout : un compte se modifie par PATCH.
+    const refused = await PUT(
+      nextRequest(`/bff/api/admin/users/${user}`, {
+        method: 'PUT',
+        cookies: sessionCookies(),
+        headers: sameOrigin(CSRF),
+      }),
+      context(`admin/users/${user}`),
+    );
+    expect(refused.status).toBe(405);
   });
 
   // Régie des directs : seules les commandes connues passent, et la clé se lit en GET seulement.
@@ -288,6 +323,45 @@ describe('BFF /bff/api/*', () => {
     );
     expect(response.status).toBe(200);
     expect(calls).toBe(2);
+  });
+
+  // Mot de passe redemandé et faux : ce n'est pas la session qui est refusée. Ni
+  // renouvellement, ni nouvel essai (il compterait comme une tentative de plus), ni cookies
+  // effacés : l'erreur de l'API est recopiée.
+  it('garde la session quand une réauthentification échoue', async () => {
+    let refreshes = 0;
+    let calls = 0;
+    server.use(
+      http.post(`${API}/auth/refresh`, () => {
+        refreshes += 1;
+        return HttpResponse.json({
+          accessToken: accessToken(900),
+          refreshToken: 'x.y',
+          expiresIn: 900,
+        });
+      }),
+      http.post(`${API}/admin/super-admin/transfer`, () => {
+        calls += 1;
+        return HttpResponse.json(
+          problem(401, 'REAUTHENTIFICATION', 'Mot de passe ou code incorrect'),
+          { status: 401 },
+        );
+      }),
+    );
+    const response = await POST(
+      nextRequest('/bff/api/admin/super-admin/transfer', {
+        method: 'POST',
+        cookies: sessionCookies(),
+        headers: { ...sameOrigin(CSRF), 'content-type': 'application/json' },
+        body: JSON.stringify({ targetUserId: ARTICLE_ID, password: 'faux', otp: '000000' }),
+      }),
+      context('admin/super-admin/transfer'),
+    );
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ code: 'REAUTHENTIFICATION' });
+    expect(refreshes).toBe(0);
+    expect(calls).toBe(1);
+    expect(setCookies(response).size).toBe(0);
   });
 
   // Session fermée côté API : 401 clair, cookies effacés.

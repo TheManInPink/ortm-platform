@@ -323,6 +323,93 @@ describe('documents de la Direction', () => {
       .expect(403);
   });
 
+  // Back-office : les brouillons se listent et se relisent, sans jamais devenir publics.
+  it('liste les documents de tous les statuts dans le back-office', async () => {
+    // Fichier PDF et deux documents, dont un brouillon.
+    const { body: file } = await upload(admin, PDF, 'tarifs 2027.pdf').expect(201);
+    const { body: draft } = await h
+      .as(admin)
+      .post('/api/v1/admin/documents')
+      .send({ type: 'TARIF', title: 'Tarifs publicitaires 2027', mediaId: file.id, year: 2027 })
+      .expect(201);
+    await h
+      .as(admin)
+      .post('/api/v1/admin/documents')
+      .send({ type: 'BIOGRAPHIE_DG', title: 'Biographie', status: 'PUBLIE' })
+      .expect(201);
+    // La liste publique n'a que le document publié.
+    expect((await h.http.get('/api/v1/documents').expect(200)).body.total).toBe(1);
+    // Celle du back-office a les deux, et se filtre par statut et par type.
+    const all = await h.as(admin).get('/api/v1/admin/documents').expect(200);
+    expect(all.body.total).toBe(2);
+    const drafts = await h
+      .as(admin)
+      .get('/api/v1/admin/documents?status=BROUILLON&type=TARIF')
+      .expect(200);
+    expect(drafts.body.items).toEqual([
+      expect.objectContaining({ id: draft.id, status: 'BROUILLON', publishedAt: null }),
+    ]);
+    // La fiche donne ce qu'il faut pour le formulaire : fichier, région et nom du fichier.
+    const one = await h.as(admin).get(`/api/v1/admin/documents/${draft.id}`).expect(200);
+    expect(one.body).toMatchObject({
+      mediaId: file.id,
+      regionId: null,
+      fileName: 'tarifs 2027.pdf',
+      file: { sizeBytes: PDF.length },
+    });
+    // Un document inconnu : 404, en lecture comme en modification.
+    const unknown = '00000000-0000-7000-8000-000000000000';
+    await h.as(admin).get(`/api/v1/admin/documents/${unknown}`).expect(404);
+    await h
+      .as(admin)
+      .put(`/api/v1/admin/documents/${unknown}`)
+      .send({ type: 'TARIF', title: 'x' })
+      .expect(404);
+    // Sans la permission document:manage, rien ne se lit.
+    await h.as(editor).get('/api/v1/admin/documents').expect(403);
+    await h.as(editor).get(`/api/v1/admin/documents/${draft.id}`).expect(403);
+  });
+
+  // Back-office : communiqués de tous les statuts.
+  it('liste les communiqués de tous les statuts dans le back-office', async () => {
+    // Un brouillon de 2026 et un communiqué publié de 2025.
+    const { body: draft } = await h
+      .as(editor)
+      .post('/api/v1/admin/communiques')
+      .send({ title: 'Conseil du 2 décembre', sessionDate: '2026-12-02' })
+      .expect(201);
+    await h
+      .as(editor)
+      .post('/api/v1/admin/communiques')
+      .send({
+        title: 'Conseil de mars',
+        sessionDate: '2025-03-05',
+        body: '<p>x</p>',
+        status: 'PUBLIE',
+      })
+      .expect(201);
+    // Le site ne voit que le communiqué publié.
+    expect((await h.http.get('/api/v1/communiques').expect(200)).body.total).toBe(1);
+    // Le back-office voit les deux, avec les mêmes filtres de date et le statut.
+    const total = async (query: string) =>
+      (await h.as(editor).get(`/api/v1/admin/communiques?${query}`).expect(200)).body.total;
+    expect(await total('')).toBe(2);
+    expect(await total('status=BROUILLON')).toBe(1);
+    expect(await total('year=2026&month=12&day=2')).toBe(1);
+    expect(await total('month=3&status=BROUILLON')).toBe(0);
+    // La fiche garde la pièce jointe (aucune ici) et le statut.
+    const one = await h.as(editor).get(`/api/v1/admin/communiques/${draft.id}`).expect(200);
+    expect(one.body).toMatchObject({ status: 'BROUILLON', documentId: null, fileName: null });
+    // Modifier un communiqué inconnu : 404.
+    await h
+      .as(editor)
+      .put('/api/v1/admin/communiques/00000000-0000-7000-8000-000000000000')
+      .send({ title: 'x', sessionDate: '2026-12-02' })
+      .expect(404);
+    // Une journaliste n'a pas communique:manage.
+    await h.as(journalist).get('/api/v1/admin/communiques').expect(403);
+  });
+
   // Communiqués.
   it('filtre les communiqués par année, mois et jour', async () => {
     // Trois sessions.
@@ -464,6 +551,8 @@ describe('site', () => {
     expect((await save('/nouveau', '/ancien').expect(400)).body.code).toBe('BOUCLE');
     // Destination externe.
     await save('/x', 'https://evil.example').expect(400);
+    // Une page du nouveau site passe toujours avant : la redirection est refusée.
+    await save('/direction/tarifs', '/nouveau').expect(400);
   });
 
   // Paramètres.

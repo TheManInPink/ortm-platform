@@ -7,6 +7,8 @@ import { Injectable } from '@nestjs/common';
 // Types et outils du domaine.
 import {
   slugify,
+  type AdminCommuniqueQuery,
+  type AdminDocumentQuery,
   type CommuniqueInput,
   type CommuniqueQuery,
   type DocumentInput,
@@ -89,6 +91,20 @@ export class InstitutionService {
     };
   }
 
+  // Représentation du back-office : la forme publique, plus ce qu'il faut pour le formulaire.
+  private toAdminCommunique(
+    row: Prisma.CommuniqueGetPayload<{ include: typeof COMMUNIQUE_INCLUDE }>,
+  ) {
+    // Pièce jointe : son identifiant et son nom, pour la garder ou la remplacer.
+    return {
+      ...this.toCommunique(row),
+      documentId: row.documentId,
+      fileName: row.document && !row.document.deletedAt ? row.document.originalName : null,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    };
+  }
+
   // Intervalle de dates correspondant aux filtres année/mois/jour.
   private async dateFilter(query: CommuniqueQuery): Promise<Prisma.CommuniqueWhereInput> {
     // Aucun filtre.
@@ -144,6 +160,44 @@ export class InstitutionService {
     );
   }
 
+  // Liste du back-office : tous les statuts, avec les mêmes filtres de date.
+  async adminCommuniques(query: AdminCommuniqueQuery) {
+    // Les filtres de la recherche.
+    const where: Prisma.CommuniqueWhereInput = {
+      AND: [query.status ? { status: query.status } : {}, await this.dateFilter(query)],
+    };
+    // On lit la page et le total en même temps.
+    const [rows, total] = await Promise.all([
+      this.prisma.client.communique.findMany({
+        where,
+        // Sessions les plus récentes d'abord, sauf demande contraire.
+        orderBy: [{ sessionDate: query.sort === 'ancien' ? 'asc' : 'desc' }, { title: 'asc' }],
+        include: COMMUNIQUE_INCLUDE,
+        ...pageArgs(query),
+      }),
+      this.prisma.client.communique.count({ where }),
+    ]);
+    // Page de résultats.
+    return toPage(
+      rows.map((row) => this.toAdminCommunique(row)),
+      total,
+      query,
+    );
+  }
+
+  // Fiche du back-office, quel que soit le statut.
+  async adminCommunique(id: string) {
+    // Recherche en base.
+    const row = await this.prisma.client.communique.findUnique({
+      where: { id },
+      include: COMMUNIQUE_INCLUDE,
+    });
+    // S’il n’existe pas, on s’arrête là.
+    if (!row) throw notFound('Communiqué introuvable');
+    // Forme du back-office.
+    return this.toAdminCommunique(row);
+  }
+
   // Années et mois disponibles, pour construire les filtres.
   async communiqueArchive() {
     // Regroupement.
@@ -195,6 +249,9 @@ export class InstitutionService {
   async saveCommunique(id: string | null, input: CommuniqueInput) {
     // Pièce valide.
     await this.assertDocument(input.documentId);
+    // Communiqué existant, pour une modification.
+    if (id && (await this.prisma.client.communique.count({ where: { id } })) === 0)
+      throw notFound('Communiqué introuvable');
     // Données assainies.
     const data = {
       title: cleanText(input.title),
@@ -230,8 +287,8 @@ export class InstitutionService {
     });
     // Le bloc « Communiqué du Conseil des ministres » du site change.
     this.revalidation.notify(['communiques']);
-    // Forme renvoyée au client.
-    return this.toCommunique(row);
+    // Forme du back-office, seul à appeler cette route.
+    return this.toAdminCommunique(row);
   }
 
   // Documents de la Direction
@@ -252,6 +309,21 @@ export class InstitutionService {
       publishedAt: row.publishedAt,
       status: row.status,
       file: this.file(row.media, `/api/v1/documents/${row.id}/download`),
+    };
+  }
+
+  // Représentation du back-office : la forme publique, plus ce qu'il faut pour le formulaire.
+  private toAdminDocument(
+    row: Prisma.InstitutionalDocumentGetPayload<{ include: typeof DOCUMENT_INCLUDE }>,
+  ) {
+    // Identifiants du fichier et de la région, et nom du fichier.
+    return {
+      ...this.toDocument(row),
+      mediaId: row.mediaId,
+      regionId: row.regionId,
+      fileName: row.media && !row.media.deletedAt ? row.media.originalName : null,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
     };
   }
 
@@ -284,6 +356,50 @@ export class InstitutionService {
       total,
       query,
     );
+  }
+
+  // Liste du back-office : tous les statuts, avec les mêmes filtres.
+  async adminDocuments(query: AdminDocumentQuery) {
+    // Les filtres de la recherche.
+    const where: Prisma.InstitutionalDocumentWhereInput = {
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.type ? { type: query.type } : {}),
+      ...(query.year ? { year: query.year } : {}),
+      ...(query.region ? { region: { slug: query.region } } : {}),
+    };
+    // La page demandée et le nombre total.
+    const [rows, total] = await Promise.all([
+      this.prisma.client.institutionalDocument.findMany({
+        where,
+        // Les derniers modifiés d'abord : un brouillon n'a pas de date de publication.
+        orderBy:
+          query.sort === 'titre'
+            ? [{ title: 'asc' }]
+            : [{ updatedAt: query.sort === 'ancien' ? 'asc' : 'desc' }, { title: 'asc' }],
+        include: DOCUMENT_INCLUDE,
+        ...pageArgs(query),
+      }),
+      this.prisma.client.institutionalDocument.count({ where }),
+    ]);
+    // On renvoie la page.
+    return toPage(
+      rows.map((row) => this.toAdminDocument(row)),
+      total,
+      query,
+    );
+  }
+
+  // Fiche du back-office, quel que soit le statut.
+  async adminDocument(id: string) {
+    // Recherche en base.
+    const row = await this.prisma.client.institutionalDocument.findUnique({
+      where: { id },
+      include: DOCUMENT_INCLUDE,
+    });
+    // Rien trouvé.
+    if (!row) throw notFound('Document introuvable');
+    // Forme du back-office.
+    return this.toAdminDocument(row);
   }
 
   // Téléchargement contrôlé : seul un document publié est servi.
@@ -339,7 +455,9 @@ export class InstitutionService {
       entityId: row.id,
       details: { type: input.type, statut: input.status },
     });
-    // On renvoie la version à afficher.
-    return this.toDocument(row);
+    // Les pages de la Direction du site changent.
+    this.revalidation.notify(['direction']);
+    // Forme du back-office, seul à appeler cette route.
+    return this.toAdminDocument(row);
   }
 }

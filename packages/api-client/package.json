@@ -21,15 +21,20 @@
       "type:data",
       "scope:shared"
     ],
+    "namedInputs": {
+      "codegen": [
+        "{workspaceRoot}/apps/api/contract/openapi.json",
+        "{workspaceRoot}/apps/api/contract/schema.graphql",
+        "{projectRoot}/codegen.ts",
+        "{projectRoot}/src/operations/**/*.graphql"
+      ]
+    },
     "targets": {
       "generate": {
         "executor": "nx:run-commands",
         "cache": true,
         "inputs": [
-          "{workspaceRoot}/apps/api/contract/openapi.json",
-          "{workspaceRoot}/apps/api/contract/schema.graphql",
-          "{projectRoot}/codegen.ts",
-          "{projectRoot}/src/operations/**/*.graphql"
+          "codegen"
         ],
         "outputs": [
           "{projectRoot}/src/generated"
@@ -47,6 +52,24 @@
         "dependsOn": [
           "generate",
           "^build"
+        ],
+        "inputs": [
+          "{projectRoot}/package.json",
+          "{workspaceRoot}/tsconfig.base.json",
+          "{projectRoot}/tsconfig.lib.json",
+          "{projectRoot}/src/**/*.ts",
+          "!{projectRoot}/vitest.config.mts",
+          "!{projectRoot}/src/**/*.spec.ts",
+          "!{projectRoot}/src/**/*.test.ts",
+          "codegen",
+          {
+            "dependentTasksOutputFiles": "**/*.{d.ts,d.cts,d.mts,tsbuildinfo}",
+            "transitive": true
+          },
+          {
+            "fileset": "{projectRoot}/**/*.{d.ts,d.cts,d.mts}",
+            "dependencies": true
+          }
         ]
       },
       "typecheck": {
@@ -54,6 +77,28 @@
           "generate",
           "build",
           "^typecheck"
+        ],
+        "inputs": [
+          "{projectRoot}/package.json",
+          "{workspaceRoot}/tsconfig.base.json",
+          "{projectRoot}/tsconfig.json",
+          "{projectRoot}/tsconfig.lib.json",
+          "{projectRoot}/tsconfig.spec.json",
+          "{projectRoot}/src/**/*.ts",
+          "{projectRoot}/vitest.config.mts",
+          "{projectRoot}/codegen.ts",
+          "{projectRoot}/src/**/*.spec.ts",
+          "{projectRoot}/src/**/*.test.ts",
+          "{projectRoot}/src/**/*.d.ts",
+          "codegen",
+          {
+            "dependentTasksOutputFiles": "**/*.{d.ts,d.cts,d.mts,tsbuildinfo}",
+            "transitive": true
+          },
+          {
+            "fileset": "{projectRoot}/**/*.{d.ts,d.cts,d.mts}",
+            "dependencies": true
+          }
         ]
       },
       "test": {

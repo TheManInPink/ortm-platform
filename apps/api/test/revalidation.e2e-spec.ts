@@ -206,4 +206,16 @@ describe('rafraîchissement des pages audiovisuelles', () => {
     await settled();
     expect(lastContents()).toEqual(['accueil', 'audiovisuel']);
   });
+
+  // Document de la Direction : les pages de la Direction du site.
+  it('prévient le site quand un document de la Direction est enregistré', async () => {
+    // Biographie rédigée, publiée sans fichier.
+    await h
+      .as(admin)
+      .post('/api/v1/admin/documents')
+      .send({ type: 'BIOGRAPHIE_DG', title: 'Ancien directeur général', status: 'PUBLIE' })
+      .expect(201);
+    await settled();
+    expect(lastContents()).toEqual(['direction']);
+  });
 });

@@ -2567,6 +2567,105 @@
       }
     },
     "/api/v1/admin/communiques": {
+      "get": {
+        "operationId": "InstitutionController_adminCommuniques",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 12,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          },
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1960,
+              "maximum": 2100
+            }
+          },
+          {
+            "name": "month",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            }
+          },
+          {
+            "name": "day",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 31
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Tri : recent, ancien",
+            "schema": {
+              "default": "recent",
+              "description": "Tri : recent, ancien",
+              "type": "string",
+              "enum": [
+                "recent",
+                "ancien"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "BROUILLON",
+                "PUBLIE",
+                "ARCHIVE"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lister les communiqués, brouillons compris",
+        "tags": [
+          "Communiqués et documents"
+        ]
+      },
       "post": {
         "operationId": "InstitutionController_createCommunique",
         "parameters": [],
@@ -2634,6 +2733,35 @@
       }
     },
     "/api/v1/admin/communiques/{id}": {
+      "get": {
+        "operationId": "InstitutionController_adminCommunique",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lire un communiqué, quel que soit son statut",
+        "tags": [
+          "Communiqués et documents"
+        ]
+      },
       "put": {
         "operationId": "InstitutionController_updateCommunique",
         "parameters": [
@@ -2825,6 +2953,109 @@
       }
     },
     "/api/v1/admin/documents": {
+      "get": {
+        "operationId": "InstitutionController_adminDocuments",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 12,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "APPEL_OFFRES",
+                "TARIF",
+                "BIOGRAPHIE_DG"
+              ]
+            }
+          },
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1960,
+              "maximum": 2100
+            }
+          },
+          {
+            "name": "region",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Tri : recent, ancien, titre",
+            "schema": {
+              "default": "recent",
+              "description": "Tri : recent, ancien, titre",
+              "type": "string",
+              "enum": [
+                "recent",
+                "ancien",
+                "titre"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "BROUILLON",
+                "PUBLIE",
+                "ARCHIVE"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lister les documents de la Direction, brouillons compris",
+        "tags": [
+          "Communiqués et documents"
+        ]
+      },
       "post": {
         "operationId": "InstitutionController_createDocument",
         "parameters": [],
@@ -2916,6 +3147,35 @@
       }
     },
     "/api/v1/admin/documents/{id}": {
+      "get": {
+        "operationId": "InstitutionController_adminDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lire un document de la Direction, quel que soit son statut",
+        "tags": [
+          "Communiqués et documents"
+        ]
+      },
       "put": {
         "operationId": "InstitutionController_updateDocument",
         "parameters": [

@@ -110,7 +110,9 @@ Dans apps/web et apps/admin, ajoute l'audiovisuel.
 
 ## Étape 6. Institution et réglages
 
-Une partie est déjà faite à l'étape 4, parce que la mise en page commune en avait besoin : la page des communiqués avec ses filtres jour, mois et année, l'inscription à la lettre d'information et les pages de confirmation et de désinscription. Il reste les autres pages de la Direction et tout le back-office.
+**Faite dans la PR #21.** Le site a la page de chaque communiqué et les pages de la Direction générale : appels d'offres avec leur date limite et leur état, tarifs et biographies des anciens directeurs généraux, en cartes qui annoncent le type et le poids du fichier. Le back-office gère les communiqués, les documents de la Direction, les réglages du site (logo, photo du Conseil, coordonnées, réseaux), les comptes et leurs permissions dans les limites de l'API, les redirections, et montre le journal d'audit et les abonnés. Chaque page refuse l'accès sans la bonne permission, et les tests Playwright vérifient que l'API refuse aussi les requêtes forgées. Le prompt reste ici pour garder la trace de ce qui a été demandé.
+
+Une partie était déjà faite à l'étape 4, parce que la mise en page commune en avait besoin : la page des communiqués avec ses filtres jour, mois et année, l'inscription à la lettre d'information et les pages de confirmation et de désinscription. Il reste les autres pages de la Direction et tout le back-office.
 
 ```text
 Dans apps/web et apps/admin, ajoute les communiqués (filtres jour, mois, année), la Direction
