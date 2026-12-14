@@ -1,7 +1,31 @@
-// Tâches planifiées : toutes idempotentes, donc sans risque avec plusieurs instances.
+// Tâches planifiées (toutes idempotentes, donc sans risque avec plusieurs instances) et suivi
+// de la file de tâches (pg-boss) pour le back-office.
 
 // Outils NestJS.
-import { Inject, Injectable, Logger, Module, type OnApplicationBootstrap } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Injectable,
+  Logger,
+  Module,
+  Param,
+  Post,
+  type OnApplicationBootstrap,
+} from '@nestjs/common';
+// Documentation OpenAPI.
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+// Validation des paramètres.
+import { z } from 'zod';
+// Identifiant.
+import { idSchema } from '@ortm/domain';
+// Politique d'accès.
+import { RequirePermissions } from '../../common/decorators.js';
+// Erreur.
+import { conflict } from '../../common/errors.js';
+// File de tâches.
+import { QUEUE_NAMES, QueueService } from '../../infra/queue.service.js';
 // Planification.
 import { Cron, CronExpression } from '@nestjs/schedule';
 // Configuration.
@@ -106,10 +130,47 @@ export class JobsService implements OnApplicationBootstrap {
   }
 }
 
+// Paramètres d'une tâche de la file : nom de la file et identifiant.
+const jobParamSchema = z.object({
+  queue: z.enum(QUEUE_NAMES),
+  id: idSchema,
+});
+
+// Suivi de la file pour le back-office.
+@ApiTags('Administration — file de tâches')
+@ApiBearerAuth()
+@RequirePermissions('jobs:manage')
+@Controller('admin/jobs')
+export class QueueController {
+  // NestJS nous fournit le service.
+  constructor(private readonly queue: QueueService) {}
+
+  // État de chaque file et dernières tâches abandonnées.
+  @Get()
+  @ApiOperation({ summary: 'Suivre la file de tâches : compteurs et derniers échecs' })
+  async overview() {
+    // Les deux lectures en même temps.
+    const [queues, failures] = await Promise.all([this.queue.states(), this.queue.failures()]);
+    return { queues, failures };
+  }
+
+  // Relance d'une tâche abandonnée.
+  @Post(':queue/:id/retry')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Relancer une tâche abandonnée après tous ses essais' })
+  async retry(@Param({ schema: jobParamSchema }) params: z.output<typeof jobParamSchema>) {
+    // Rien à relancer : tâche inconnue, en cours ou réussie.
+    if (!(await this.queue.retry(params.queue, params.id)))
+      throw conflict('Cette tâche n’est pas en échec', 'TACHE_NON_ECHOUEE');
+  }
+}
+
 // On déclare le module.
 @Module({
   // Services exécutés.
   imports: [ArticlesModule, LivesModule],
+  // Suivi de la file.
+  controllers: [QueueController],
   // Tâches.
   providers: [JobsService],
 })

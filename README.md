@@ -2,7 +2,7 @@
 
 Ce dépôt contient la nouvelle plateforme numérique de l'Office de Radio et Télévision du Mali (ORTM). L'idée n'est pas de refaire un simple site d'actualités : la plateforme gère aussi la rédaction (relecture, publication), les directs YouTube et leurs replays, et les publications officielles comme les communiqués du Conseil des ministres.
 
-Le **back-end est terminé** : une API NestJS qui répond en REST et en GraphQL, avec sa base PostgreSQL. Les deux fronts en Next.js 16 existent aussi. Le back-office permet déjà tout le circuit d'un article : connexion, écrans obligatoires du compte, rédaction, relecture et publication (voir [son README](apps/admin/README.md)). Le site public a son accueil (directs, journaux du jour, articles à la une), ses listes d'articles avec filtres, ses pages d'articles, de rubriques, de régions et de communiqués. Depuis l'étape 5, il a aussi les journaux télévisés, les émissions de chaque chaîne, les radios en direct, la rubrique Sport et les directs, dont la page devient celle du replay. Ses lecteurs ne démarrent jamais seuls. Ses pages sont mises en cache et se rafraîchissent dès que l'API annonce une publication (voir [son README](apps/web/README.md)). Le back-office a aussi sa régie des directs. Depuis l'étape 6, le site a les pages de la Direction générale (appels d'offres, tarifs, anciens directeurs généraux) et celle de chaque communiqué, et le back-office gère les communiqués, les documents de la Direction, les réglages du site, les comptes et leurs permissions, les redirections, et montre le journal d'audit. La suite est dans [la feuille de route](docs/FEUILLE-DE-ROUTE.md).
+Le **back-end est terminé** : une API NestJS qui répond en REST et en GraphQL, avec sa base PostgreSQL. Les deux fronts en Next.js 16 existent aussi. Le back-office permet déjà tout le circuit d'un article : connexion, écrans obligatoires du compte, rédaction, relecture et publication (voir [son README](apps/admin/README.md)). Le site public a son accueil (directs, journaux du jour, articles à la une), ses listes d'articles avec filtres, ses pages d'articles, de rubriques, de régions et de communiqués. Depuis l'étape 5, il a aussi les journaux télévisés, les émissions de chaque chaîne, les radios en direct, la rubrique Sport et les directs, dont la page devient celle du replay. Ses lecteurs ne démarrent jamais seuls. Ses pages sont mises en cache et se rafraîchissent dès que l'API annonce une publication (voir [son README](apps/web/README.md)). Le back-office a aussi sa régie des directs. Depuis l'étape 6, le site a les pages de la Direction générale (appels d'offres, tarifs, anciens directeurs généraux) et celle de chaque communiqué, et le back-office gère les communiqués, les documents de la Direction, les réglages du site, les comptes et leurs permissions, les redirections, et montre le journal d'audit. Depuis l'étape 7, les fichiers peuvent aller dans un stockage S3 (Cloudflare R2, ou Garage auto-hébergé) avec des liens signés pour les fichiers privés, les photos sont réduites et perdent leur position GPS, les documents passent par l'antivirus ClamAV avant de pouvoir être publiés, la lettre d'information part par une file de tâches (pg-boss) avec nouvelles tentatives et suivi, et un script reprend les articles de l'ancien site ortm.ml. La suite est dans [la feuille de route](docs/FEUILLE-DE-ROUTE.md).
 
 Le projet est un monorepo Nx. On utilise **uniquement pnpm**.
 
@@ -30,38 +30,65 @@ Si vous préférez Docker, `pnpm docker:up` lance la base, les migrations et l'A
 
 Une fois l'API lancée, on peut l'explorer sans aucun front : Swagger sur http://localhost:3333/docs, GraphiQL sur http://localhost:3333/graphql (la description de chaque argument `sort` donne les tris permis), et la base avec `pnpm db:studio` ou pgAdmin (hôte `127.0.0.1`, port `5433`, utilisateur `ortm`, base `ortm_dev`, mot de passe dans `DATABASE_URL`).
 
+## Fichiers, file de tâches et import
+
+Par défaut, en local, les fichiers vont sur le disque (`.local/storage`), sans antivirus, et la file de tâches tourne dans l'API. On peut essayer les vrais services avec Docker :
+
+```bash
+docker compose --profile stockage up -d    # Garage, stockage compatible S3, sur le port 3900
+pnpm stockage:init                         # crée le compartiment et la clé, puis affiche les lignes pour .env
+docker compose --profile antivirus up -d   # ClamAV sur le port 3310 (premier démarrage lent)
+```
+
+Pour Garage, il faut `GARAGE_RPC_SECRET` dans `.env` (64 caractères hexadécimaux). Un fichier `.env` créé avant l'étape 7 ne l'a pas : ajoutez la sortie de `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Pour ClamAV, mettez `ANTIVIRUS_DRIVER=clamav` : chaque document téléversé est alors analysé, et ne peut pas être publié tant que l'analyse n'est pas finie. En ligne, on utilise Cloudflare R2 (voir l'[ADR 0014](docs/adr/0014-stockage-s3-r2-et-garage.md)). MinIO n'est pas proposé : son édition libre n'est plus maintenue.
+
+La file de tâches (pg-boss) garde ses tâches dans le schéma `pgboss` de la même base PostgreSQL, sans Redis. Le back-office montre son état dans « File de tâches », et permet de relancer une tâche abandonnée. La lettre d'information s'envoie depuis la page « Lettre d'information ».
+
+Pour reprendre les articles de l'ancien site, il faut d'abord un fichier d'export JSON (son format est dans le [guide d'import](docs/runbooks/import-ancien-site.md)) :
+
+```bash
+pnpm import:ancien-site --source export.json --dry-run          # affiche ce qui serait fait, sans rien écrire
+pnpm import:ancien-site --source export.json --auteur redaction # import réel avec un compte existant, relançable sans doublon
+```
+
+Chaque ancien article devient un article publié, et son ancienne adresse redirige vers la nouvelle. Les problèmes vont dans un journal `.local/import/journal-<date>.jsonl`.
+
 ## Les ports
 
 On a choisi des ports qui n'entrent pas en conflit avec un PostgreSQL déjà installé (souvent sur 5432).
 
-| Port         | Utilisation                                                  |
-| ------------ | ------------------------------------------------------------ |
-| 3000         | site public Next.js (`pnpm dev:web`)                         |
-| 3001         | back-office Next.js (`pnpm dev:admin`)                       |
-| 3010 et 3011 | site public et back-office dans Docker                       |
-| 3100 et 3101 | site public et back-office pendant les tests Playwright      |
-| 3102         | back-office branché sur la vraie API (parcours Playwright)   |
-| 3190 et 3191 | fausse API des tests Playwright                              |
-| 3192         | vraie API du parcours Playwright du back-office              |
-| 3333         | API en développement                                         |
-| 3334         | API dans Docker                                              |
-| 5433         | PostgreSQL du projet (`pnpm db:start`)                       |
-| 5434         | PostgreSQL dans Docker                                       |
-| 5050 et 8025 | pgAdmin et Mailpit (`docker compose --profile outils up -d`) |
+| Port         | Utilisation                                                     |
+| ------------ | --------------------------------------------------------------- |
+| 3000         | site public Next.js (`pnpm dev:web`)                            |
+| 3001         | back-office Next.js (`pnpm dev:admin`)                          |
+| 3010 et 3011 | site public et back-office dans Docker                          |
+| 3100 et 3101 | site public et back-office pendant les tests Playwright         |
+| 3102         | back-office branché sur la vraie API (parcours Playwright)      |
+| 3190 et 3191 | fausse API des tests Playwright                                 |
+| 3192         | vraie API du parcours Playwright du back-office                 |
+| 3333         | API en développement                                            |
+| 3334         | API dans Docker                                                 |
+| 5433         | PostgreSQL du projet (`pnpm db:start`)                          |
+| 5434         | PostgreSQL dans Docker                                          |
+| 5050 et 8025 | pgAdmin et Mailpit (`docker compose --profile outils up -d`)    |
+| 3900         | Garage, stockage S3 (`docker compose --profile stockage up -d`) |
+| 3310         | ClamAV (`docker compose --profile antivirus up -d`)             |
 
 ## Vérifier son travail
 
-| Commande        | Ce qu'elle fait                                                                                                                               |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm check`    | lint, types, tests unitaires et compilation de tous les projets                                                                               |
-| `pnpm test`     | tous les tests unitaires (Vitest)                                                                                                             |
-| `pnpm test:e2e` | tests de bout en bout : l'API sur la base `ortm_test`, les fronts dans Chromium (le back-office sur la vraie API, base `ortm_admin_e2e_test`) |
-| `pnpm affected` | seulement les projets touchés par une modification                                                                                            |
-| `pnpm postman`  | collection Postman contre l'API lancée (comptes de démo nécessaires)                                                                          |
-| `pnpm contract` | régénère `apps/api/contract` (OpenAPI et schéma GraphQL)                                                                                      |
-| `pnpm graph`    | graphe des dépendances entre projets                                                                                                          |
-| `pnpm diagrams` | régénère les diagrammes UML en images                                                                                                         |
-| `pnpm format`   | met en forme tout le code                                                                                                                     |
+| Commande                  | Ce qu'elle fait                                                                                                                               |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm check`              | lint, types, tests unitaires et compilation de tous les projets                                                                               |
+| `pnpm test`               | tous les tests unitaires (Vitest)                                                                                                             |
+| `pnpm test:e2e`           | tests de bout en bout : l'API sur la base `ortm_test`, les fronts dans Chromium (le back-office sur la vraie API, base `ortm_admin_e2e_test`) |
+| `pnpm affected`           | seulement les projets touchés par une modification                                                                                            |
+| `pnpm postman`            | collection Postman contre l'API lancée (comptes de démo nécessaires)                                                                          |
+| `pnpm contract`           | régénère `apps/api/contract` (OpenAPI et schéma GraphQL)                                                                                      |
+| `pnpm import:ancien-site` | importe les articles de l'ancien site depuis un export JSON (`--dry-run` pour un essai à blanc)                                               |
+| `pnpm stockage:init`      | prépare le Garage local : compartiment `ortm-medias` et clé d'accès                                                                           |
+| `pnpm graph`              | graphe des dépendances entre projets                                                                                                          |
+| `pnpm diagrams`           | régénère les diagrammes UML en images                                                                                                         |
+| `pnpm format`             | met en forme tout le code                                                                                                                     |
 
 Avant le premier `pnpm test:e2e`, il faut télécharger une fois le navigateur de Playwright : `pnpm exec playwright install chromium`.
 
@@ -82,7 +109,7 @@ Ces commandes appellent des cibles Nx. Voici la liste exacte, si on veut les lan
 ## Comment le dépôt est organisé
 
 ```text
-apps/api            l'API NestJS (REST, GraphQL, tâches planifiées)
+apps/api            l'API NestJS (REST, GraphQL, tâches planifiées, file de tâches, script d'import)
 apps/api/contract   les contrats publiés : openapi.json et schema.graphql
 apps/web            le site public Next.js
 apps/admin          le back-office Next.js, jamais indexé

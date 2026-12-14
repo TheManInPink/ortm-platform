@@ -176,6 +176,10 @@ générateur de Next.js ajoutait aussi des règles ESLint qui n'annoncent pas en
 charge d'ESLint 10, la version du dépôt. On les a remplacées par des greffons équivalents qui
 l'acceptent, dont une reprise des règles d'accessibilité maintenue par la communauté ESLint.
 Pour l'audiovisuel, on a ajouté hls.js 1.7.5, la dernière version stable du lecteur de flux HLS.
+Pour l'étape 7, on a ajouté pg-boss 12.41 pour la file de tâches, sharp 0.35.6 pour les images
+et le SDK AWS 3.1189 pour le stockage S3. Avant de choisir un service S3 auto-hébergé, on a
+vérifié l'état de MinIO : son édition libre n'est plus maintenue et son dépôt est archivé. On a
+donc pris Garage 2.6, avec Cloudflare R2 pour la mise en ligne.
 
 % ---------------------------------------------------------------------------------------
 \subsection{Le socle des deux fronts}
@@ -367,6 +371,30 @@ n'a pas soi-même ne peut être ni donnée ni retirée. Ces précautions éviten
 elles ne protègent rien : c'est l'API qui refuse, ce que les tests vérifient avec des requêtes
 forgées.
 
+\subsection{Fichiers, file de tâches et import}
+L'étape 7 prépare la plateforme à recevoir beaucoup plus de contenus : les archives de l'ancien
+site, des photos de reportage, et une lettre d'information envoyée à des milliers d'adresses.
+
+Les fichiers peuvent maintenant aller dans un stockage compatible S3 : Cloudflare R2 en ligne, ou
+Garage sur un serveur de l'ORTM. Un fichier privé ne s'ouvre que par une adresse signée, valable
+cinq minutes. Toute photo est réduite à 2048 pixels et perd ses métadonnées, dont la position
+GPS, qui pourrait révéler où se trouvait un reporter ou sa source. Les autres documents passent
+par l'antivirus ClamAV : tant que l'analyse n'est pas finie, un communiqué ou un appel d'offres
+qui les utilise ne peut pas être publié, et un fichier infecté est retiré.
+
+Les tâches longues passent par une file, pg-boss, qui garde ses tâches dans PostgreSQL. On évite
+ainsi un serveur Redis de plus à surveiller. Une tâche ratée est relancée plus tard, avec un délai
+qui double à chaque essai. Pour la lettre d'information, la liste des abonnés est d'abord figée,
+puis les courriels partent par paquets de 50. Une adresse déjà servie n'est jamais renvoyée,
+même si un paquet est relancé. Le back-office a deux pages de plus : une pour écrire et suivre un
+numéro de la lettre, l'autre pour voir l'état de la file et relancer une tâche abandonnée.
+
+Enfin, un script reprend les articles de l'ancien site ortm.ml à partir d'un fichier d'export.
+Son mode \texttt{-{}-dry-run} affiche ce qui serait fait sans rien écrire. Chaque ancien article
+devient un article publié à sa date d'origine, et son ancienne adresse redirige vers la nouvelle :
+les liens partagés sur les réseaux et ceux des moteurs de recherche continuent de marcher. Les
+problèmes vont dans un journal, et une erreur sur un article n'arrête pas les autres.
+
 % ---------------------------------------------------------------------------------------
 \section{Sécurité}
 On s'est appuyé sur le classement de l'OWASP~\cite{owasp}, en particulier sur le contrôle d'accès,
@@ -381,6 +409,10 @@ aucun droit, qui sont relus en base à chaque requête. Le jeton de renouvelleme
 fois, et sa réutilisation ferme la session (figure~\ref{fig:session}). Les mots de passe sont
 hachés avec Argon2id, et la double authentification est obligatoire pour les administrateurs en
 ligne.
+
+Depuis l'étape 7, l'API refuse de démarrer en production sans antivirus. Un fichier privé ne
+s'ouvre que par une adresse signée et de courte durée, et une photo publiée ne garde aucune
+métadonnée.
 
 \begin{figure}[H]
   \centering
@@ -428,14 +460,23 @@ ou modifier le compte du Super-Admin. En écrivant ces tests, on a trouvé un d�
 mauvais mot de passe redemandé pour une action sensible aurait déconnecté la personne. Il est
 corrigé.
 
+Pour l'étape 7, les tests utilisent un faux antivirus, qui parle le même protocole que ClamAV.
+Le vrai fichier de test des antivirus (EICAR) n'est jamais écrit dans le dépôt : l'antivirus du
+poste de travail le mettrait en quarantaine. Les tests vérifient une photo réduite et sans
+position GPS, un document bloqué puis publié après l'analyse, un fichier infecté retiré, un
+antivirus en panne puis réparé, et l'envoi de la lettre avec une adresse en panne : six essais,
+un échec définitif, une relance à la main, et aucun courriel en double. L'import est essayé à
+blanc puis pour de vrai, deux fois de suite, sans doublon. On a aussi fait l'essai avec un vrai
+Garage et un vrai ClamAV lancés avec Docker.
+
 \begin{center}
 \begin{tabular}{|l|r|l|}
   \hline
   \textbf{Type de test} & \textbf{Nombre} & \textbf{Résultat} \\ \hline
-  Tests unitaires du back-end (domaine, API, client) & 72 & Réussis \\ \hline
-  Tests unitaires des fronts (composants, site, back-office) & 323 & Réussis \\ \hline
-  Tests de bout en bout de l'API & 92 & Réussis \\ \hline
-  Tests Playwright des fronts (dont axe à 320 pixels) & 138 & Réussis \\ \hline
+  Tests unitaires du back-end (domaine, API, client) & 89 & Réussis \\ \hline
+  Tests unitaires des fronts (composants, site, back-office) & 333 & Réussis \\ \hline
+  Tests de bout en bout de l'API & 103 & Réussis \\ \hline
+  Tests Playwright des fronts (dont axe à 320 pixels) & 139 & Réussis \\ \hline
   Requêtes Postman & 38 & Réussies \\ \hline
 \end{tabular}
 \end{center}
@@ -465,10 +506,12 @@ pull request. En ligne, les deux fronts seront déployés sur Vercel.
 L'adaptateur YouTube a été testé avec des réponses simulées. Un essai réel est prévu avec un compte
 personnel, puis avec celui de l'ORTM. La mise en ligne sur Render reste à faire.
 
-Le back-office a son parcours de rédaction, sa régie des directs et la gestion de
-l'institution, des réglages et des comptes. Le site public a son accueil, ses articles, ses
-communiqués, son audiovisuel et les pages de la Direction. La suite du projet ajoute le
-stockage des fichiers, une file de tâches et l'import des anciens contenus. Les journaux et les
+Le back-office a son parcours de rédaction, sa régie des directs, la gestion de
+l'institution, des réglages et des comptes, l'envoi de la lettre d'information et le suivi de
+la file de tâches. Le site public a son accueil, ses articles, ses communiqués, son audiovisuel
+et les pages de la Direction. L'import de l'ancien site attend un fichier d'export : le site
+actuel refuse les lectures automatiques, et l'outil qui le fait tourner n'est pas connu. Le
+compte Cloudflare R2 reste à créer. La suite du projet ajoute la supervision et les sauvegardes. Les journaux et les
 émissions n'ont pas encore d'écran dans le back-office : pour l'instant, on les gère par l'API.
 Les deux applications restent séparées, pour que le code de l'administration ne soit jamais
 envoyé aux visiteurs.
@@ -478,7 +521,8 @@ envoyé aux visiteurs.
 Le parcours principal, de la rédaction à la lecture publique, fonctionne et il est testé, comme
 celui d'un direct, de sa planification à son replay. Les communiqués, les documents de la
 Direction, les réglages et les comptes ont maintenant leurs écrans, construits sur les mêmes
-bases sans avoir eu à reprendre les fondations. Le site et le back-office restent deux
+bases sans avoir eu à reprendre les fondations. La plateforme est prête à recevoir les archives
+de l'ancien site et à envoyer sa lettre d'information, sans ajouter de serveur. Le site et le back-office restent deux
 applications séparées, testées, aux couleurs de l'ORTM et lisibles par tous.
 
 \newpage

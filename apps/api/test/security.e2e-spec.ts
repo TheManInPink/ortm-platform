@@ -33,6 +33,7 @@ const PUBLIC_ROUTES = [
   'get /api/v1/communiques/{slug}/download',
   'get /api/v1/documents',
   'get /api/v1/documents/{id}/download',
+  'get /api/v1/files/signed',
   'get /api/v1/health/live',
   'get /api/v1/health/ready',
   'get /api/v1/home',
@@ -53,6 +54,7 @@ const PUBLIC_ROUTES = [
   'post /api/v1/auth/password/reset',
   'post /api/v1/auth/refresh',
   'post /api/v1/newsletter/confirm',
+  'post /api/v1/newsletter/one-click',
   'post /api/v1/newsletter/subscribe',
   'post /api/v1/newsletter/unsubscribe',
 ];
@@ -105,12 +107,14 @@ describe('refus par défaut', () => {
   it('refuse toute administration à un personnel sans permission', async () => {
     // Compte.
     const staff = await h.user('PERSONNEL');
-    // Routes d'administration, hors listes personnelles filtrées par le service.
+    // Routes d'administration, hors listes personnelles filtrées par le service. Un média se
+    // supprime ou s'ouvre par lien signé s'il est à soi : le service répond 404 pour les autres.
     const routes = allRoutes().filter(
       ({ path }) =>
         path.startsWith('/api/v1/admin/') &&
         !path.startsWith('/api/v1/admin/articles') &&
-        path !== '/api/v1/admin/media/{id}',
+        path !== '/api/v1/admin/media/{id}' &&
+        path !== '/api/v1/admin/media/{id}/signed-url',
     );
     // Chaque route.
     for (const { method, path } of routes) {

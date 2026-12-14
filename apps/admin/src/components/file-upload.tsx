@@ -12,10 +12,10 @@ import { errorMessage } from '../lib/client/bff';
 import { useBff } from '../lib/client/csrf';
 // Vrai une fois React branché sur la page.
 import { useHydrated } from '../lib/client/use-hydrated';
-// Poids lisible.
-import { formatSize } from '../lib/labels';
+// Poids lisible et état de l'analyse antivirus.
+import { formatSize, SCAN_STATUS_LABELS } from '../lib/labels';
 // Forme du média renvoyé.
-import type { MediaAsset } from '../lib/types';
+import type { MediaAsset, MediaScanStatus } from '../lib/types';
 // Styles communs.
 import { alertClass, hintClass, labelClass, secondaryButton, successClass } from './styles';
 
@@ -34,6 +34,10 @@ export interface AttachedFile {
   name: string;
   // Poids, s'il est connu.
   sizeBytes?: number;
+  // Média, pour l'ouvrir par un lien signé (fichier privé).
+  mediaId?: string;
+  // Analyse antivirus : tant qu'elle n'est pas finie, le contenu ne peut pas être publié.
+  scanStatus?: MediaScanStatus | null;
 }
 
 // Propriétés.
@@ -62,6 +66,24 @@ export function FileUpload({ legend, file, onUploaded, onRemove }: FileUploadPro
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  // Ouverture du fichier en cours.
+  const [opening, setOpening] = useState(false);
+
+  // Ouvre le fichier privé : l'API donne un lien signé valable quelques minutes, que le
+  // navigateur suit pour télécharger le fichier.
+  const open = async (mediaId: string) => {
+    setProblem(null);
+    setOpening(true);
+    try {
+      const { url } = await bff<{ url: string }>(`/bff/api/admin/media/${mediaId}/signed-url`);
+      window.location.assign(url);
+    } catch (error) {
+      // Analyse pas finie, fichier retiré, droit manquant...
+      setProblem(errorMessage(error));
+    } finally {
+      setOpening(false);
+    }
+  };
 
   // Envoi du fichier.
   const upload = async () => {
@@ -109,12 +131,33 @@ export function FileUpload({ legend, file, onUploaded, onRemove }: FileUploadPro
               <span className="text-encre-douce"> ({formatSize(file.sizeBytes)})</span>
             )}
           </p>
+          {file.mediaId && file.scanStatus !== 'EN_ATTENTE' && file.scanStatus !== 'INFECTE' && (
+            <button
+              type="button"
+              disabled={!hydrated || opening}
+              onClick={() => void open(file.mediaId as string)}
+              className={secondaryButton}
+            >
+              {opening ? 'Ouverture…' : 'Ouvrir le fichier'}
+            </button>
+          )}
           <button type="button" onClick={onRemove} className={secondaryButton}>
             Retirer le fichier
           </button>
         </div>
       ) : (
         <p className={hintClass}>Aucun fichier pour l’instant.</p>
+      )}
+      {/* Analyse antivirus : publication possible seulement une fois le fichier déclaré sain. */}
+      {file?.scanStatus && file.scanStatus !== 'NON_ANALYSE' && (
+        <p
+          className={`mt-2 text-sm ${file.scanStatus === 'INFECTE' ? 'font-semibold text-rouge-700' : 'text-encre-douce'}`}
+        >
+          {SCAN_STATUS_LABELS[file.scanStatus]}
+          {file.scanStatus === 'EN_ATTENTE' &&
+            ' : la publication sera possible dans quelques instants (rechargez la page).'}
+          {file.scanStatus === 'INFECTE' && '. Téléversez un autre fichier.'}
+        </p>
       )}
       {/* Nouveau fichier. */}
       <div className="mt-4">

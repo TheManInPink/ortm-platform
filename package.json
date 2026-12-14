@@ -36,6 +36,8 @@
     "format:check": "prettier --check .",
     "youtube:auth": "node tools/youtube-auth.mjs",
     "contract": "nx run api:contract",
+    "import:ancien-site": "nx run api:build --output-style=static && node --env-file-if-exists=.env apps/api/dist/import/cli.js",
+    "stockage:init": "node tools/garage-init.mjs",
     "docker:up": "docker compose --profile api up -d --build",
     "docker:fronts": "docker compose --profile api --profile fronts up -d --build",
     "docker:down": "docker compose --profile api --profile fronts down",

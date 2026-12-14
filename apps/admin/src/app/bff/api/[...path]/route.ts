@@ -26,8 +26,9 @@ const ROUTES: { pattern: RegExp; methods: string[] }[] = [
   { pattern: new RegExp(`^admin/articles/${UUID}$`), methods: ['GET', 'PATCH', 'DELETE'] },
   { pattern: new RegExp(`^admin/articles/${UUID}/transitions$`), methods: ['POST'] },
   { pattern: new RegExp(`^admin/articles/${UUID}/revisions$`), methods: ['GET'] },
-  // Téléversement de l'illustration.
+  // Téléversement d'un fichier, et lien signé temporaire pour l'ouvrir.
   { pattern: /^admin\/media$/, methods: ['POST'] },
+  { pattern: new RegExp(`^admin/media/${UUID}/signed-url$`), methods: ['GET'] },
   // Régie des directs : liste, planification, état, clé de diffusion et commandes.
   { pattern: /^admin\/lives$/, methods: ['GET', 'POST'] },
   { pattern: new RegExp(`^admin/lives/${UUID}$`), methods: ['GET'] },
@@ -52,6 +53,17 @@ const ROUTES: { pattern: RegExp; methods: string[] }[] = [
   // Redirections des anciennes adresses.
   { pattern: /^admin\/redirects$/, methods: ['GET', 'PUT'] },
   { pattern: new RegExp(`^admin/redirects/${UUID}$`), methods: ['DELETE'] },
+  // Lettre d'information : numéros envoyés et nouvel envoi.
+  { pattern: /^admin\/newsletter\/issues$/, methods: ['GET', 'POST'] },
+  { pattern: new RegExp(`^admin/newsletter/issues/${UUID}$`), methods: ['GET'] },
+  // File de tâches : suivi et relance d'une tâche abandonnée.
+  { pattern: /^admin\/jobs$/, methods: ['GET'] },
+  {
+    pattern: new RegExp(
+      `^admin/jobs/(media-analyse|lettre-preparation|lettre-envoi)/${UUID}/retry$`,
+    ),
+    methods: ['POST'],
+  },
 ];
 
 // En-têtes de la requête du navigateur recopiés vers l'API.

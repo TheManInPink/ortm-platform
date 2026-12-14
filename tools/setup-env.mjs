@@ -77,6 +77,19 @@ const lines = [
   'S3_BUCKET=',
   'S3_ACCESS_KEY_ID=',
   'S3_SECRET_ACCESS_KEY=',
+  // Liens signés valables 5 minutes.
+  'SIGNED_URL_TTL_SECONDS=300',
+  // Secret de Garage, utilisé seulement si on lance son profil Docker.
+  `GARAGE_RPC_SECRET=${randomBytes(32).toString('hex')}`,
+  // Pas d'antivirus en local tant que ClamAV n'est pas lancé (profil « antivirus »).
+  'ANTIVIRUS_DRIVER=off',
+  'CLAMAV_HOST=127.0.0.1',
+  'CLAMAV_PORT=3310',
+  'CLAMAV_TIMEOUT_MS=60000',
+  // La file de tâches tourne dans l'API locale.
+  'QUEUE_WORKERS_ENABLED=true',
+  'QUEUE_POOL_SIZE=3',
+  'QUEUE_POLL_SECONDS=2',
   // Les courriels sont affichés dans le journal.
   'MAIL_DRIVER=log',
   // Expéditeur fictif.

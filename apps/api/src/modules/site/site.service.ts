@@ -23,6 +23,8 @@ import { CatalogService } from '../catalog/catalog.service.js';
 import { InstitutionService } from '../institution/institution.service.js';
 import { LivesService } from '../lives/lives.service.js';
 import { SettingsService } from '../settings/settings.service.js';
+// Jeton de désinscription calculé.
+import { unsubscribeToken as computeUnsubscribeToken } from '../newsletter/unsubscribe-token.js';
 
 // Validité d'une confirmation d'abonnement : 48 heures.
 const CONFIRM_TTL_MS = 48 * 60 * 60 * 1000;
@@ -126,10 +128,10 @@ export class SiteService {
       existing.consentAt.getTime() > Date.now() - 10 * 60_000
     )
       return;
-    // Jetons.
+    // Jeton de confirmation, tiré au hasard et à usage unique.
     const confirmToken = randomToken();
-    // Désinscription.
-    const unsubscribeToken = randomToken();
+    // Jeton de désinscription, calculé : chaque numéro de la lettre redonne le même.
+    const unsubscribeToken = computeUnsubscribeToken(this.env.ENCRYPTION_KEY, input.email);
     // Données communes : seules les empreintes sont conservées.
     const data = {
       status: 'EN_ATTENTE' as const,

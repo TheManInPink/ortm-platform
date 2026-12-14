@@ -18,6 +18,7 @@ import { configureApp } from '../src/app/configure-app.js';
 import { loadEnv, type Env } from '../src/config/env.js';
 import { MailService } from '../src/infra/mail.service.js';
 import { PrismaService } from '../src/infra/prisma.service.js';
+import { QueueService } from '../src/infra/queue.service.js';
 import { FakeLiveProvider, LIVE_PROVIDER } from '../src/modules/lives/live-provider.js';
 // Base de test.
 import { testDatabaseUrl } from './global-setup.js';
@@ -50,6 +51,7 @@ export class Harness {
     readonly prisma: PrismaService,
     readonly mail: MailService,
     readonly provider: FakeLiveProvider,
+    readonly queue: QueueService,
   ) {}
 
   // Démarre l'application complète.
@@ -65,6 +67,9 @@ export class Harness {
       STORAGE_LOCAL_DIR: '.local/storage-test',
       MAIL_DRIVER: 'memory',
       JOBS_ENABLED: 'false',
+      // La file accepte des tâches, mais seuls les tests qui l'activent les traitent.
+      QUEUE_WORKERS_ENABLED: 'false',
+      QUEUE_POOL_SIZE: '2',
       RATE_LIMIT_ENABLED: 'false',
       MFA_REQUIRED: 'false',
       SWAGGER_ENABLED: 'true',
@@ -84,7 +89,13 @@ export class Harness {
     // Initialisation.
     await app.init();
     // Environnement prêt.
-    return new Harness(app, app.get(PrismaService), app.get(MailService), provider);
+    return new Harness(
+      app,
+      app.get(PrismaService),
+      app.get(MailService),
+      provider,
+      app.get(QueueService),
+    );
   }
 
   // Arrête l'application.
@@ -98,14 +109,26 @@ export class Harness {
     // Tables protégées ou jamais référencées : TRUNCATE ne déclenche pas les protections
     // ligne à ligne (audit, directs). Réservé à la base « _test ».
     await this.prisma.client.$executeRawUnsafe(
-      'TRUNCATE audit_logs, live_events, idempotency_keys, newsletter_subscribers, redirects, communiques, institutional_documents, newscasts, episodes RESTART IDENTITY',
+      'TRUNCATE audit_logs, live_events, idempotency_keys, newsletter_deliveries, newsletter_issues, newsletter_subscribers, redirects, communiques, institutional_documents, newscasts, episodes RESTART IDENTITY',
     );
     // Articles, puis médias, puis comptes : l'ordre respecte les clés étrangères.
     await this.prisma.client.article.deleteMany();
     await this.prisma.client.mediaAsset.deleteMany();
     await this.prisma.client.user.deleteMany();
-    // Boîte d'envoi vide.
+    // Boîte d'envoi vide, et plus aucune adresse en panne simulée.
     this.mail.outbox.length = 0;
+    this.mail.refused.clear();
+    // File de tâches vide.
+    await this.queue.clear();
+  }
+
+  // Avance les nouvelles tentatives prévues : sans cela, il faudrait attendre leur délai
+  // (30 secondes et plus) avant que drain() les traite.
+  async hurryRetries(): Promise<void> {
+    // Toutes les tâches en attente d'un nouvel essai deviennent prêtes tout de suite.
+    await this.prisma.client.$executeRawUnsafe(
+      `UPDATE pgboss.job SET start_after = now() WHERE state = 'retry'`,
+    );
   }
 
   // Client HTTP.

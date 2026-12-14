@@ -29,6 +29,8 @@ async function bootstrap(): Promise<void> {
   app.useLogger(logger);
   // Réglages HTTP.
   configureApp(app, env);
+  // Sur SIGTERM (redéploiement), NestJS ferme les modules : la file finit sa tâche en cours.
+  app.enableShutdownHooks();
   // Écoute sur toutes les interfaces (conteneur).
   await app.listen(env.PORT, '0.0.0.0');
   // Adresses utiles.

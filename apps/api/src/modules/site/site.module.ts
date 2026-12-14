@@ -104,6 +104,21 @@ export class PublicSiteController {
     await this.site.unsubscribe(body.token);
   }
 
+  // Désinscription en un clic depuis la messagerie (RFC 8058). La messagerie envoie un POST à
+  // l'adresse de l'en-tête List-Unsubscribe, avec le jeton dans l'adresse et le corps
+  // « List-Unsubscribe=One-Click », que l'on n'a pas besoin de lire. Un simple GET (aperçu d'un
+  // lien par un antivirus de messagerie) ne désinscrit donc personne.
+  @Post('newsletter/one-click')
+  @HttpCode(204)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Se désinscrire en un clic depuis la messagerie' })
+  async oneClick(
+    @Query({ schema: newsletterTokenSchema }) query: z.output<typeof newsletterTokenSchema>,
+  ): Promise<void> {
+    // Même désinscription que depuis la page du site.
+    await this.site.unsubscribe(query.token);
+  }
+
   // Résolution d'une ancienne adresse.
   @Get('redirects/resolve')
   @Header('cache-control', 'public, max-age=300')

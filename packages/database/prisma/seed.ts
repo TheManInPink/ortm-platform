@@ -26,6 +26,10 @@ const prisma = createPrismaClient({ url, maxConnections: 2 });
 
 // Enregistre les permissions et les rôles.
 async function seedAccessControl(): Promise<void> {
+  // Permissions déjà en base avant ce passage : les autres sont nouvelles.
+  const known = new Set(
+    (await prisma.permission.findMany({ select: { code: true } })).map(({ code }) => code),
+  );
   // Chaque permission du catalogue.
   for (const [code, label] of Object.entries(PERMISSIONS))
     // Création, ou mise à jour du seul libellé.
@@ -55,15 +59,22 @@ async function seedAccessControl(): Promise<void> {
           },
         },
       });
-    // Le Super-Admin reçoit toujours les nouvelles permissions du catalogue.
-    else if (role.code === 'SUPER_ADMIN')
+    // Rôle existant : le Super-Admin reçoit toujours tout le catalogue. Les autres rôles ne
+    // reçoivent que les permissions apparues dans ce passage et prévues pour eux par défaut :
+    // une permission retirée à la main dans le back-office ne revient jamais toute seule.
+    else {
+      const added =
+        role.code === 'SUPER_ADMIN'
+          ? role.permissions
+          : role.permissions.filter((permissionCode) => !known.has(permissionCode));
       await prisma.rolePermission.createMany({
-        data: role.permissions.map((permissionCode) => ({
+        data: added.map((permissionCode) => ({
           roleId: existing.id,
           permissionCode,
         })),
         skipDuplicates: true,
       });
+    }
   }
 }
 

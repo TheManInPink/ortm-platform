@@ -23,6 +23,8 @@ const PAGES: (WorkspaceLink & { permission?: PermissionCode })[] = [
   { href: '/comptes', label: 'Comptes', permission: 'user:read' },
   { href: '/redirections', label: 'Redirections', permission: 'redirect:manage' },
   { href: '/abonnes', label: 'Abonnés', permission: 'newsletter:manage' },
+  { href: '/lettre', label: 'Lettre d’information', permission: 'newsletter:manage' },
+  { href: '/taches', label: 'File de tâches', permission: 'jobs:manage' },
   { href: '/journal', label: 'Journal d’audit', permission: 'audit:read' },
   { href: '/reglages', label: 'Réglages', permission: 'settings:manage' },
   { href: '/compte', label: 'Mon compte' },

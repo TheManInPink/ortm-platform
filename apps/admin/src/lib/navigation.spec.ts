@@ -40,6 +40,8 @@ describe('workspaceLinks', () => {
       '/comptes',
       '/redirections',
       '/abonnes',
+      '/lettre',
+      '/taches',
       '/journal',
       '/reglages',
       '/compte',
