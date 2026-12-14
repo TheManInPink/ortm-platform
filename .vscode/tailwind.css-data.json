@@ -1,0 +1,115 @@
+{
+  "version": 1.1,
+  "atDirectives": [
+    {
+      "name": "@theme",
+      "description": "Tailwind CSS 4 : déclare les variables du thème (couleurs, polices, animations…). Chaque variable crée les classes utilitaires qui vont avec.",
+      "references": [
+        {
+          "name": "Documentation de Tailwind CSS",
+          "url": "https://tailwindcss.com/docs/functions-and-directives#theme-directive"
+        }
+      ]
+    },
+    {
+      "name": "@source",
+      "description": "Tailwind CSS 4 : ajoute des fichiers où chercher les classes utilisées, en plus de ceux que Tailwind trouve tout seul.",
+      "references": [
+        {
+          "name": "Documentation de Tailwind CSS",
+          "url": "https://tailwindcss.com/docs/functions-and-directives#source-directive"
+        }
+      ]
+    },
+    {
+      "name": "@utility",
+      "description": "Tailwind CSS 4 : crée une classe utilitaire sur mesure, qui marche avec les variantes (hover:, md:…).",
+      "references": [
+        {
+          "name": "Documentation de Tailwind CSS",
+          "url": "https://tailwindcss.com/docs/functions-and-directives#utility-directive"
+        }
+      ]
+    },
+    {
+      "name": "@variant",
+      "description": "Tailwind CSS 4 : applique une variante de Tailwind (dark, hover…) à des styles écrits dans le CSS.",
+      "references": [
+        {
+          "name": "Documentation de Tailwind CSS",
+          "url": "https://tailwindcss.com/docs/functions-and-directives#variant-directive"
+        }
+      ]
+    },
+    {
+      "name": "@custom-variant",
+      "description": "Tailwind CSS 4 : crée une variante sur mesure, utilisable ensuite dans les classes.",
+      "references": [
+        {
+          "name": "Documentation de Tailwind CSS",
+          "url": "https://tailwindcss.com/docs/functions-and-directives#custom-variant-directive"
+        }
+      ]
+    },
+    {
+      "name": "@slot",
+      "description": "Tailwind CSS 4 : dans un @custom-variant, marque l'endroit où vont les styles de la classe.",
+      "references": [
+        {
+          "name": "Documentation de Tailwind CSS",
+          "url": "https://tailwindcss.com/docs/functions-and-directives#custom-variant-directive"
+        }
+      ]
+    },
+    {
+      "name": "@apply",
+      "description": "Tailwind CSS 4 : recopie dans une règle CSS les styles de classes utilitaires existantes.",
+      "references": [
+        {
+          "name": "Documentation de Tailwind CSS",
+          "url": "https://tailwindcss.com/docs/functions-and-directives#apply-directive"
+        }
+      ]
+    },
+    {
+      "name": "@reference",
+      "description": "Tailwind CSS 4 : donne accès au thème d'un autre fichier CSS sans recopier ses styles.",
+      "references": [
+        {
+          "name": "Documentation de Tailwind CSS",
+          "url": "https://tailwindcss.com/docs/functions-and-directives#reference-directive"
+        }
+      ]
+    },
+    {
+      "name": "@config",
+      "description": "Tailwind CSS 4 : charge un ancien fichier de configuration JavaScript (tailwind.config.js).",
+      "references": [
+        {
+          "name": "Documentation de Tailwind CSS",
+          "url": "https://tailwindcss.com/docs/functions-and-directives#config-directive"
+        }
+      ]
+    },
+    {
+      "name": "@plugin",
+      "description": "Tailwind CSS 4 : charge une extension de Tailwind écrite en JavaScript.",
+      "references": [
+        {
+          "name": "Documentation de Tailwind CSS",
+          "url": "https://tailwindcss.com/docs/functions-and-directives#plugin-directive"
+        }
+      ]
+    },
+    {
+      "name": "@tailwind",
+      "description": "Tailwind CSS : ancienne forme, encore comprise par la version 4 (@tailwind utilities). On écrit plutôt @import 'tailwindcss'.",
+      "references": [
+        {
+          "name": "Documentation de Tailwind CSS",
+          "url": "https://tailwindcss.com/docs/functions-and-directives"
+        }
+      ]
+    }
+  ]
+}
