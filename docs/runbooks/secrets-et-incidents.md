@@ -12,7 +12,7 @@ Aucun secret n'est dans le dépôt. En local, ils sont dans `.env` (ignoré par 
 | `ENCRYPTION_KEY`        | Les secrets de double authentification ne peuvent plus être déchiffrés.                                                | À éviter. Si elle a fuité : nouvelle clé, puis chaque compte réactive sa double authentification. |
 | Mot de passe de la base | L'API perd l'accès jusqu'à la mise à jour de `DATABASE_URL`.                                                           | Changer dans Render, puis mettre à jour la variable.                                              |
 | `YOUTUBE_REFRESH_TOKEN` | Plus de création de directs.                                                                                           | Révoquer l'accès dans le compte Google, puis `pnpm youtube:auth`.                                 |
-| `BFF_SHARED_SECRET`     | L'API ne fait plus confiance à l'adresse IP transmise par le site.                                                     | Changer la valeur aux deux endroits en même temps.                                                |
+| `BFF_SHARED_SECRET`     | L'API ne fait plus confiance à l'adresse IP transmise par le site.                                                     | Changer la valeur aux trois endroits en même temps : l'API, le site et le back-office.            |
 
 ## Si un secret a été publié par erreur
 

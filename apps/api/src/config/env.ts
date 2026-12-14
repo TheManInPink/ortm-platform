@@ -42,7 +42,9 @@ const envSchema = z
       .pipe(z.array(z.url().refine((origin) => !origin.includes('*'), 'Le joker est interdit'))),
     // Nombre de proxys de confiance.
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
-    // Secret partagé avec le BFF Next.js pour transmettre l'adresse IP réelle du visiteur.
+    // Secret partagé avec les serveurs Next.js (site et back-office). Avec lui, l'API croit
+    // l'adresse du visiteur qu'ils transmettent, et elle reconnaît le serveur du site quand il
+    // remplit son cache. Obligatoire en ligne (voir plus bas).
     BFF_SHARED_SECRET: optional,
     // Secret partagé avec le site public : l'API le présente quand elle demande au site de
     // rafraîchir ses pages après une publication. Sans lui, aucune demande n'est envoyée et
@@ -151,6 +153,14 @@ const envSchema = z
       // Origines en HTTPS.
       if (env.WEB_ORIGINS.some((origin) => !origin.startsWith('https://')))
         fail('WEB_ORIGINS', 'Les origines doivent être en HTTPS en ligne');
+      // Secret partagé long. Sans lui, l'API ne voit que l'adresse des serveurs Next.js : tout
+      // le site partagerait la limite de débit d'un seul visiteur, et la limite des tentatives
+      // de connexion, comptée par adresse, bloquerait tout le monde en même temps.
+      if ((env.BFF_SHARED_SECRET?.length ?? 0) < 32)
+        fail(
+          'BFF_SHARED_SECRET',
+          'BFF_SHARED_SECRET (32 caractères au moins) est obligatoire en ligne',
+        );
     }
     // En ligne, une documentation ouverte doit être protégée par un mot de passe solide.
     if (deployed && (env.SWAGGER_ENABLED || env.GRAPHQL_INTROSPECTION)) {
