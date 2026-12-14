@@ -12,8 +12,12 @@ const securityHeaders = [
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   // Le site ne peut pas être affiché dans un cadre (protection contre le « clickjacking »).
   { key: 'X-Frame-Options', value: 'DENY' },
-  // Pas de caméra, de micro ni de localisation : le site n'en a pas besoin.
-  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+  // Pas de caméra, de micro ni de localisation : le site n'en a pas besoin. « autoplay=() » :
+  // ni le site ni les lecteurs YouTube intégrés ne peuvent lancer une lecture sans un clic.
+  {
+    key: 'Permissions-Policy',
+    value: 'camera=(), microphone=(), geolocation=(), autoplay=()',
+  },
 ];
 
 // Configuration.

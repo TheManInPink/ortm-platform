@@ -16,14 +16,23 @@ import {
   ArticlesDocument,
   CategoriesDocument,
   CategoryArticlesDocument,
+  ChannelsDocument,
   CommuniquesDocument,
   HomeDocument,
   LayoutDocument,
+  LiveDocument,
+  LivesDocument,
+  NewscastsDocument,
+  ProgramDocument,
+  ProgramsDocument,
+  RadioContentDocument,
   RegionArticlesDocument,
   RegionsDocument,
   requestGraphql,
   SitemapArticlesDocument,
+  SitemapAudiovisualDocument,
   SitemapReferencesDocument,
+  SportDocument,
   type ArticleQuery,
   type ArticlesQuery,
   type ArticlesQueryVariables,
@@ -32,6 +41,10 @@ import {
   type GraphqlRequestOptions,
   type HomeQuery,
   type LayoutQuery,
+  type LiveQuery,
+  type NewscastsQueryVariables,
+  type ProgramQuery,
+  type ProgramsQueryVariables,
   type TypedDocumentString,
 } from '@ortm/api-client';
 // Noms des contenus, partagés avec l'API qui demande les rafraîchissements.
@@ -45,6 +58,9 @@ import { serverHeaders, visitorHeaders } from './visitor';
 // les autres pages attendent surtout l'appel de l'API après une publication.
 export const REVALIDATE_HOME = 60;
 export const REVALIDATE_CONTENT = 300;
+// Les directs changent vite (début, fin, replay) : même si l'appel de l'API se perd, leurs pages
+// ne restent jamais plus de 30 secondes en retard.
+export const REVALIDATE_LIVE = 30;
 
 // Réglages de cache d'un appel.
 interface CacheOptions {
@@ -210,6 +226,95 @@ export function getCommuniques(variables: CommuniquesQueryVariables): Promise<Co
   });
 }
 
+// Audiovisuel
+
+// Vrai pour une erreur « contenu absent » de l'API (404, ou adresse mal formée : 400).
+function isMissing(error: unknown): boolean {
+  return error instanceof ApiRequestError && (error.status === 404 || error.status === 400);
+}
+
+// Journaux télévisés filtrés, avec les chaînes et les créneaux des filtres.
+export function getNewscasts(variables: NewscastsQueryVariables) {
+  return query(NewscastsDocument, variables, {
+    tags: ['audiovisuel'],
+    revalidate: REVALIDATE_CONTENT,
+  });
+}
+
+// Émissions d'une chaîne (ou de toutes), ou de la rubrique Sport, avec les chaînes des onglets.
+export function getPrograms(variables: ProgramsQueryVariables) {
+  return query(ProgramsDocument, variables, {
+    tags: ['audiovisuel'],
+    revalidate: REVALIDATE_CONTENT,
+  });
+}
+
+// Une émission et une page de ses épisodes, ou null si elle n'existe pas (ou plus).
+export const getProgram = cache(async (slug: string, page = 1): Promise<ProgramQuery | null> => {
+  try {
+    return await query(
+      ProgramDocument,
+      { slug, page },
+      { tags: ['audiovisuel'], revalidate: REVALIDATE_CONTENT },
+    );
+  } catch (error) {
+    // Émission absente ou non publiée : page 404.
+    if (isMissing(error)) return null;
+    throw error;
+  }
+});
+
+// Chaînes et leurs flux continus (pendant le build sans API, une liste vide).
+export const getChannels = cache(() =>
+  withBuildFallback(
+    () => query(ChannelsDocument, {}, { tags: ['audiovisuel'], revalidate: REVALIDATE_CONTENT }),
+    { channels: [] },
+  ),
+);
+
+// Émissions et derniers replays d'une radio.
+export const getRadioContent = cache((channel: string) =>
+  query(
+    RadioContentDocument,
+    { channel },
+    { tags: ['audiovisuel', 'directs'], revalidate: REVALIDATE_CONTENT },
+  ),
+);
+
+// Rubrique Sport : émissions sportives et derniers articles de sport.
+export const getSport = cache(() =>
+  withBuildFallback(
+    () =>
+      query(
+        SportDocument,
+        {},
+        { tags: ['audiovisuel', 'articles'], revalidate: REVALIDATE_CONTENT },
+      ),
+    { programs: { total: 0, items: [] }, articles: { total: 0, items: [] } },
+  ),
+);
+
+// Page des directs : en cours et annoncés, puis une page de replays.
+export function getLives(page: number) {
+  return query(LivesDocument, { page }, { tags: ['directs'], revalidate: REVALIDATE_LIVE });
+}
+
+// Un direct (ou son replay), ou null s'il n'est pas public.
+export const getLive = cache(async (slug: string): Promise<LiveQuery['live'] | null> => {
+  try {
+    const data = await query(
+      LiveDocument,
+      { slug },
+      { tags: ['directs'], revalidate: REVALIDATE_LIVE },
+    );
+    return data.live;
+  } catch (error) {
+    // Direct inconnu, annulé ou encore en test privé : page 404.
+    if (isMissing(error)) return null;
+    throw error;
+  }
+});
+
 // Nombre maximal de pages d'articles lues pour le plan du site (50 articles par page, donc
 // 5 000 articles). Au-delà, il faudra découper le plan avec generateSitemaps.
 const SITEMAP_MAX_PAGES = 100;
@@ -236,13 +341,22 @@ export async function getSitemapData() {
           query(SitemapArticlesDocument, { page: index + 2 }, options),
         ),
       );
+      // Émissions, chaînes et replays (une page de chaque suffit pour l'instant).
+      const audiovisual = await query(
+        SitemapAudiovisualDocument,
+        {},
+        { tags: ['audiovisuel', 'directs'], revalidate: REVALIDATE_CONTENT },
+      );
       // Tout ensemble.
       return {
         categories: references.categories,
         regions: references.regions,
         articles: [first, ...others].flatMap((page) => page.articles.items),
+        programs: audiovisual.programs.items,
+        radios: audiovisual.channels.filter((channel) => channel.type === 'RADIO'),
+        replays: audiovisual.replays.items,
       };
     },
-    { categories: [], regions: [], articles: [] },
+    { categories: [], regions: [], articles: [], programs: [], radios: [], replays: [] },
   );
 }

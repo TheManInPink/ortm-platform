@@ -226,8 +226,8 @@ export class BroadcastService {
       entityId: row.id,
       details: { statut: input.status },
     });
-    // Les journaux du jour sont dans le héros de l'accueil.
-    this.revalidation.notify(['accueil']);
+    // Les journaux du jour sont dans le héros de l'accueil, et tous dans la page des journaux.
+    this.revalidation.notify(['accueil', 'audiovisuel']);
     // On renvoie le résultat.
     return this.toNewscast(row);
   }
@@ -340,6 +340,8 @@ export class BroadcastService {
       entityId: row.id,
       details: { statut: input.status },
     });
+    // Les pages des émissions, des radios et du sport changent.
+    this.revalidation.notify(['audiovisuel']);
     // On retourne ce qu’on a obtenu.
     return this.toProgram(row);
   }
@@ -400,6 +402,8 @@ export class BroadcastService {
       entityId: row.id,
       details: { statut: input.status },
     });
+    // La page de l'émission montre ses épisodes.
+    this.revalidation.notify(['audiovisuel']);
     // On renvoie le résultat.
     return this.toEpisode(row);
   }

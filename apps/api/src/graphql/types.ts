@@ -97,6 +97,12 @@ export class ChannelGqlType extends NamedRefType {
   @Field(() => ImageType, { nullable: true }) logo!: ImageType | null;
   // Flux continu.
   @Field(() => String, { nullable: true }) streamUrl!: string | null;
+  // Type du flux continu : HLS, AUDIO ou YOUTUBE (le site choisit son lecteur avec).
+  @Field(() => String, { nullable: true }) streamKind!: string | null;
+  // Présentation.
+  @Field(() => String, { nullable: true }) description!: string | null;
+  // Page de la chaîne sur l'ancien site.
+  @Field(() => String, { nullable: true }) websiteUrl!: string | null;
 }
 
 // Résumé d'article.
@@ -237,6 +243,8 @@ export class LiveType {
   @Field(() => GraphQLISODateTime, { nullable: true }) startedAt!: Date | null;
   // Fin réelle.
   @Field(() => GraphQLISODateTime, { nullable: true }) endedAt!: Date | null;
+  // Vignette.
+  @Field(() => ImageType, { nullable: true }) thumbnail!: ImageType | null;
   // Lecteur.
   @Field(() => PlayerType, { nullable: true }) player!: PlayerType | null;
   // Message.

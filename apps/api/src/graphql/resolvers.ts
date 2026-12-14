@@ -124,9 +124,13 @@ export class PublicResolver {
     @Args('page', { type: () => Int, nullable: true }) page?: number,
     @Args('pageSize', { type: () => Int, nullable: true }) pageSize?: number,
     @Args('sort', sortArg(liveQuerySchema)) sort?: string,
+    // Chaîne, comme en REST (GET /replays?channel=...).
+    @Args('channel', { type: () => String, nullable: true }) channel?: string,
   ) {
     // On laisse le service faire le travail.
-    return this.lives.replays(validate(liveQuerySchema, compact({ page, pageSize, sort })));
+    return this.lives.replays(
+      validate(liveQuerySchema, compact({ page, pageSize, sort, channel })),
+    );
   }
 
   // Journaux télévisés.

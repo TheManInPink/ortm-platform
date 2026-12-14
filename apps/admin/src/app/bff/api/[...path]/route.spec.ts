@@ -43,6 +43,46 @@ describe('BFF /bff/api/*', () => {
     expect(await response.json()).toMatchObject({ code: 'INTROUVABLE' });
   });
 
+  // Régie des directs : seules les commandes connues passent, et la clé se lit en GET seulement.
+  it('laisse passer les commandes de la régie et rien d’autre', async () => {
+    const live = '0193f5a4-0000-7000-8000-0000000000d1';
+    server.use(
+      http.post(`${API}/admin/lives/${live}/start`, () =>
+        HttpResponse.json({ status: 'EN_DIRECT' }),
+      ),
+    );
+    // Commande connue.
+    const started = await POST(
+      nextRequest(`/bff/api/admin/lives/${live}/start`, {
+        method: 'POST',
+        cookies: sessionCookies(),
+        headers: sameOrigin(CSRF),
+      }),
+      context(`admin/lives/${live}/start`),
+    );
+    expect(started.status).toBe(200);
+    // Commande inconnue.
+    const unknown = await POST(
+      nextRequest(`/bff/api/admin/lives/${live}/supprimer`, {
+        method: 'POST',
+        cookies: sessionCookies(),
+        headers: sameOrigin(CSRF),
+      }),
+      context(`admin/lives/${live}/supprimer`),
+    );
+    expect(unknown.status).toBe(404);
+    // La clé ne se modifie pas.
+    const ingest = await POST(
+      nextRequest(`/bff/api/admin/lives/${live}/ingest`, {
+        method: 'POST',
+        cookies: sessionCookies(),
+        headers: sameOrigin(CSRF),
+      }),
+      context(`admin/lives/${live}/ingest`),
+    );
+    expect(ingest.status).toBe(405);
+  });
+
   // Méthode non permise sur une route connue.
   it('refuse une méthode non permise', async () => {
     const response = await DELETE(

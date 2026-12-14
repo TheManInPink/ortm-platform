@@ -78,6 +78,7 @@ query Layout {
 }
 
 # Page d'accueil : le héros (directs, puis journaux du jour, puis articles) et les derniers articles.
+# Le héros mène aux pages du site (page du direct, journaux du jour) : pas besoin des lecteurs ici.
 query Home {
   home {
     today
@@ -92,9 +93,6 @@ query Home {
         channel {
           name
         }
-        player {
-          url
-        }
       }
       newscast {
         id
@@ -102,6 +100,7 @@ query Home {
         summary
         airDate
         slot {
+          slug
           label
           time
         }
@@ -111,9 +110,6 @@ query Home {
         thumbnail {
           url
           altText
-        }
-        player {
-          url
         }
       }
       article {
@@ -280,5 +276,270 @@ query SitemapReferences {
   }
   regions {
     slug
+  }
+}
+
+# Audiovisuel (étape 5)
+
+# Lecteur d'un journal, d'un épisode ou d'un direct : YOUTUBE, HLS ou FICHIER.
+fragment PlayerInfo on Player {
+  kind
+  url
+  videoId
+}
+
+# Vignette d'un direct ou d'un replay.
+fragment LiveCard on Live {
+  id
+  slug
+  title
+  description
+  status
+  isLive
+  scheduledStartAt
+  startedAt
+  endedAt
+  channel {
+    slug
+    name
+  }
+  thumbnail {
+    url
+    altText
+  }
+}
+
+# Vignette d'une émission.
+fragment ProgramCard on Program {
+  id
+  slug
+  title
+  description
+  hostName
+  isSport
+  channel {
+    slug
+    name
+  }
+  region {
+    slug
+    name
+  }
+  cover {
+    url
+    altText
+  }
+}
+
+# Chaîne avec son flux continu (pages des radios).
+fragment ChannelInfo on Channel {
+  id
+  slug
+  name
+  type
+  description
+  streamUrl
+  streamKind
+  logo {
+    url
+    altText
+  }
+}
+
+# Journaux télévisés filtrés par chaîne, créneau et date, avec les listes des filtres.
+query Newscasts($page: Int, $pageSize: Int, $channel: String, $slot: String, $date: String) {
+  newscasts(page: $page, pageSize: $pageSize, channel: $channel, slot: $slot, date: $date) {
+    page
+    pageCount
+    total
+    items {
+      id
+      title
+      summary
+      airDate
+      slot {
+        slug
+        label
+        time
+      }
+      channel {
+        slug
+        name
+      }
+      thumbnail {
+        url
+        altText
+      }
+      player {
+        ...PlayerInfo
+      }
+    }
+  }
+  newscastSlots {
+    id
+    slug
+    label
+    time
+    channel {
+      slug
+      name
+    }
+  }
+  channels {
+    id
+    slug
+    name
+    type
+  }
+}
+
+# Émissions de toutes les chaînes ou d'une seule (onglets), ou de la rubrique Sport.
+query Programs($page: Int, $pageSize: Int, $channel: String, $sport: Boolean) {
+  programs(page: $page, pageSize: $pageSize, channel: $channel, sport: $sport) {
+    page
+    pageCount
+    total
+    items {
+      ...ProgramCard
+    }
+  }
+  channels {
+    id
+    slug
+    name
+    type
+  }
+}
+
+# Une émission et une page de ses épisodes, avec le type de chaque chaîne (télévision ou radio)
+# pour choisir entre un lecteur vidéo et un lecteur audio.
+query Program($slug: String!, $page: Int) {
+  program(slug: $slug, page: $page, pageSize: 10) {
+    id
+    slug
+    title
+    description
+    hostName
+    isSport
+    channel {
+      slug
+      name
+    }
+    region {
+      slug
+      name
+    }
+    cover {
+      url
+      altText
+    }
+    episodes {
+      page
+      pageCount
+      total
+      items {
+        id
+        slug
+        title
+        description
+        durationSec
+        transcript
+        airedAt
+        player {
+          ...PlayerInfo
+        }
+      }
+    }
+  }
+  channels {
+    slug
+    type
+  }
+}
+
+# Chaînes et leurs flux continus (liste et pages des radios).
+query Channels {
+  channels {
+    ...ChannelInfo
+  }
+}
+
+# Émissions d'une radio et ses derniers replays de directs.
+query RadioContent($channel: String!) {
+  programs(channel: $channel, pageSize: 50) {
+    total
+    items {
+      ...ProgramCard
+    }
+  }
+  replays(channel: $channel, pageSize: 6) {
+    total
+    items {
+      ...LiveCard
+    }
+  }
+}
+
+# Rubrique Sport : émissions sportives de toutes les chaînes et derniers articles de sport.
+query Sport {
+  programs(sport: true, pageSize: 50) {
+    total
+    items {
+      ...ProgramCard
+    }
+  }
+  articles(category: "sport", pageSize: 6) {
+    total
+    items {
+      ...ArticleCard
+    }
+  }
+}
+
+# Page des directs : en cours et annoncés, puis replays.
+query Lives($page: Int) {
+  lives(pageSize: 20) {
+    items {
+      ...LiveCard
+    }
+  }
+  replays(page: $page, pageSize: 12) {
+    page
+    pageCount
+    total
+    items {
+      ...LiveCard
+    }
+  }
+}
+
+# Un direct, avant, pendant et après : la même adresse devient celle du replay.
+query Live($slug: String!) {
+  live(slug: $slug) {
+    ...LiveCard
+    notice
+    player {
+      ...PlayerInfo
+    }
+  }
+}
+
+# Plan du site : émissions, chaînes et replays.
+query SitemapAudiovisual {
+  programs(pageSize: 50) {
+    pageCount
+    items {
+      slug
+    }
+  }
+  channels {
+    slug
+    type
+  }
+  replays(pageSize: 50) {
+    items {
+      slug
+      endedAt
+    }
   }
 }

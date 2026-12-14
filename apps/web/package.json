@@ -67,6 +67,7 @@
     "@ortm/api-client": "workspace:*",
     "@ortm/domain": "workspace:*",
     "@ortm/ui": "workspace:*",
+    "hls.js": "^1.7.5",
     "next": "^16.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

@@ -265,8 +265,17 @@ export class LivesService {
       // Direct créé.
       return live;
     });
+    // L'annonce apparaît dans la page des directs du site.
+    this.revalidation.notify(['directs']);
     // Forme renvoyée au client.
     return this.toAdmin(row);
+  }
+
+  // Un direct de la régie, avec les mêmes droits que pour l'opérer : le sien, ou tous avec le
+  // droit de gestion. La régie relit cette fiche régulièrement pour suivre son état.
+  async getAdmin(actor: AuthenticatedActor, id: string) {
+    // Contrôle de propriété, puis forme du back-office.
+    return this.toAdmin(await this.operable(actor, id));
   }
 
   // Charge un direct que l'acteur a le droit d'opérer.
@@ -350,9 +359,12 @@ export class LivesService {
       // Changement effectué.
       return true;
     });
-    // Un direct commence ou s'arrête : le héros de l'accueil du site change.
-    if (moved && (to === 'EN_DIRECT' || row.status === 'EN_DIRECT'))
-      this.revalidation.notify(['accueil']);
+    // La page du direct change à chaque statut (annonce, lecteur, replay). Quand un direct
+    // commence ou s'arrête, le héros de l'accueil change aussi.
+    if (moved)
+      this.revalidation.notify(
+        to === 'EN_DIRECT' || row.status === 'EN_DIRECT' ? ['directs', 'accueil'] : ['directs'],
+      );
     // Le statut a-t-il changé ?
     return moved;
   }

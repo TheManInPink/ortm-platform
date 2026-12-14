@@ -2,6 +2,7 @@
 // Avec elle, les tests ne dépendent ni de PostgreSQL ni de la vraie API, et on peut simuler une
 // panne ou une modification de contenu.
 // - REST : sonde de santé, résolution des anciennes adresses, lettre d'information, médias.
+// - Faux flux : un son WAV muet (radio, épisode) et un flux HLS en panne (« Flux indisponible »).
 // - GraphQL : les requêtes du site sont exécutées pour de vrai sur le contrat de l'API
 //   (apps/api/contract/schema.graphql), avec les données de démonstration ci-dessous. Une
 //   requête qui ne respecte pas le contrat échoue donc ici comme elle échouerait en vrai.
@@ -121,6 +122,167 @@ function makeCommunique(index, sessionDate) {
   };
 }
 
+// Chaînes, dans l'ordre réglé dans le back-office. Radio Mali a un flux audio simple, la
+// Chaîne 2 un flux HLS qui ne répond pas, la Radio Rurale pas de flux du tout.
+const CHANNELS = [
+  { id: 'ch1', slug: 'ortm1', name: 'ORTM 1', type: 'TV', streamKind: null, streamUrl: null },
+  { id: 'ch2', slug: 'ortm2', name: 'ORTM 2', type: 'TV', streamKind: null, streamUrl: null },
+  {
+    id: 'ch3',
+    slug: 'radiomali',
+    name: 'Radio Mali',
+    type: 'RADIO',
+    streamKind: 'AUDIO',
+    streamUrl: `${base}/flux/radio-mali.wav`,
+  },
+  {
+    id: 'ch4',
+    slug: 'radiochaine2',
+    name: 'Chaîne 2',
+    type: 'RADIO',
+    streamKind: 'HLS',
+    streamUrl: `${base}/flux/chaine2.m3u8`,
+  },
+  {
+    id: 'ch5',
+    slug: 'radiorural',
+    name: 'Radio Rurale',
+    type: 'RADIO',
+    streamKind: null,
+    streamUrl: null,
+  },
+].map((channel) => ({
+  ...channel,
+  description: `Présentation de ${channel.name}.`,
+  websiteUrl: null,
+  logo: null,
+}));
+// Référence courte d'une chaîne (nom et identifiant d'URL).
+const ref = (slug) => {
+  const channel = CHANNELS.find((item) => item.slug === slug);
+  return { slug: channel.slug, name: channel.name };
+};
+// Créneaux des journaux.
+const SLOTS = [
+  { id: 's1', slug: 'jt-13h', label: 'Journal de 13H', time: '13:00', channel: ref('ortm1') },
+  { id: 's2', slug: 'jt-19h30', label: 'Journal de 19H30', time: '19:30', channel: ref('ortm2') },
+  { id: 's3', slug: 'jt-20h', label: 'Journal de 20H', time: '20:00', channel: ref('ortm1') },
+];
+// Lecteur YouTube, comme l'API le décrit (identifiant de 11 caractères).
+const youtube = (videoId) => ({
+  kind: 'YOUTUBE',
+  videoId,
+  url: `https://www.youtube-nocookie.com/embed/${videoId}`,
+});
+// Journaux publiés [créneau, jour, titre, identifiant YouTube ou null].
+const NEWSCASTS = [
+  ['jt-13h', '2026-12-10', 'Journal de 13 heures', 'ORTMjt13h10'],
+  ['jt-20h', '2026-12-09', 'Journal de 20 heures du 9 décembre', 'ORTMjt20h09'],
+  ['jt-19h30', '2026-12-09', 'Kibaru du 9 décembre', 'ORTMkb19h09'],
+  ['jt-13h', '2026-12-08', 'Journal de 13 heures du 8 décembre', null],
+].map(([slotSlug, airDate, title, videoId], index) => {
+  const slot = SLOTS.find((item) => item.slug === slotSlug);
+  return {
+    id: `n${index + 1}`,
+    title,
+    summary: `Les titres de « ${title} ».`,
+    airDate,
+    slot: { slug: slot.slug, label: slot.label, time: slot.time },
+    channel: slot.channel,
+    thumbnail: index === 0 ? image('journal', 'Présentatrice du journal de 13 heures') : null,
+    player: videoId ? youtube(videoId) : null,
+  };
+});
+// Émissions [identifiant d'URL, titre, chaîne, animation, sport].
+const PROGRAMS = [
+  ['performance', 'Performance', 'ortm1', 'Moussa Diallo', true],
+  ['kibaru-magazine', 'Kibaru Magazine', 'ortm2', null, false],
+  ['grand-dialogue', 'Grand Dialogue', 'radiomali', 'Fatoumata Sidibé', false],
+  ['belle-epoque', 'Belle époque', 'radiochaine2', 'Aguibou Coulibaly', false],
+  ['magazine-des-sports', 'Magazine des Sports', 'radiochaine2', null, true],
+  ['les-paysans-ont-la-parole', 'Les paysans ont la parole', 'radiorural', null, false],
+].map(([slug, title, channel, hostName, isSport], index) => ({
+  id: `p${index + 1}`,
+  slug,
+  title,
+  description: `Présentation de l’émission « ${title} ».`,
+  hostName,
+  isSport,
+  channel: ref(channel),
+  region: slug === 'belle-epoque' ? { slug: 'koulikoro', name: 'Koulikoro' } : null,
+  cover: null,
+}));
+// Épisodes : un son pour la radio (avec transcription), une vidéo YouTube pour la télévision.
+const EPISODES = {
+  'belle-epoque': [
+    {
+      id: 'e1',
+      slug: 'belle-epoque-les-orchestres',
+      title: 'Les orchestres des années 1970',
+      description: 'Retour sur les grands orchestres du Mali.',
+      durationSec: 3300,
+      transcript: 'Bonsoir et bienvenue dans Belle époque.',
+      airedAt: '2026-12-06T21:00:00.000Z',
+      player: { kind: 'FICHIER', videoId: null, url: `${base}/flux/episode.wav` },
+    },
+  ],
+  performance: [
+    {
+      id: 'e2',
+      slug: 'performance-les-aigles',
+      title: 'Les Aigles avant la Coupe d’Afrique',
+      description: 'Le point sur la sélection nationale.',
+      durationSec: 1800,
+      transcript: null,
+      airedAt: '2026-12-07T19:00:00.000Z',
+      player: youtube('ORTMperf001'),
+    },
+  ],
+};
+// Message de l'API pour un direct sans lecteur.
+const NOTICES = {
+  PLANIFIE: 'Le direct n’a pas encore commencé.',
+  TERMINE: 'Le replay est en cours de préparation.',
+  REPLAY_INDISPONIBLE: 'Le replay est momentanément indisponible.',
+};
+// Fabrique un direct dans un statut donné (le lecteur et le message suivent le statut).
+function makeLive(id, slug, title, status, scheduledStartAt, videoId) {
+  const live = {
+    id,
+    slug,
+    title,
+    description: `Présentation de « ${title} ».`,
+    channel: ref('ortm1'),
+    thumbnail: null,
+    scheduledStartAt,
+    videoId,
+  };
+  return withStatus(live, status);
+}
+// Applique un statut comme le fait l'API : lecteur seulement en direct ou en replay disponible.
+function withStatus(live, status) {
+  const playable = status === 'EN_DIRECT' || status === 'REPLAY_DISPONIBLE';
+  const replay = ['TERMINE', 'REPLAY_DISPONIBLE', 'REPLAY_INDISPONIBLE'].includes(status);
+  return {
+    ...live,
+    status,
+    isLive: status === 'EN_DIRECT',
+    startedAt: status === 'EN_DIRECT' || replay ? live.scheduledStartAt : null,
+    endedAt: replay ? '2026-12-10T12:00:00.000Z' : null,
+    player: playable ? youtube(live.videoId) : null,
+    notice: NOTICES[status] ?? null,
+  };
+}
+// Statuts visibles du public, et ceux de la liste des replays.
+const PUBLIC_LIVE = [
+  'PLANIFIE',
+  'EN_DIRECT',
+  'TERMINE',
+  'REPLAY_DISPONIBLE',
+  'REPLAY_INDISPONIBLE',
+];
+const REPLAY_LIVE = ['TERMINE', 'REPLAY_DISPONIBLE', 'REPLAY_INDISPONIBLE'];
+
 // Données modifiables par les tests, remises à zéro par /__test/reinitialiser.
 let data;
 // Construit les données de départ.
@@ -141,8 +303,47 @@ function reset() {
       '2025-06-11',
       '2025-01-08',
     ].map((date, index) => makeCommunique(index + 1, date)),
+    // Un direct en cours, un annoncé, un replay disponible, et un en test privé (invisible).
+    lives: [
+      makeLive(
+        'l1',
+        'session-assemblee',
+        'Session plénière en direct',
+        'EN_DIRECT',
+        '2026-12-10T09:00:00.000Z',
+        'ORTMlive001',
+      ),
+      makeLive(
+        'l2',
+        'conference-de-presse',
+        'Conférence de presse du Gouvernement',
+        'PLANIFIE',
+        '2026-12-20T10:00:00.000Z',
+        'ORTMlive002',
+      ),
+      makeLive(
+        'l3',
+        'match-des-aigles',
+        'Match des Aigles du Mali',
+        'REPLAY_DISPONIBLE',
+        '2026-12-06T16:00:00.000Z',
+        'ORTMlive003',
+      ),
+      makeLive(
+        'l4',
+        'essai-technique',
+        'Essai technique',
+        'EN_TEST',
+        '2026-12-10T08:00:00.000Z',
+        'ORTMlive004',
+      ),
+    ],
   };
+  // Demandes reçues pour le flux HLS en panne.
+  hlsRequests = 0;
 }
+// Nombre de demandes reçues pour le flux HLS en panne (déclaré avant le premier appel à reset).
+let hlsRequests = 0;
 reset();
 
 // Pagination identique à celle de l'API.
@@ -198,35 +399,14 @@ const rootValue = {
       ticker: articles.slice(0, 3).map(summary),
       latestArticles: articles.slice(0, 12).map(summary),
       hero: [
-        {
-          kind: 'DIRECT',
-          live: {
-            id: 'l1',
-            slug: 'session-assemblee',
-            title: 'Session plénière en direct',
-            description: 'Suivez les débats depuis Bamako.',
-            status: 'EN_DIRECT',
-            channel: { id: 'ch1', slug: 'ortm-1', name: 'ORTM 1' },
-            player: {
-              kind: 'youtube',
-              url: 'https://www.youtube-nocookie.com/embed/test',
-              videoId: 'test',
-            },
-          },
-        },
-        {
+        // Directs en cours, puis journaux du jour, puis articles (comme l'API).
+        ...data.lives
+          .filter((live) => live.status === 'EN_DIRECT')
+          .map((live) => ({ kind: 'DIRECT', live })),
+        ...NEWSCASTS.filter((newscast) => newscast.airDate === '2026-12-10').map((newscast) => ({
           kind: 'JOURNAL',
-          newscast: {
-            id: 'n1',
-            title: 'Journal de 13 heures',
-            summary: 'Les titres de la mi-journée.',
-            airDate: '2026-12-10',
-            slot: { id: 's1', slug: 'midi', label: 'Midi', time: '13:00' },
-            channel: { id: 'ch1', slug: 'ortm-1', name: 'ORTM 1' },
-            thumbnail: image('journal', 'Présentatrice du journal de 13 heures'),
-            player: null,
-          },
-        },
+          newscast,
+        })),
         ...articles.slice(0, 2).map((article) => ({ kind: 'ARTICLE', article: summary(article) })),
       ],
     };
@@ -265,6 +445,63 @@ const rootValue = {
       return (!year || y === year) && (!month || m === month) && (!day || d === day);
     });
     return paginate(items, page, pageSize);
+  },
+  // Chaînes.
+  channels: () => CHANNELS,
+  // Créneaux des journaux.
+  newscastSlots: () => SLOTS,
+  // Journaux filtrés par chaîne, créneau et date.
+  newscasts: ({ page = 1, pageSize = 20, channel, slot, date }) =>
+    paginate(
+      NEWSCASTS.filter(
+        (item) =>
+          (!channel || item.channel.slug === channel) &&
+          (!slot || item.slot.slug === slot) &&
+          (!date || item.airDate === date),
+      ),
+      page,
+      pageSize,
+    ),
+  // Émissions filtrées par chaîne et par sport.
+  programs: ({ page = 1, pageSize = 20, channel, sport }) =>
+    paginate(
+      PROGRAMS.filter(
+        (item) =>
+          (!channel || item.channel.slug === channel) &&
+          (sport === undefined || sport === null || item.isSport === sport),
+      ),
+      page,
+      pageSize,
+    ),
+  // Une émission et ses épisodes.
+  program: ({ slug, page = 1, pageSize = 20 }) => {
+    const program = PROGRAMS.find((item) => item.slug === slug);
+    if (!program) throw notFound('Émission introuvable');
+    return { ...program, episodes: paginate(EPISODES[slug] ?? [], page, pageSize) };
+  },
+  // Directs en cours et annoncés.
+  lives: ({ page = 1, pageSize = 20 }) =>
+    paginate(
+      data.lives.filter((live) => live.status === 'EN_DIRECT' || live.status === 'PLANIFIE'),
+      page,
+      pageSize,
+    ),
+  // Directs en cours.
+  currentLives: () => data.lives.filter((live) => live.status === 'EN_DIRECT'),
+  // Replays, le plus récent d'abord.
+  replays: ({ page = 1, pageSize = 20, channel }) =>
+    paginate(
+      data.lives
+        .filter((live) => REPLAY_LIVE.includes(live.status))
+        .filter((live) => !channel || live.channel.slug === channel),
+      page,
+      pageSize,
+    ),
+  // Un direct public.
+  live: ({ slug }) => {
+    const live = data.lives.find((item) => item.slug === slug && PUBLIC_LIVE.includes(item.status));
+    if (!live) throw notFound('Direct introuvable');
+    return live;
   },
   // Nombre de communiqués par mois.
   communiqueArchive: () => {
@@ -307,6 +544,25 @@ async function readJson(request) {
   } catch {
     return null;
   }
+}
+
+// Son WAV muet d'une seconde (8 000 Hz, 8 bits, mono) : assez vrai pour la balise <audio>.
+function silentWav() {
+  const samples = 8000;
+  const buffer = Buffer.alloc(44 + samples, 128);
+  buffer.write('RIFF', 0);
+  buffer.writeUInt32LE(36 + samples, 4);
+  buffer.write('WAVEfmt ', 8);
+  buffer.writeUInt32LE(16, 16);
+  buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(1, 22);
+  buffer.writeUInt32LE(8000, 24);
+  buffer.writeUInt32LE(8000, 28);
+  buffer.writeUInt16LE(1, 32);
+  buffer.writeUInt16LE(8, 34);
+  buffer.write('data', 36);
+  buffer.writeUInt32LE(samples, 40);
+  return buffer;
 }
 
 // Petite image SVG de couleur unie, pour les logos et les illustrations.
@@ -407,6 +663,25 @@ const server = createServer(async (request, response) => {
     return response.end(svg(url.pathname.slice('/media/'.length, -'.svg'.length)));
   }
 
+  // Faux flux audio et son d'épisode : un WAV muet.
+  if (request.method === 'GET' && /^\/flux\/[\w-]+\.wav$/.test(url.pathname)) {
+    response.writeHead(200, { 'content-type': 'audio/wav', 'access-control-allow-origin': '*' });
+    return response.end(silentWav());
+  }
+
+  // Flux HLS de la Chaîne 2 : toujours en panne, pour le message « Flux indisponible ».
+  if (url.pathname === '/flux/chaine2.m3u8') {
+    hlsRequests += 1;
+    return json(
+      response,
+      404,
+      { status: 404, code: 'INTROUVABLE' },
+      {
+        'access-control-allow-origin': '*',
+      },
+    );
+  }
+
   // Pièce jointe d'un communiqué (un PDF minimal).
   if (request.method === 'GET' && /^\/api\/v1\/communiques\/[\w-]+\/download$/.test(url.pathname)) {
     response.writeHead(200, { 'content-type': 'application/pdf' });
@@ -416,7 +691,13 @@ const server = createServer(async (request, response) => {
   // Commandes réservées aux tests.
   // Lecture de l'état.
   if (request.method === 'GET' && url.pathname === '/__test/etat') {
-    return json(response, 200, { ready, lastRequestId, lastSubscription, graphqlCalls });
+    return json(response, 200, {
+      ready,
+      lastRequestId,
+      lastSubscription,
+      graphqlCalls,
+      hlsRequests,
+    });
   }
   // Panne ou retour à la normale : /__test/etat?ready=false
   if (request.method === 'POST' && url.pathname === '/__test/etat') {
@@ -430,6 +711,14 @@ const server = createServer(async (request, response) => {
     if (!article) return json(response, 404, { message: 'Article inconnu' });
     article.title = String(body.title);
     return json(response, 200, { slug: article.slug, title: article.title });
+  }
+  // Nouveau statut d'un direct, comme après une action de la régie : { slug, status }.
+  if (request.method === 'POST' && url.pathname === '/__test/direct') {
+    const body = await readJson(request);
+    const index = data.lives.findIndex((item) => item.slug === body?.slug);
+    if (index < 0) return json(response, 404, { message: 'Direct inconnu' });
+    data.lives[index] = withStatus(data.lives[index], String(body.status));
+    return json(response, 200, { slug: body.slug, status: data.lives[index].status });
   }
   // Retour aux données de départ.
   if (request.method === 'POST' && url.pathname === '/__test/reinitialiser') {

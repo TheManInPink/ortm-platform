@@ -295,6 +295,10 @@ describe('schémas Zod', () => {
     expect(siteRevalidationSchema.parse({ contents: ['articles'] })).toEqual({
       contents: ['articles'],
     });
+    // Contenus de l'audiovisuel (journaux, émissions, chaînes) et des directs.
+    expect(siteRevalidationSchema.parse({ contents: ['audiovisuel', 'directs'] }).contents).toEqual(
+      ['audiovisuel', 'directs'],
+    );
     // Liste vide, contenu inconnu ou champ en trop : refusés.
     expect(siteRevalidationSchema.safeParse({ contents: [] }).success).toBe(false);
     expect(siteRevalidationSchema.safeParse({ contents: ['tout'] }).success).toBe(false);

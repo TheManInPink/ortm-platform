@@ -28,8 +28,13 @@ const ROUTES: { pattern: RegExp; methods: string[] }[] = [
   { pattern: new RegExp(`^admin/articles/${UUID}/revisions$`), methods: ['GET'] },
   // Téléversement de l'illustration.
   { pattern: /^admin\/media$/, methods: ['POST'] },
-  // Référentiels du formulaire d'article.
-  { pattern: /^(categories|regions)$/, methods: ['GET'] },
+  // Régie des directs : liste, planification, état, clé de diffusion et commandes.
+  { pattern: /^admin\/lives$/, methods: ['GET', 'POST'] },
+  { pattern: new RegExp(`^admin/lives/${UUID}$`), methods: ['GET'] },
+  { pattern: new RegExp(`^admin/lives/${UUID}/ingest$`), methods: ['GET'] },
+  { pattern: new RegExp(`^admin/lives/${UUID}/(test|start|end|cancel)$`), methods: ['POST'] },
+  // Référentiels des formulaires (articles, directs).
+  { pattern: /^(categories|regions|channels)$/, methods: ['GET'] },
 ];
 
 // En-têtes de la requête du navigateur recopiés vers l'API.

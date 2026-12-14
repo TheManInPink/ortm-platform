@@ -24,6 +24,7 @@ export const ACCOUNTS = {
   journaliste: { username: 'e2e.journaliste', name: 'Awa Traoré' },
   editeur: { username: 'e2e.editeur', name: 'Moussa Keïta' },
   admin: { username: 'e2e.admin', name: 'Fatoumata Diarra' },
+  regie: { username: 'e2e.regie', name: 'Bakary Coulibaly' },
 } as const;
 
 // Question posée avant de quitter une page modifiée (même texte que dans l'application).

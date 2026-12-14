@@ -8,7 +8,7 @@ import { expect, test } from '@playwright/test';
 // Moteur de contrôle d'accessibilité.
 import { AxeBuilder } from '@axe-core/playwright';
 // Commandes de la fausse API.
-import { resetSite, VALID_TOKEN } from './support/fake-api';
+import { resetSite, stubYouTube, VALID_TOKEN } from './support/fake-api';
 
 // Règles WCAG 2.0, 2.1 et 2.2, niveaux A et AA.
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
@@ -24,14 +24,24 @@ const PAGES = [
   '/regions',
   '/regions/district-de-bamako',
   '/communiques',
+  '/journaux',
+  '/emissions',
+  '/emissions/belle-epoque',
+  '/radios',
+  '/radios/radiomali',
+  '/sport',
+  '/directs',
+  '/directs/session-assemblee',
+  '/directs/match-des-aigles',
   `/newsletter/confirmation#token=${VALID_TOKEN}`,
   '/page-qui-n-existe-pas',
 ];
 
 // Chaque test repart des données de départ, avec un cache du site vidé : les pages
-// contrôlées ont leurs vraies données.
-test.beforeEach(async ({ request }) => {
+// contrôlées ont leurs vraies données. Le lecteur YouTube est remplacé par une page locale.
+test.beforeEach(async ({ page, request }) => {
   await resetSite(request);
+  await stubYouTube(page);
 });
 
 // Un test par page.

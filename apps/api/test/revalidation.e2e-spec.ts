@@ -160,3 +160,50 @@ describe('rafraîchissement du site après une publication', () => {
     }
   });
 });
+
+// Audiovisuel : journaux, émissions et directs.
+describe('rafraîchissement des pages audiovisuelles', () => {
+  // Contenus demandés par la dernière demande reçue.
+  const lastContents = () => (received.at(-1)?.body as { contents: string[] }).contents;
+
+  // Direct : chaque statut change la page du direct, et le début ou la fin change l'accueil.
+  it('prévient le site à chaque étape d’un direct', async () => {
+    // Planification : l'annonce apparaît dans la page des directs.
+    const { body: live } = await h
+      .as(admin)
+      .post('/api/v1/admin/lives')
+      .send({
+        title: 'Direct suivi',
+        scheduledStartAt: new Date(Date.now() + 60_000).toISOString(),
+      })
+      .expect(201);
+    await settled();
+    expect(lastContents()).toEqual(['directs']);
+    // Test privé : seule la page du direct change (elle disparaît du public).
+    await h.as(admin).post(`/api/v1/admin/lives/${live.id}/test`).expect(200);
+    await settled();
+    expect(lastContents()).toEqual(['directs']);
+    // Début puis fin : l'accueil change aussi.
+    await h.as(admin).post(`/api/v1/admin/lives/${live.id}/start`).expect(200);
+    await settled();
+    expect(lastContents()).toEqual(['directs', 'accueil']);
+    await h.as(admin).post(`/api/v1/admin/lives/${live.id}/end`).expect(200);
+    await settled();
+    expect(lastContents()).toEqual(['directs', 'accueil']);
+  });
+
+  // Journal : l'accueil (journaux du jour) et la page des journaux.
+  it('prévient le site quand un journal est enregistré', async () => {
+    // Créneau du 20 heures.
+    const slots = await h.http.get('/api/v1/newscast-slots').expect(200);
+    const slot = slots.body.find((item: { slug: string }) => item.slug === 'jt-20h');
+    // Brouillon de journal.
+    await h
+      .as(editor)
+      .post('/api/v1/admin/newscasts')
+      .send({ slotId: slot.id, airDate: '2026-12-01', title: 'JT de 20H' })
+      .expect(201);
+    await settled();
+    expect(lastContents()).toEqual(['accueil', 'audiovisuel']);
+  });
+});

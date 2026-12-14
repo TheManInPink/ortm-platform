@@ -11,6 +11,11 @@ import { container } from './styles';
 export const NAV_LINKS = [
   { href: '/', label: 'Accueil' },
   { href: '/articles', label: 'Articles' },
+  { href: '/journaux', label: 'Journaux' },
+  { href: '/emissions', label: 'Émissions' },
+  { href: '/directs', label: 'Directs' },
+  { href: '/radios', label: 'Radios' },
+  { href: '/sport', label: 'Sport' },
   { href: '/categories', label: 'Rubriques' },
   { href: '/regions', label: 'Régions' },
   { href: '/communiques', label: 'Communiqués' },

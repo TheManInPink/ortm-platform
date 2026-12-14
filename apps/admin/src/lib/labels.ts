@@ -6,6 +6,7 @@ import {
   type Actor,
   type EditorialAction,
   type EditorialStatus,
+  type LiveStatus,
   type RoleCode,
 } from '@ortm/domain';
 // Profil renvoyé par /auth/me.
@@ -46,6 +47,17 @@ export const ACTION_DONE: Record<EditorialAction, string> = {
   DEPUBLIER: 'L’article est retiré du site et doit être corrigé.',
   ARCHIVER: 'L’article est archivé.',
   RESTAURER: 'L’article est redevenu un brouillon.',
+};
+
+// Statuts d'un direct, dits comme dans la régie.
+export const LIVE_STATUS_LABELS: Record<LiveStatus, string> = {
+  PLANIFIE: 'Planifié',
+  EN_TEST: 'En test privé',
+  EN_DIRECT: 'En direct',
+  TERMINE: 'Terminé, replay en préparation',
+  REPLAY_DISPONIBLE: 'Replay disponible',
+  REPLAY_INDISPONIBLE: 'Replay indisponible',
+  ANNULE: 'Annulé',
 };
 
 // Libellé d'un rôle, lu dans le catalogue du domaine.

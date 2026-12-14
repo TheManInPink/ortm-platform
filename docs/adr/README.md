@@ -14,3 +14,4 @@ Chaque fichier explique une décision importante : le contexte, ce qu'on a chois
 - [0010. Trois applications : API, site public et back-office](0010-trois-applications.md)
 - [0011. Un client typé généré à partir des contrats](0011-client-type.md)
 - [0012. Le site public en ISR, rafraîchi par l'API](0012-isr-et-rafraichissement-par-l-api.md)
+- [0013. Les lecteurs audio et vidéo du site public](0013-lecteurs-audio-video.md)

@@ -18,6 +18,8 @@ test('les réponses portent les en-têtes de sécurité', async ({ request }) =>
   // En-têtes attendus (next.config.ts).
   expect(response.headers()['x-frame-options']).toBe('DENY');
   expect(response.headers()['x-content-type-options']).toBe('nosniff');
+  // Aucune lecture audio ou vidéo sans clic, même dans un lecteur intégré.
+  expect(response.headers()['permissions-policy']).toContain('autoplay=()');
   // Next.js ne se présente pas.
   expect(response.headers()['x-powered-by']).toBeUndefined();
 });

@@ -1,6 +1,6 @@
 # Back-office (`apps/admin`)
 
-L'espace de travail de la rédaction et de la régie, en Next.js 16 avec l'App Router. C'est une application séparée du site public (voir l'[ADR 0010](../../docs/adr/0010-trois-applications.md)) : son code n'est jamais envoyé aux visiteurs du site. Depuis l'étape 3 de la [feuille de route](../../docs/FEUILLE-DE-ROUTE.md), on peut s'y connecter et suivre tout le circuit d'un article : la journaliste l'écrit, l'éditeur le relit, l'administrateur le publie.
+L'espace de travail de la rédaction et de la régie, en Next.js 16 avec l'App Router. C'est une application séparée du site public (voir l'[ADR 0010](../../docs/adr/0010-trois-applications.md)) : son code n'est jamais envoyé aux visiteurs du site. Depuis l'étape 3 de la [feuille de route](../../docs/FEUILLE-DE-ROUTE.md), on peut s'y connecter et suivre tout le circuit d'un article : la journaliste l'écrit, l'éditeur le relit, l'administrateur le publie. Depuis l'étape 5, la régie des directs permet de planifier un direct, d'obtenir sa clé de diffusion, de le tester, de le démarrer, de le terminer ou de l'annuler.
 
 ```bash
 pnpm dev:api      # l'API sur http://localhost:3333
@@ -17,6 +17,9 @@ pnpm db:seed:demo # comptes demo.journaliste, demo.editeur et demo.admin (mot de
 | `/articles`                       | liste filtrable (recherche, statut, « mes articles », tri, pagination)        |
 | `/articles/nouveau`               | rédaction d'un nouvel article                                                 |
 | `/articles/[id]`                  | actions éditoriales, formulaire ou aperçu, historique des relectures          |
+| `/directs`                        | régie : liste des directs, relue toutes les 15 secondes                       |
+| `/directs/nouveau`                | planification d'un direct (titre, description, chaîne, début prévu)           |
+| `/directs/[id]`                   | régie d'un direct : état, clé de diffusion, commandes, alerte des 12 heures   |
 | `/compte`                         | identité, rôle, état de la sécurité                                           |
 | `/compte/mot-de-passe`            | changement du mot de passe, obligatoire tant qu'il est provisoire             |
 | `/compte/double-authentification` | QR code, premier code, codes de secours ; obligatoire pour un administrateur  |
@@ -38,7 +41,7 @@ Les trois sont `HttpOnly` (JavaScript ne peut pas les lire), `Secure` (seulement
 Le BFF a deux entrées. Les pages serveur lisent leurs données elles-mêmes, avec le jeton du cookie (`src/lib/server/api.ts`). Les composants client, eux, envoient leurs modifications aux route handlers de `src/app/bff` :
 
 - `bff/auth/login` et `bff/auth/logout` ouvrent et ferment la session ;
-- `bff/api/[...path]` est une passerelle vers l'API. Elle ne laisse passer qu'une liste courte de routes (profil, mot de passe, double authentification, articles, médias, catégories, régions), chacune avec ses méthodes. Le reste répond 404, même si l'API le connaît.
+- `bff/api/[...path]` est une passerelle vers l'API. Elle ne laisse passer qu'une liste courte de routes (profil, mot de passe, double authentification, articles, médias, catégories, régions, chaînes, directs et leurs quatre commandes), chacune avec ses méthodes. Le reste répond 404, même si l'API le connaît.
 
 ### Le renouvellement automatique
 
@@ -66,6 +69,18 @@ Le formulaire (`src/components/article-form.tsx`) utilise React Hook Form avec l
 
 Les boutons d'action (`article-actions.tsx`) sont calculés sur le serveur avec `allowedArticleActions` de `@ortm/domain` : les actions possibles depuis le statut (`availableActions`), gardées seulement si les permissions de `/auth/me` les autorisent. Un éditeur voit « Approuver » mais pas « Publier ». Les actions destructives (dépublier, archiver, supprimer) ouvrent une fenêtre de confirmation en rouge, avec un motif obligatoire quand l'API en demande un. L'API revérifie tout de toute façon : ces règles servent seulement à ne pas montrer un bouton qui serait refusé.
 
+## La régie des directs
+
+La régie est visible pour qui a le droit `live:create` : le lien « Directs » de la barre et le raccourci du tableau de bord n'apparaissent qu'à ce moment-là. Sans `live:manage`, on ne voit que ses propres directs, et c'est l'API qui applique cette règle. Les commandes et la clé demandent en plus `live:operate`. Un éditeur peut donc planifier un direct, mais seul un technicien de la régie ou un administrateur peut le lancer. Pour un « Autre personnel », ces droits s'accordent un par un.
+
+Le formulaire de planification (`live-plan-form.tsx`) reprend le schéma `createLiveSchema` du domaine. La date est saisie à l'heure de l'ordinateur puis envoyée en UTC, avec une clé d'idempotence comme pour les articles. L'API refuse une date passée, et son message s'affiche sous le champ.
+
+La fiche d'un direct (`live-control-room.tsx`) relit l'état toutes les 10 secondes par `GET /admin/lives/:id`, seulement quand l'onglet est visible, et tout de suite quand on y revient. Le relevé s'arrête quand le direct est annulé ou que son replay est établi. Les commandes affichées suivent la machine à états du domaine (`canLiveTransition`) : test privé et démarrage depuis « Planifié », démarrage depuis « En test privé », fin depuis « En direct », annulation avant le début. Démarrer demande une confirmation, terminer et annuler une confirmation d'alerte. Si l'API refuse (encodeur éteint, statut changé entre-temps), son message s'affiche et l'état est relu.
+
+La clé de diffusion n'est demandée qu'au clic sur « Afficher la clé de diffusion ». L'API la lit chez YouTube à ce moment-là et note la consultation dans le journal d'audit. Le back-office ne la garde que dans la mémoire de la page, avec un bouton pour copier l'adresse du serveur, un autre pour copier la clé, et un bouton pour la masquer. Elle disparaît d'elle-même quand le direct est terminé.
+
+YouTube ne garde l'archive d'un direct que s'il dure moins de 12 heures. Dès 11 h 30 de direct (`isNearArchiveLimit` du domaine, la même règle que l'API), la fiche affiche une alerte qui demande de terminer le direct et d'en ouvrir un autre. Le problème signalé par la vérification automatique de l'API (`lastError`, par exemple un replay devenu illisible) s'affiche aussi en haut de la fiche et dans la liste.
+
 ## Les écrans obligatoires du compte
 
 Un compte créé par un administrateur reçoit un mot de passe provisoire. Tant qu'il n'est pas changé, toute page renvoie vers `/compte/mot-de-passe`, puis revient à la page demandée. De même, quand l'API exige la double authentification (`MFA_REQUIRED=true`, obligatoire en ligne), elle refuse les demandes d'un administrateur qui ne l'a pas activée, avec le code `MFA_A_ACTIVER`. Le back-office l'envoie alors vers `/compte/double-authentification`. Le QR code est produit dans le navigateur avec la bibliothèque `qrcode` : le secret ne part vers aucun service extérieur. Les dix codes de secours ne sont montrés qu'une fois, et le bouton « Continuer » attend qu'on coche « J'ai rangé ces codes en lieu sûr ».
@@ -80,7 +95,7 @@ Le back-office ne doit jamais apparaître dans un moteur de recherche. On a mis 
 
 ```text
 src/app              les pages, le layout et les route handlers du BFF (src/app/bff)
-src/components       les composants : formulaires, fenêtres, boutons d'action
+src/components       les composants : formulaires, fenêtres, boutons d'action, régie des directs
 src/lib/session      cookies, jeton anti-CSRF, renouvellement, appel brut à l'API
 src/lib/server       lecture des données par les pages serveur, outils du BFF
 src/lib/client       ce qui tourne dans le navigateur : appel du BFF, alerte de sortie
@@ -105,7 +120,8 @@ Nx charge le fichier `.env` de la racine pour `pnpm dev:admin`.
 
 `pnpm nx test admin` lance les tests Vitest avec React Testing Library et MSW (Mock Service Worker). MSW intercepte les appels réseau et répond à la place du BFF ou de l'API, et toute requête sans réponse prévue fait échouer le test. Les tests couvrent :
 
-- le rendu, la validation et les interactions des formulaires (connexion avec code, mot de passe, double authentification, article, illustration, boutons d'action) ;
+- le rendu, la validation et les interactions des formulaires (connexion avec code, mot de passe, double authentification, article, illustration, boutons d'action, planification d'un direct) ;
+- la régie d'un direct : relecture régulière de l'état, clé demandée au clic puis copiée et masquée, commandes avec confirmation, refus de l'API, alerte des 12 heures et règles de `src/lib/live-control.ts` ;
 - les cas d'erreur : identifiants refusés, trop d'essais, réseau coupé, conflit 409, erreurs par champ, article incomplet ;
 - les boutons désactivés pendant l'envoi et l'alerte avant de quitter ;
 - les route handlers du BFF (liste blanche, origine, jeton anti-CSRF, renouvellement puis nouvel essai, cookies `HttpOnly`, aucun jeton dans les réponses) et `proxy.ts` (redirection, renouvellement unique pour des requêtes simultanées).

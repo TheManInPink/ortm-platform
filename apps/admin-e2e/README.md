@@ -1,6 +1,6 @@
 # Tests de bout en bout du back-office (`apps/admin-e2e`)
 
-Ces tests Playwright ouvrent l'application dans un vrai navigateur (Chromium). Ils vérifient ce que les tests Vitest ne peuvent pas voir : les vraies réponses HTTP de Next.js, les cookies, le passage par `proxy.ts`, et tout le parcours de rédaction sur la vraie API.
+Ces tests Playwright ouvrent l'application dans un vrai navigateur (Chromium). Ils vérifient ce que les tests Vitest ne peuvent pas voir : les vraies réponses HTTP de Next.js, les cookies, le passage par `proxy.ts`, et tout le parcours de rédaction et de la régie des directs sur la vraie API.
 
 ```bash
 pnpm exec playwright install chromium   # une seule fois, pour télécharger le navigateur
@@ -22,9 +22,11 @@ Nx compile d'abord le back-office et l'API. Playwright démarre ensuite quatre s
 3. l'administratrice est envoyée vers l'activation de la double authentification. Le test lit la clé affichée, calcule le code avec `otplib` comme le ferait une application sur téléphone, garde un code de secours, puis publie l'article ;
 4. elle se reconnecte avec le code de secours, qui ne marche pas une seconde fois.
 
+`src/regie.spec.ts` suit la régie des directs sur la même API, avec le fournisseur simulé (`LIVE_PROVIDER=fake`) : aucun appel ne part vers YouTube. Un technicien de la régie, compte « Autre personnel » qui a reçu un par un les droits `live:create` et `live:operate`, planifie un direct, affiche la clé, la copie (le test relit le presse-papiers du navigateur) puis la masque. Il lance le test privé, démarre le direct puis le termine, avec les fenêtres de confirmation. Un second direct est annulé. Un dernier test ouvre la même fiche dans deux onglets : quand l'un lance le test, l'autre affiche le nouveau statut sans être rechargé.
+
 D'autres tests vérifient la session : les trois cookies sont `HttpOnly`, `Secure` et `SameSite=Lax`, `document.cookie` est vide, une modification sans jeton anti-CSRF ou venue d'un autre site est refusée, un jeton d'accès disparu est renouvelé sans revenir à la connexion, et la déconnexion efface tout.
 
-`tools/e2e-api.mjs` prépare cette vraie API. Il prend la base de `TEST_DATABASE_URL` et utilise, sur le même serveur, une base à part nommée `ortm_admin_e2e_test` : les tests de l'API (`apps/api`) peuvent ainsi tourner en même temps sur la leur. Il lance les migrations, le peuplement de référence (`prisma/seed.ts`) et le peuplement du parcours (`packages/database/prisma/seed-e2e.ts`), qui vide les contenus et crée les trois comptes. Puis il démarre l'API compilée sur le port 3192, avec la double authentification exigée des administrateurs et sans limite de débit. Le back-office branché sur elle écoute sur le port 3102. Avant le circuit, le test relance le script avec l'option `--donnees`, qui remet seulement les données à zéro : un nouvel essai en CI repart donc d'un état propre.
+`tools/e2e-api.mjs` prépare cette vraie API. Il prend la base de `TEST_DATABASE_URL` et utilise, sur le même serveur, une base à part nommée `ortm_admin_e2e_test` : les tests de l'API (`apps/api`) peuvent ainsi tourner en même temps sur la leur. Il lance les migrations, le peuplement de référence (`prisma/seed.ts`) et le peuplement du parcours (`packages/database/prisma/seed-e2e.ts`), qui vide les contenus et crée les quatre comptes (journaliste, éditeur, administratrice et technicien de la régie). Puis il démarre l'API compilée sur le port 3192, avec la double authentification exigée des administrateurs et sans limite de débit. Le back-office branché sur elle écoute sur le port 3102. Avant le circuit, le test relance le script avec l'option `--donnees`, qui remet seulement les données à zéro : un nouvel essai en CI repart donc d'un état propre.
 
 En local, `TEST_DATABASE_URL` vient du fichier `.env`. Si le port 5433 est pris par un autre projet, on peut viser le PostgreSQL de Docker (port 5434) en définissant la variable avant de lancer les tests.
 

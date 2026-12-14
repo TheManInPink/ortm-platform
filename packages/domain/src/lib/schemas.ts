@@ -442,12 +442,16 @@ export const auditQuerySchema = paginationSchema.extend({
 // Contenus du site public qu'on peut faire rafraîchir après un changement. Chaque nom est aussi
 // une étiquette de cache du site (apps/web) : l'API dit ce qui a changé, et le site sait
 // lui-même quelles pages en dépendent.
+// « audiovisuel » couvre les journaux, les émissions, leurs épisodes et les chaînes (flux des
+// radios). « directs » couvre les pages des directs, qui deviennent celles des replays.
 export const SITE_CONTENTS = [
   'articles',
   'accueil',
   'communiques',
   'reglages',
   'referentiels',
+  'audiovisuel',
+  'directs',
 ] as const;
 // Demande de rafraîchissement envoyée par l'API au site (route /api/revalidate du site).
 export const siteRevalidationSchema = z

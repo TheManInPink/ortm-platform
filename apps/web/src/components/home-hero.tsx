@@ -1,13 +1,15 @@
 // Héros de l'accueil. L'API donne les éléments dans l'ordre voulu par la rédaction : d'abord
 // les directs en cours, puis les journaux du jour, puis les articles à la une. Le premier
 // élément est mis en grand, les suivants sont listés à côté.
-// Les pages propres aux directs et aux journaux arrivent à l'étape 5 : en attendant, leurs
-// liens ouvrent directement le lecteur vidéo.
+// Chaque lien reste sur le site : la page du direct, la page des journaux filtrée sur le jour
+// et le créneau, ou la page de l'article. Les lecteurs sont sur ces pages.
 
 // Lien interne de Next.js.
 import Link from 'next/link';
 // Type des éléments du héros.
 import type { HomeQuery } from '@ortm/api-client';
+// Adresse de la page des journaux filtrée.
+import { newscastsHref } from '../lib/filters';
 // Date du jour en toutes lettres.
 import { formatDay } from '../lib/format';
 
@@ -28,10 +30,8 @@ interface HeroView {
   detail: string | null;
   // Image, s'il y en a une.
   image: { url: string; altText: string } | null;
-  // Destination du lien, interne ou vers le lecteur vidéo.
-  href: string | null;
-  // Vrai si le lien ouvre le lecteur vidéo (hors du site).
-  external: boolean;
+  // Page du site où mène le titre.
+  href: string;
 }
 
 // Couleurs des étiquettes : texte et fond dont le contraste est vérifié dans packages/ui.
@@ -53,8 +53,8 @@ export function heroView(item: HeroItem, index: number): HeroView | null {
       text: item.live.description,
       detail: item.live.channel?.name ?? null,
       image: null,
-      href: item.live.player?.url ?? null,
-      external: true,
+      // Même adresse pendant le direct et pour son replay.
+      href: `/directs/${item.live.slug}`,
     };
   // Journal du jour.
   if (item.kind === 'JOURNAL' && item.newscast)
@@ -66,8 +66,8 @@ export function heroView(item: HeroItem, index: number): HeroView | null {
       text: item.newscast.summary,
       detail: `${item.newscast.channel.name} · ${item.newscast.slot.label} (${item.newscast.slot.time})`,
       image: item.newscast.thumbnail,
-      href: item.newscast.player?.url ?? null,
-      external: true,
+      // Page des journaux de ce jour et de ce créneau, avec le lecteur.
+      href: newscastsHref({ date: item.newscast.airDate, creneau: item.newscast.slot.slug }),
     };
   // Article à la une.
   if (item.kind === 'ARTICLE' && item.article)
@@ -80,30 +80,13 @@ export function heroView(item: HeroItem, index: number): HeroView | null {
       detail: item.article.publishedLabel,
       image: item.article.hero,
       href: `/articles/${item.article.slug}`,
-      external: false,
     };
   // Type inconnu (nouveauté de l'API) : on l'ignore.
   return null;
 }
 
-// Titre cliquable d'un élément.
+// Titre cliquable d'un élément : le lien couvre toute la carte.
 function HeroLink({ view }: { view: HeroView }) {
-  // Pas de destination : titre simple.
-  if (!view.href) return <>{view.title}</>;
-  // Lecteur vidéo : nouvel onglet, annoncé aux lecteurs d'écran.
-  if (view.external)
-    return (
-      <a
-        href={view.href}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="hover:text-vert-700 hover:underline after:absolute after:inset-0"
-      >
-        {view.title}
-        <span className="sr-only"> (ouvre le lecteur vidéo dans un nouvel onglet)</span>
-      </a>
-    );
-  // Article du site.
   return (
     <Link
       href={view.href}

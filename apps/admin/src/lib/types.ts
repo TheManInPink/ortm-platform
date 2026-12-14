@@ -2,8 +2,14 @@
 // Le contrat OpenAPI ne décrit pas encore les réponses REST (voir le README de
 // packages/api-client), alors on les écrit ici à partir des services de l'API.
 
-// Codes du domaine : rôles, permissions, statuts et actions des articles.
-import type { EditorialAction, EditorialStatus, PermissionCode, RoleCode } from '@ortm/domain';
+// Codes du domaine : rôles, permissions, statuts et actions des articles, statuts des directs.
+import type {
+  EditorialAction,
+  EditorialStatus,
+  LiveStatus,
+  PermissionCode,
+  RoleCode,
+} from '@ortm/domain';
 
 // Erreur associée à un champ de formulaire.
 export interface FieldError {
@@ -147,6 +153,51 @@ export interface MediaAsset {
   // Texte alternatif et crédit enregistrés.
   altText: string;
   credit: string;
+}
+
+// Chaîne de télévision ou de radio (liste /channels).
+export interface Channel {
+  // Identifiant.
+  id: string;
+  // Nom affiché et identifiant d'URL.
+  name: string;
+  slug: string;
+  // TV ou RADIO.
+  type: string;
+}
+
+// Direct tel que la régie le reçoit.
+export interface AdminLive {
+  // Identifiant et adresse publique (/directs/<slug> sur le site).
+  id: string;
+  slug: string;
+  // Textes.
+  title: string;
+  description: string;
+  // État du direct.
+  status: LiveStatus;
+  isLive: boolean;
+  // Chaîne qui diffuse, s'il y en a une.
+  channel: { name: string; slug: string } | null;
+  // Début prévu, début réel et fin.
+  scheduledStartAt: string;
+  startedAt: string | null;
+  endedAt: string | null;
+  // Suivi : dernière vérification chez YouTube, et dernier problème constaté.
+  checkedAt: string | null;
+  lastError: string | null;
+  // Date à laquelle le replay est devenu lisible.
+  replayReadyAt: string | null;
+  // Auteur de la planification.
+  createdById: string;
+}
+
+// Paramètres à recopier dans l'encodeur (OBS, vMix...). Jamais enregistrés par le back-office.
+export interface IngestInfo {
+  // Adresse du serveur d'envoi.
+  serverUrl: string;
+  // Clé secrète du flux.
+  streamKey: string;
 }
 
 // Jetons renvoyés par /auth/login et /auth/refresh. Ils ne sortent jamais du serveur Next.js.
