@@ -1,7 +1,37 @@
 // Primitives cryptographiques, toutes fournies par Node.js (aucun algorithme « maison »).
 
 // Fonctions natives.
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  createHmac,
+  hkdfSync,
+  randomBytes,
+  timingSafeEqual,
+} from 'node:crypto';
+
+// Dérive une clé propre à un usage à partir de la clé principale (HKDF-SHA256). Une clé par
+// usage : une signature d'URL ne peut pas servir de lien de désinscription, et inversement.
+export function deriveKey(keyBase64: string, purpose: string): Buffer {
+  // 32 octets dérivés, sans sel (la clé principale est déjà aléatoire).
+  return Buffer.from(hkdfSync('sha256', Buffer.from(keyBase64, 'base64'), '', purpose, 32));
+}
+
+// Signature HMAC-SHA256 d'un texte, en base64url (utilisable dans une URL).
+export function sign(key: Buffer, value: string): string {
+  // On calcule la signature.
+  return createHmac('sha256', key).update(value).digest('base64url');
+}
+
+// Compare deux signatures en temps constant : la durée ne révèle rien de la bonne valeur.
+export function sameSignature(a: string, b: string): boolean {
+  // Octets des deux textes.
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  // Longueurs différentes : faux tout de suite (la longueur n'est pas secrète).
+  return left.length === right.length && timingSafeEqual(left, right);
+}
 
 // Empreinte SHA-256 hexadécimale : suffisante pour un jeton aléatoire de forte entropie.
 export function sha256(value: string | Buffer): string {

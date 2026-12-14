@@ -230,6 +230,38 @@ test.describe.serial('back-office de l’administratrice', () => {
     ).toEqual({ status: 403, code: 'RANG_INSUFFISANT' });
   });
 
+  test('la lettre d’information part par la file de tâches, suivie dans le back-office', async () => {
+    // Aucun abonné confirmé dans le parcours : le numéro se termine aussitôt préparé.
+    await nav(page).getByRole('link', { name: 'Lettre d’information', exact: true }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Lettre d’information' }),
+    ).toBeVisible();
+    const form = page.getByRole('form', { name: 'Nouveau numéro' });
+    await form.getByLabel('Objet').fill('Programmes de la semaine');
+    await form.getByLabel('Texte').fill('Bonjour,\n\nVoici les programmes de la semaine.');
+    await form.getByRole('button', { name: 'Envoyer aux abonnés' }).click();
+    // Confirmation obligatoire : l'envoi ne s'annule pas.
+    const dialog = page.getByRole('alertdialog', { name: 'Envoyer ce numéro ?' });
+    await expect(dialog).toContainText('aucun abonné confirmé pour l’instant');
+    await dialog.getByRole('button', { name: 'Confirmer l’envoi' }).click();
+    await expect(form.getByRole('status')).toContainText('part vers les abonnés');
+    // La page se relit seule pendant l'envoi : le numéro finit « Envoyé ».
+    const row = page.getByRole('row', { name: /Programmes de la semaine/ });
+    await expect(row.getByRole('cell', { name: 'Envoyé', exact: true })).toBeVisible({
+      timeout: 20_000,
+    });
+    // La file de tâches : trois files, aucune tâche abandonnée.
+    await nav(page).getByRole('link', { name: 'File de tâches', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'File de tâches' })).toBeVisible();
+    for (const label of [
+      'Analyse antivirus des fichiers',
+      'Préparation de la lettre d’information',
+      'Envoi de la lettre d’information',
+    ])
+      await expect(page.getByRole('rowheader', { name: label })).toBeVisible();
+    await expect(page.getByText('Aucune tâche abandonnée.')).toBeVisible();
+  });
+
   test('le journal d’audit retrace les actions, filtrées par famille et par personne', async () => {
     await nav(page).getByRole('link', { name: 'Journal d’audit', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Journal d’audit' })).toBeVisible();
@@ -248,6 +280,7 @@ test.describe.serial('back-office de l’administratrice', () => {
       'communique.creer',
       'document.creer',
       'redirection.supprimer',
+      'lettre.envoyer',
     ])
       await expect(page.getByRole('cell', { name: action })).toBeVisible();
   });
@@ -265,6 +298,8 @@ test.describe('refus de permission', () => {
       'Comptes',
       'Redirections',
       'Abonnés',
+      'Lettre d’information',
+      'File de tâches',
       'Journal d’audit',
       'Réglages',
     ])

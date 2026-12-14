@@ -43,7 +43,7 @@ try {
   // Tables vidées d'un coup, comme dans les tests de l'API (TRUNCATE passe outre les
   // protections ligne à ligne du journal d'audit).
   await prisma.$executeRawUnsafe(
-    'TRUNCATE audit_logs, live_events, idempotency_keys, newsletter_subscribers, redirects, communiques, institutional_documents, newscasts, episodes RESTART IDENTITY',
+    'TRUNCATE audit_logs, live_events, idempotency_keys, newsletter_deliveries, newsletter_issues, newsletter_subscribers, redirects, communiques, institutional_documents, newscasts, episodes RESTART IDENTITY',
   );
   // Articles, puis médias, puis comptes (sauf le Super-Admin) : l'ordre suit les clés étrangères.
   await prisma.article.deleteMany();

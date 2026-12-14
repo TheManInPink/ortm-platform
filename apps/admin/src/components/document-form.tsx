@@ -122,7 +122,13 @@ function valuesOf(document?: AdminDocument): FormInput {
 // Fichier affiché d'après le document.
 function fileOf(document?: AdminDocument): AttachedFile | null {
   if (!document?.fileName) return null;
-  return { name: document.fileName, sizeBytes: document.file?.sizeBytes };
+  return {
+    name: document.fileName,
+    sizeBytes: document.file?.sizeBytes,
+    // Média, pour l'ouvrir par un lien signé, et état de son analyse antivirus.
+    mediaId: document.mediaId ?? undefined,
+    scanStatus: document.fileScanStatus,
+  };
 }
 
 // Corps envoyé à l'API à partir des valeurs du formulaire.
@@ -373,7 +379,12 @@ export function DocumentForm({ document, regions }: DocumentFormProps) {
         file={file}
         onUploaded={(media) => {
           setValue('mediaId', media.id, { shouldDirty: true });
-          setFile({ name: media.originalName ?? 'Fichier téléversé', sizeBytes: media.sizeBytes });
+          setFile({
+            name: media.originalName ?? 'Fichier téléversé',
+            sizeBytes: media.sizeBytes,
+            mediaId: media.id,
+            scanStatus: media.scanStatus ?? null,
+          });
         }}
         onRemove={() => {
           setValue('mediaId', null, { shouldDirty: true });

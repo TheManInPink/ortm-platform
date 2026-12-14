@@ -158,7 +158,16 @@ export interface MediaAsset {
   originalName?: string;
   mimeType?: string;
   sizeBytes?: number;
+  // Taille d'une image, après réduction.
+  width?: number | null;
+  height?: number | null;
+  // Analyse antivirus d'un document.
+  scanStatus?: MediaScanStatus;
 }
+
+// Analyse antivirus d'un fichier : pas faite (image, ou antivirus coupé), en attente, sain ou
+// infecté (le fichier est alors retiré).
+export type MediaScanStatus = 'NON_ANALYSE' | 'EN_ATTENTE' | 'SAIN' | 'INFECTE';
 
 // Chaîne de télévision ou de radio (liste /channels).
 export interface Channel {
@@ -246,6 +255,8 @@ export interface AdminCommunique {
   file: FileInfo | null;
   documentId: string | null;
   fileName: string | null;
+  // Analyse antivirus de la pièce jointe (null sans pièce jointe).
+  fileScanStatus: MediaScanStatus | null;
   // Dates de création et de dernière modification.
   createdAt: string;
   updatedAt: string;
@@ -273,6 +284,8 @@ export interface AdminDocument {
   file: FileInfo | null;
   mediaId: string | null;
   fileName: string | null;
+  // Analyse antivirus du fichier (null sans fichier).
+  fileScanStatus: MediaScanStatus | null;
   // Dates de création et de dernière modification.
   createdAt: string;
   updatedAt: string;
@@ -365,6 +378,63 @@ export interface Subscriber {
   // Date du consentement et de la confirmation.
   consentAt: string;
   confirmedAt: string | null;
+}
+
+// Avancement d'un numéro de la lettre d'information.
+export type IssueStatus = 'PREPARATION' | 'EN_COURS' | 'TERMINE' | 'TERMINE_AVEC_ECHECS';
+
+// Numéro de la lettre d'information (/admin/newsletter/issues).
+export interface NewsletterIssue {
+  // Identifiant, objet et texte.
+  id: string;
+  subject: string;
+  body: string;
+  // Auteur de l'envoi.
+  createdBy: string;
+  // Dates : création, liste des destinataires figée, fin de l'envoi.
+  createdAt: string;
+  preparedAt: string | null;
+  completedAt: string | null;
+  // Destinataires (null tant que la liste n'est pas préparée).
+  recipientCount: number | null;
+  // Courriels envoyés, en attente (nouvel essai prévu) et en échec définitif.
+  sent: number;
+  pending: number;
+  failed: number;
+  // Avancement.
+  status: IssueStatus;
+}
+
+// Nom d'une file de tâches.
+export type QueueName = 'media-analyse' | 'lettre-preparation' | 'lettre-envoi';
+
+// État d'une file (/admin/jobs).
+export interface QueueState {
+  name: QueueName;
+  label: string;
+  // En attente (nouvel essai compris), en cours, abandonnées, et total gardé en base.
+  queued: number;
+  active: number;
+  failed: number;
+  total: number;
+}
+
+// Tâche abandonnée après tous ses essais.
+export interface FailedJob {
+  id: string;
+  queue: QueueName;
+  label: string;
+  // Dernière erreur et nombre d'essais.
+  error: string;
+  attempts: number;
+  createdAt: string;
+  failedAt: string | null;
+}
+
+// Suivi de la file de tâches.
+export interface QueueOverview {
+  queues: QueueState[];
+  failures: FailedJob[];
 }
 
 // Réglages du site, tels que /admin/settings les renvoie (clés à points).

@@ -30,6 +30,7 @@ const PRODUCTION = {
   YOUTUBE_CLIENT_ID: 'a',
   YOUTUBE_CLIENT_SECRET: 'b',
   YOUTUBE_REFRESH_TOKEN: 'c',
+  ANTIVIRUS_DRIVER: 'clamav',
 };
 
 // Configuration de l’application.
@@ -49,6 +50,8 @@ describe('configuration', () => {
       { LIVE_PROVIDER: 'fake' },
       { MAIL_DRIVER: 'log' },
       { STORAGE_DRIVER: 'local' },
+      // Documents publiés sans analyse antivirus.
+      { ANTIVIRUS_DRIVER: 'off' },
       { MFA_REQUIRED: 'false' },
       { RATE_LIMIT_ENABLED: 'false' },
       { WEB_ORIGINS: 'http://ortm.example' },

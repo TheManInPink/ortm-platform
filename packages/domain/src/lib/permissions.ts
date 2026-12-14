@@ -29,7 +29,7 @@ export const PERMISSIONS = {
   'communique:manage': 'Gérer les communiqués du Conseil des ministres',
   'document:manage': 'Gérer les documents de la Direction',
   // Site
-  'newsletter:manage': 'Gérer les abonnés à la lettre d’information',
+  'newsletter:manage': 'Gérer les abonnés et envoyer la lettre d’information',
   'redirect:manage': 'Gérer les redirections des anciennes adresses',
   'settings:manage': 'Modifier les paramètres globaux du site',
   // Administration
@@ -38,6 +38,7 @@ export const PERMISSIONS = {
   'permission:grant': 'Accorder des permissions que l’on détient soi-même',
   'role:manage': 'Modifier les permissions des rôles',
   'audit:read': 'Consulter le journal d’audit',
+  'jobs:manage': 'Suivre la file de tâches et relancer une tâche échouée',
 } as const;
 
 // Type regroupant tous les codes de permission valides.

@@ -6,6 +6,8 @@
 # Base et API     : docker compose --profile api up -d --build
 # Avec les fronts : docker compose --profile api --profile fronts up -d --build
 # Outils en plus  : docker compose --profile outils up -d   (pgAdmin, Mailpit)
+# Stockage S3     : docker compose --profile stockage up -d  (Garage), puis « pnpm stockage:init »
+# Antivirus       : docker compose --profile antivirus up -d (ClamAV, premier démarrage lent)
 services:
   # Base de données.
   postgres:
@@ -152,6 +154,42 @@ services:
       - '127.0.0.1:8025:8025'
       - '127.0.0.1:1025:1025'
 
+  # Stockage compatible S3 auto-hébergé (Garage), pour essayer STORAGE_DRIVER=s3 en local.
+  # MinIO n'est pas utilisé : son édition libre n'est plus maintenue (dépôt archivé en 2026).
+  garage:
+    image: dxflrs/garage:v2.6.0
+    profiles: [stockage]
+    restart: unless-stopped
+    environment:
+      # Secret RPC lu dans .env (créé par « pnpm env:setup »).
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:-}
+    volumes:
+      # Configuration d'un nœud unique, en lecture seule.
+      - ./tools/garage/garage.toml:/etc/garage.toml:ro
+      # Métadonnées et fichiers, qui survivent aux redémarrages.
+      - garage-meta:/var/lib/garage/meta
+      - garage-data:/var/lib/garage/data
+    ports:
+      # API S3 : S3_ENDPOINT=http://localhost:3900
+      - '127.0.0.1:3900:3900'
+
+  # Antivirus ClamAV : le démon clamd écoute sur 3310 (ANTIVIRUS_DRIVER=clamav).
+  # Au premier démarrage, il télécharge ses signatures (quelques minutes, environ 300 Mo).
+  clamav:
+    image: clamav/clamav:1.5.5
+    profiles: [antivirus]
+    restart: unless-stopped
+    volumes:
+      # Signatures gardées entre deux démarrages (mises à jour par freshclam dans le conteneur).
+      - clamav-db:/var/lib/clamav
+    ports:
+      - '127.0.0.1:3310:3310'
+
 volumes:
   # Données PostgreSQL.
   pgdata:
+  # Données de Garage.
+  garage-meta:
+  garage-data:
+  # Signatures de ClamAV.
+  clamav-db:

@@ -410,6 +410,11 @@ export const newsletterSubscribeSchema = z.object({
 export const newsletterTokenSchema = z.object({
   token: z.string().min(20).max(200),
 });
+// Numéro de la lettre d'information, en texte simple (lisible partout, aucun pistage).
+export const newsletterIssueSchema = z.object({
+  subject: shortText(150),
+  body: z.string().trim().min(1, 'Champ obligatoire').max(20_000),
+});
 // Redirection d'une ancienne adresse.
 export const redirectSchema = z.object({
   // Une adresse du nouveau site ne peut pas être redirigée : sa page passerait avant.
@@ -529,6 +534,8 @@ export type DocumentQuery = z.output<typeof documentQuerySchema>;
 export type AdminDocumentQuery = z.output<typeof adminDocumentQuerySchema>;
 // Redirection.
 export type RedirectInput = z.output<typeof redirectSchema>;
+// Numéro de la lettre d'information.
+export type NewsletterIssueInput = z.output<typeof newsletterIssueSchema>;
 // Paramètres.
 export type SettingsUpdate = z.output<typeof settingsUpdateSchema>;
 // Audit.

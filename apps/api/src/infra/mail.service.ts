@@ -15,6 +15,8 @@ export interface MailMessage {
   subject: string;
   // Corps en texte simple (lisible partout, aucun pistage).
   text: string;
+  // En-têtes en plus, par exemple List-Unsubscribe pour la lettre d'information.
+  headers?: Record<string, string>;
 }
 
 // Service d'envoi.
@@ -26,6 +28,8 @@ export class MailService {
   private readonly transport: Transporter | null;
   // Messages conservés en mémoire pour les tests.
   readonly outbox: MailMessage[] = [];
+  // Adresses refusées en mode mémoire : les tests simulent ainsi une panne du serveur.
+  readonly refused = new Set<string>();
 
   // Prépare le client selon la configuration.
   constructor(@Inject(ENV) private readonly env: Env) {
@@ -49,8 +53,22 @@ export class MailService {
 
   // Envoie un message ; une panne de messagerie ne fait jamais échouer l'action métier.
   async send(message: MailMessage): Promise<void> {
+    try {
+      // Envoi réel.
+      await this.deliver(message);
+    } catch (error) {
+      // Aucun contenu ni destinataire dans le journal.
+      this.logger.error(`Échec d'envoi : ${error instanceof Error ? error.message : 'inconnu'}`);
+    }
+  }
+
+  // Envoie un message et lève une erreur en cas d'échec : la file de tâches s'en sert pour
+  // réessayer plus tard (lettre d'information).
+  async deliver(message: MailMessage): Promise<void> {
     // Mode test.
     if (this.env.MAIL_DRIVER === 'memory') {
+      // Panne simulée pour cette adresse.
+      if (this.refused.has(message.to)) throw new Error('Serveur de courriel indisponible (test)');
       // Conservation en mémoire.
       this.outbox.push(message);
       // Fin.
@@ -63,13 +81,7 @@ export class MailService {
       // Fin.
       return;
     }
-    // Mode production.
-    try {
-      // Envoi.
-      await this.transport.sendMail({ from: this.env.MAIL_FROM, ...message });
-    } catch (error) {
-      // Aucun contenu ni destinataire dans le journal.
-      this.logger.error(`Échec d'envoi : ${error instanceof Error ? error.message : 'inconnu'}`);
-    }
+    // Mode production : l'erreur éventuelle remonte à l'appelant.
+    await this.transport.sendMail({ from: this.env.MAIL_FROM, ...message });
   }
 }

@@ -43,6 +43,9 @@ import type { z } from 'zod';
 import { Public, RequirePermissions } from '../../common/decorators.js';
 // Médias.
 import { MediaModule } from '../media/media.module.js';
+import { MediaService } from '../media/media.service.js';
+// En-tête de téléchargement.
+import { attachmentHeader } from '../../infra/storage.service.js';
 // Service.
 import { InstitutionService } from './institution.service.js';
 
@@ -51,26 +54,42 @@ type IdParam = z.output<typeof idParamSchema>;
 // Type du paramètre « slug ».
 type SlugParam = z.output<typeof slugParamSchema>;
 
-// Prépare les en-têtes d'un téléchargement.
-function download(response: Response, asset: MediaAsset): void {
-  // Nom simplifié pour les anciens navigateurs.
-  const ascii = asset.originalName.replace(/[^\w.-]+/g, '_');
-  // En-têtes.
+// Envoie un fichier en téléchargement. En mode S3, l'API répond par une redirection vers une URL
+// signée du stockage : le fichier ne passe plus par l'API, qui n'a qu'à vérifier le droit d'accès.
+async function download(
+  media: MediaService,
+  response: Response,
+  asset: MediaAsset,
+): Promise<StreamableFile | undefined> {
+  // Flux local ou adresse signée.
+  const target = await media.download(asset);
+  // Mode S3 : redirection temporaire, jamais gardée en cache (l'URL expire).
+  if (target.redirect !== null) {
+    response.set('cache-control', 'no-store');
+    response.redirect(302, target.redirect);
+    return undefined;
+  }
+  // Mode local : en-têtes du téléchargement.
   response.set({
     // Toujours téléchargé, jamais exécuté dans la page.
-    'content-disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(asset.originalName)}`,
+    'content-disposition': attachmentHeader(asset.originalName),
     'x-content-type-options': 'nosniff',
     // Cinq minutes de cache : une correction du document apparaît vite.
     'cache-control': 'public, max-age=300',
   });
+  // On envoie le fichier en flux.
+  return new StreamableFile(target.stream, { type: asset.mimeType, length: asset.sizeBytes });
 }
 
 // Contrôleur institutionnel.
 @ApiTags('Communiqués et documents')
 @Controller()
 export class InstitutionController {
-  // NestJS nous fournit le service.
-  constructor(private readonly institution: InstitutionService) {}
+  // NestJS nous fournit les services.
+  constructor(
+    private readonly institution: InstitutionService,
+    private readonly media: MediaService,
+  ) {}
 
   // Communiqués.
   @Public()
@@ -109,13 +128,9 @@ export class InstitutionController {
   async communiqueFile(
     @Param({ schema: slugParamSchema }) params: SlugParam,
     @Res({ passthrough: true }) response: Response,
-  ): Promise<StreamableFile> {
-    // Ouverture contrôlée.
-    const { asset, stream } = await this.institution.communiqueFile(params.slug);
-    // En-têtes.
-    download(response, asset);
-    // On envoie le fichier en flux.
-    return new StreamableFile(stream, { type: asset.mimeType, length: asset.sizeBytes });
+  ): Promise<StreamableFile | undefined> {
+    // Pièce d'un communiqué publié, envoyée ou signée.
+    return download(this.media, response, await this.institution.communiqueFile(params.slug));
   }
 
   // Liste du back-office, brouillons compris.
@@ -178,13 +193,9 @@ export class InstitutionController {
   async documentFile(
     @Param({ schema: idParamSchema }) params: IdParam,
     @Res({ passthrough: true }) response: Response,
-  ): Promise<StreamableFile> {
-    // Ouverture contrôlée.
-    const { asset, stream } = await this.institution.documentFile(params.id);
-    // En-têtes.
-    download(response, asset);
-    // On envoie le fichier en flux.
-    return new StreamableFile(stream, { type: asset.mimeType, length: asset.sizeBytes });
+  ): Promise<StreamableFile | undefined> {
+    // Fichier d'un document publié, envoyé ou signé.
+    return download(this.media, response, await this.institution.documentFile(params.id));
   }
 
   // Liste du back-office, brouillons compris.

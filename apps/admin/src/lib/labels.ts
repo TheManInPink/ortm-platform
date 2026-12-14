@@ -12,7 +12,15 @@ import {
   type RoleCode,
 } from '@ortm/domain';
 // Profil renvoyé par /auth/me, et codes de l'étape 6.
-import type { DocumentType, Me, PublicationStatus, Subscriber, UserStatus } from './types';
+import type {
+  DocumentType,
+  IssueStatus,
+  MediaScanStatus,
+  Me,
+  PublicationStatus,
+  Subscriber,
+  UserStatus,
+} from './types';
 
 // Statuts d'un article.
 export const STATUS_LABELS: Record<EditorialStatus, string> = {
@@ -150,6 +158,22 @@ export const SUBSCRIBER_STATUS_LABELS: Record<Subscriber['status'], string> = {
   DESINSCRIT: 'Désinscrit',
 };
 
+// Analyse antivirus d'un fichier.
+export const SCAN_STATUS_LABELS: Record<MediaScanStatus, string> = {
+  NON_ANALYSE: 'Non analysé',
+  EN_ATTENTE: 'Analyse antivirus en cours',
+  SAIN: 'Analysé, aucun virus',
+  INFECTE: 'Virus trouvé : fichier retiré',
+};
+
+// Avancement d'un numéro de la lettre d'information.
+export const ISSUE_STATUS_LABELS: Record<IssueStatus, string> = {
+  PREPARATION: 'En préparation',
+  EN_COURS: 'Envoi en cours',
+  TERMINE: 'Envoyé',
+  TERMINE_AVEC_ECHECS: 'Envoyé, avec des échecs',
+};
+
 // Familles d'actions du journal d'audit (début du code de l'action).
 export const AUDIT_ACTION_LABELS: Record<string, string> = {
   article: 'Articles',
@@ -165,6 +189,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   chaine: 'Chaînes',
   parametres: 'Réglages du site',
   redirection: 'Redirections',
+  lettre: 'Lettre d’information',
   compte: 'Comptes',
   role: 'Rôles',
   superadmin: 'Transfert du Super-Admin',
@@ -188,6 +213,7 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   Channel: 'Chaîne',
   Setting: 'Réglages',
   Redirect: 'Redirection',
+  NewsletterIssue: 'Numéro de la lettre',
   User: 'Compte',
   Role: 'Rôle',
   Session: 'Session',

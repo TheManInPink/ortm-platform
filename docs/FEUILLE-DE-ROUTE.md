@@ -126,6 +126,8 @@ consultation du journal d'audit. Tests Vitest et Playwright, dont les refus de p
 
 ## Étape 7. Fichiers, file de tâches et import
 
+**Faite dans la PR #22.** Les fichiers peuvent aller dans Cloudflare R2 ou dans Garage (MinIO écarté, son édition libre n'étant plus maintenue), et un fichier privé ne s'ouvre que par une URL signée de cinq minutes. Les images sont réduites et perdent leurs métadonnées avec sharp, et les documents sont analysés par ClamAV avant de pouvoir être publiés. pg-boss envoie la lettre d'information par paquets, avec nouvelles tentatives, et le back-office suit la file et relance une tâche abandonnée. Le script `pnpm import:ancien-site` reprend les articles de ortm.ml depuis un export JSON, avec `--dry-run`, les redirections 301 et un journal des erreurs. Le prompt reste ici pour garder la trace de ce qui a été demandé.
+
 ```text
 Dans ortm-platform, prépare le passage à l'échelle des contenus.
 1. Stockage : configure un service S3 (Cloudflare R2 ou Garage auto-hébergé ; vérifie l'état

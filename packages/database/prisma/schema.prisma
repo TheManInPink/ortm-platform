@@ -175,6 +175,32 @@ enum DocumentType {
   @@map("document_type")
 }
 
+/// Résultat de l'analyse antivirus d'un fichier téléversé.
+enum MediaScanStatus {
+  /// Pas analysé : image réencodée par sharp, ou antivirus coupé (interdit en production).
+  NON_ANALYSE
+  /// Analyse demandée mais pas encore faite : le fichier ne peut pas être publié.
+  EN_ATTENTE
+  /// Aucun virus trouvé.
+  SAIN
+  /// Virus trouvé : le fichier est effacé du stockage.
+  INFECTE
+
+  @@map("media_scan_status")
+}
+
+/// Envoi d'un numéro de la lettre d'information à un abonné.
+enum DeliveryStatus {
+  /// Pas encore parti, ou nouvel essai prévu.
+  EN_ATTENTE
+  /// Remis au serveur de courriel.
+  ENVOYEE
+  /// Échec après tous les essais.
+  ECHEC
+
+  @@map("delivery_status")
+}
+
 /// État d'un abonnement à la lettre d'information.
 enum SubscriberStatus {
   /// Double consentement pas encore confirmé.
@@ -306,6 +332,8 @@ model User {
   lives              LiveEvent[]
   /// Actions auditées.
   auditLogs          AuditLog[]
+  /// Numéros de la lettre d'information lancés.
+  newsletterIssues   NewsletterIssue[]
 
   @@index([roleId])
   @@map("users")
@@ -503,6 +531,16 @@ model MediaAsset {
   altText         String          @default("") @map("alt_text")
   /// Crédit photo.
   credit          String          @default("")
+  /// Largeur en pixels, après redimensionnement (images seulement).
+  width           Int?
+  /// Hauteur en pixels, après redimensionnement (images seulement).
+  height          Int?
+  /// Analyse antivirus (documents et sons ; les images sont réencodées à la place).
+  scanStatus      MediaScanStatus @default(NON_ANALYSE) @map("scan_status")
+  /// Date de la fin de l'analyse.
+  scannedAt       DateTime?       @map("scanned_at") @db.Timestamptz(3)
+  /// Nom du virus trouvé par ClamAV, s'il y en a un.
+  scanSignature   String?         @map("scan_signature")
   /// Auteur du téléversement.
   uploadedById    String          @map("uploaded_by_id") @db.Uuid
   /// Création.
@@ -1037,9 +1075,64 @@ model NewsletterSubscriber {
   confirmedAt     DateTime?        @map("confirmed_at") @db.Timestamptz(3)
   /// Désinscription.
   unsubscribedAt  DateTime?        @map("unsubscribed_at") @db.Timestamptz(3)
+  /// Numéros reçus ou à recevoir.
+  deliveries      NewsletterDelivery[]
 
   @@index([status])
   @@map("newsletter_subscribers")
+}
+
+/// Numéro de la lettre d'information. L'envoi passe par la file de tâches (pg-boss).
+model NewsletterIssue {
+  /// Identifiant.
+  id             String               @id @default(uuid(7)) @db.Uuid
+  /// Objet du courriel.
+  subject        String
+  /// Corps en texte simple.
+  body           String
+  /// Personne qui a lancé l'envoi.
+  createdById    String               @map("created_by_id") @db.Uuid
+  /// Nombre de destinataires, fixé quand la liste est préparée.
+  recipientCount Int?                 @map("recipient_count")
+  /// Liste des destinataires figée : les inscrits arrivés après ne reçoivent pas ce numéro.
+  preparedAt     DateTime?            @map("prepared_at") @db.Timestamptz(3)
+  /// Plus aucun envoi en attente.
+  completedAt    DateTime?            @map("completed_at") @db.Timestamptz(3)
+  /// Création.
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Relation vers la personne ; un compte qui a envoyé une lettre ne se supprime pas.
+  createdBy      User                 @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  /// Un envoi par destinataire.
+  deliveries     NewsletterDelivery[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([createdById])
+  @@map("newsletter_issues")
+}
+
+/// Envoi d'un numéro à un abonné : une ligne par destinataire, pour le suivi et les reprises.
+model NewsletterDelivery {
+  /// Numéro envoyé.
+  issueId      String               @map("issue_id") @db.Uuid
+  /// Destinataire.
+  subscriberId String               @map("subscriber_id") @db.Uuid
+  /// État.
+  status       DeliveryStatus       @default(EN_ATTENTE)
+  /// Nombre d'essais déjà faits.
+  attempts     Int                  @default(0)
+  /// Dernière erreur du serveur de courriel, sans l'adresse.
+  lastError    String?              @map("last_error")
+  /// Remise au serveur de courriel.
+  sentAt       DateTime?            @map("sent_at") @db.Timestamptz(3)
+  /// Relation vers le numéro.
+  issue        NewsletterIssue      @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  /// Relation vers l'abonné ; une adresse effacée emporte son historique d'envoi.
+  subscriber   NewsletterSubscriber @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
+
+  @@id([issueId, subscriberId])
+  @@index([issueId, status])
+  @@index([subscriberId])
+  @@map("newsletter_deliveries")
 }
 
 /// Paramètre global du site.

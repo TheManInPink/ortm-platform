@@ -107,6 +107,24 @@ const envSchema = z
     S3_BUCKET: optional,
     S3_ACCESS_KEY_ID: optional,
     S3_SECRET_ACCESS_KEY: optional,
+    // Durée de vie d'une URL signée vers un fichier privé, en secondes (5 minutes par défaut).
+    SIGNED_URL_TTL_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
+    // Antivirus des documents et des sons : « clamav » (démon clamd) ou « off » (rien n'est
+    // analysé, le fichier reste « non analysé »). Obligatoire en production.
+    ANTIVIRUS_DRIVER: z.enum(['off', 'clamav']).default('off'),
+    // Adresse et port du démon clamd.
+    CLAMAV_HOST: z.string().default('127.0.0.1'),
+    CLAMAV_PORT: z.coerce.number().int().min(1).max(65_535).default(3310),
+    // Temps maximal d'une analyse, en millisecondes.
+    CLAMAV_TIMEOUT_MS: z.coerce.number().int().min(1000).max(300_000).default(60_000),
+    // Cette instance traite les tâches de la file (pg-boss). Toutes les instances peuvent en
+    // ajouter ; on peut réserver le traitement à une instance dédiée en coupant ailleurs.
+    QUEUE_WORKERS_ENABLED: bool(true),
+    // Connexions PostgreSQL ouvertes par pg-boss.
+    QUEUE_POOL_SIZE: z.coerce.number().int().min(1).max(20).default(3),
+    // Secondes entre deux lectures de la file par une instance qui traite (les tests la montent
+    // à une heure, pour que seules les tâches passées à drain() soient traitées).
+    QUEUE_POLL_SECONDS: z.coerce.number().min(0.5).max(3600).default(2),
     // Courriel.
     MAIL_DRIVER: z.enum(['log', 'smtp', 'memory']).default('log'),
     MAIL_FROM: z.string().default('ORTM <no-reply@ortm.local>'),
@@ -185,6 +203,9 @@ const envSchema = z
       // Le disque des hébergeurs est éphémère.
       if (env.STORAGE_DRIVER !== 's3')
         fail('STORAGE_DRIVER', 'STORAGE_DRIVER=s3 est obligatoire en production');
+      // Aucun document n'est publié sans analyse antivirus.
+      if (env.ANTIVIRUS_DRIVER !== 'clamav')
+        fail('ANTIVIRUS_DRIVER', 'ANTIVIRUS_DRIVER=clamav est obligatoire en production');
     }
   })
   // Sans APP_ENV, on reprend NODE_ENV : « production » reste donc strict par défaut.

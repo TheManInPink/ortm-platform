@@ -5,9 +5,12 @@ import { Global, Module, type DynamicModule } from '@nestjs/common';
 // Configuration.
 import { ENV, type Env } from '../config/env.js';
 // Services techniques.
+import { AntivirusService } from './antivirus.service.js';
 import { AuditService } from './audit.service.js';
+import { ImageService } from './image.service.js';
 import { MailService } from './mail.service.js';
 import { PrismaService } from './prisma.service.js';
+import { QueueService } from './queue.service.js';
 import { RevalidationService } from './revalidation.service.js';
 import { StorageService } from './storage.service.js';
 
@@ -24,6 +27,10 @@ export class InfraModule {
       MailService,
       StorageService,
       RevalidationService,
+      // Étape 7 : images, antivirus et file de tâches.
+      ImageService,
+      AntivirusService,
+      QueueService,
     ];
     // Définition dynamique.
     return {
