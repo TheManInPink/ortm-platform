@@ -6,6 +6,8 @@ import { z } from 'zod';
 import { PERMISSION_CODES, ROLE_CODES, type PermissionCode } from './permissions.js';
 // Statuts éditoriaux.
 import { EDITORIAL_STATUSES } from './editorial.js';
+// Adresses du site public.
+import { isSitePath } from './site.js';
 
 // Briques réutilisables
 
@@ -359,6 +361,10 @@ export const communiqueQuerySchema = paginationSchema.extend({
   day: z.coerce.number().int().min(1).max(31).optional(),
   sort: sortParam(['recent', 'ancien'], 'recent'),
 });
+// Recherche de communiqués dans le back-office : mêmes filtres, plus le statut.
+export const adminCommuniqueQuerySchema = communiqueQuerySchema.extend({
+  status: publicationStatusSchema.optional(),
+});
 // Types de documents de la Direction.
 // Les résultats du BAC et du DEF et les CV ont été retirés du projet à la demande de l'ORTM :
 // ce sont des données personnelles (souvent de mineurs) qui n'ont pas leur place sur le site.
@@ -381,6 +387,10 @@ export const documentQuerySchema = paginationSchema.extend({
   region: slugSchema.optional(),
   sort: sortParam(['recent', 'ancien', 'titre'], 'recent'),
 });
+// Recherche de documents dans le back-office : mêmes filtres, plus le statut.
+export const adminDocumentQuerySchema = documentQuerySchema.extend({
+  status: publicationStatusSchema.optional(),
+});
 
 // Site
 
@@ -402,10 +412,12 @@ export const newsletterTokenSchema = z.object({
 });
 // Redirection d'une ancienne adresse.
 export const redirectSchema = z.object({
+  // Une adresse du nouveau site ne peut pas être redirigée : sa page passerait avant.
   fromPath: z
     .string()
     .regex(/^\/(?!\/)[^\s\\]*$/, 'Chemin interne commençant par /')
-    .max(300),
+    .max(300)
+    .refine((path) => !isSitePath(path), 'Cette adresse est déjà une page du nouveau site'),
   toPath: z
     .string()
     .regex(/^\/(?!\/)[^\s\\]*$/, 'Chemin interne commençant par /')
@@ -444,6 +456,7 @@ export const auditQuerySchema = paginationSchema.extend({
 // lui-même quelles pages en dépendent.
 // « audiovisuel » couvre les journaux, les émissions, leurs épisodes et les chaînes (flux des
 // radios). « directs » couvre les pages des directs, qui deviennent celles des replays.
+// « direction » couvre les documents de la Direction (appels d'offres, tarifs, anciens DG).
 export const SITE_CONTENTS = [
   'articles',
   'accueil',
@@ -452,6 +465,7 @@ export const SITE_CONTENTS = [
   'referentiels',
   'audiovisuel',
   'directs',
+  'direction',
 ] as const;
 // Demande de rafraîchissement envoyée par l'API au site (route /api/revalidate du site).
 export const siteRevalidationSchema = z
@@ -505,10 +519,16 @@ export type LiveQuery = z.output<typeof liveQuerySchema>;
 export type CommuniqueInput = z.output<typeof communiqueSchema>;
 // Recherche de communiqués.
 export type CommuniqueQuery = z.output<typeof communiqueQuerySchema>;
+// Recherche de communiqués dans le back-office.
+export type AdminCommuniqueQuery = z.output<typeof adminCommuniqueQuerySchema>;
 // Document.
 export type DocumentInput = z.output<typeof documentSchema>;
 // Recherche de documents.
 export type DocumentQuery = z.output<typeof documentQuerySchema>;
+// Recherche de documents dans le back-office.
+export type AdminDocumentQuery = z.output<typeof adminDocumentQuerySchema>;
+// Redirection.
+export type RedirectInput = z.output<typeof redirectSchema>;
 // Paramètres.
 export type SettingsUpdate = z.output<typeof settingsUpdateSchema>;
 // Audit.

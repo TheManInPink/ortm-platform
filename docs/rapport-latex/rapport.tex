@@ -345,6 +345,28 @@ direct et d'en ouvrir un autre, pour ne pas perdre le replay obligatoire.
 \label{fig:regie}
 \end{figure}
 
+\subsection{L'institution et les réglages}
+L'étape 6 donne à chaque communiqué sa propre page, et ajoute au site les pages de la Direction
+générale : les appels d'offres, les tarifs et les biographies des anciens directeurs généraux.
+Chaque document est une carte qui annonce son type, sa date de publication et, pour un appel
+d'offres, sa date limite à l'heure de Bamako avec le mot « Ouvert » ou « Clos ». Le lien de
+téléchargement donne le type et le poids du fichier avant le clic, par exemple « tableur,
+1,5~Mo ». Pour quelqu'un qui paie ses données mobiles au mégaoctet, ce détail compte.
+
+Le back-office permet maintenant de gérer le site sans toucher à la base : les communiqués, les
+documents de la Direction, les réglages (logo, photo du Conseil, coordonnées, réseaux), les
+comptes et leurs permissions, les redirections des anciennes adresses, ainsi que la lecture du
+journal d'audit et des abonnés. Les fichiers des communiqués et des documents sont enregistrés
+en privé : l'API ne les sert qu'une fois le contenu publié, donc un appel d'offres en brouillon
+ne peut pas fuir avant l'heure.
+
+Chaque page vérifie la permission dont elle a besoin. Sans elle, une page « Accès refusé »
+nomme la permission manquante en clair. Le back-office suit aussi les limites de l'API avant
+l'envoi : un compte de rang égal ou supérieur reste en lecture seule, et une permission qu'on
+n'a pas soi-même ne peut être ni donnée ni retirée. Ces précautions évitent les impasses, mais
+elles ne protègent rien : c'est l'API qui refuse, ce que les tests vérifient avec des requêtes
+forgées.
+
 % ---------------------------------------------------------------------------------------
 \section{Sécurité}
 On s'est appuyé sur le classement de l'OWASP~\cite{owasp}, en particulier sur le contrôle d'accès,
@@ -397,14 +419,23 @@ panne affiche « Flux indisponible », que hls.js n'est téléchargé que par la
 et que le lecteur est arrêté quand on change de page. La régie est suivie sur la vraie API avec
 un fournisseur YouTube simulé, du direct planifié jusqu'à sa fin.
 
+Pour l'étape 6, le parcours Playwright suit une administratrice qui change les réglages du site,
+publie un communiqué et un appel d'offres, crée une redirection, invite un compte et retrouve
+tout dans le journal d'audit. Les refus de permission sont vérifiés de deux façons. Un éditeur
+qui tape l'adresse des réglages voit la page « Accès refusé ». Et une requête forgée avec un vrai
+jeton anti-CSRF passe le BFF, mais l'API la refuse : donner à un compte un droit qu'on n'a pas,
+ou modifier le compte du Super-Admin. En écrivant ces tests, on a trouvé un défaut du BFF : un
+mauvais mot de passe redemandé pour une action sensible aurait déconnecté la personne. Il est
+corrigé.
+
 \begin{center}
 \begin{tabular}{|l|r|l|}
   \hline
   \textbf{Type de test} & \textbf{Nombre} & \textbf{Résultat} \\ \hline
-  Tests unitaires du back-end (domaine, API, client) & 68 & Réussis \\ \hline
-  Tests unitaires des fronts (composants, site, back-office) & 241 & Réussis \\ \hline
-  Tests de bout en bout de l'API & 89 & Réussis \\ \hline
-  Tests Playwright des fronts (dont axe à 320 pixels) & 113 & Réussis \\ \hline
+  Tests unitaires du back-end (domaine, API, client) & 72 & Réussis \\ \hline
+  Tests unitaires des fronts (composants, site, back-office) & 323 & Réussis \\ \hline
+  Tests de bout en bout de l'API & 92 & Réussis \\ \hline
+  Tests Playwright des fronts (dont axe à 320 pixels) & 138 & Réussis \\ \hline
   Requêtes Postman & 38 & Réussies \\ \hline
 \end{tabular}
 \end{center}
@@ -434,19 +465,21 @@ pull request. En ligne, les deux fronts seront déployés sur Vercel.
 L'adaptateur YouTube a été testé avec des réponses simulées. Un essai réel est prévu avec un compte
 personnel, puis avec celui de l'ORTM. La mise en ligne sur Render reste à faire.
 
-Le back-office a son parcours de rédaction et sa régie des directs, et le site public a son
-accueil, ses articles, ses communiqués et son audiovisuel. La suite du projet ajoute les pages
-de l'institution et les autres écrans du back-office (réglages, comptes, journaux et émissions).
+Le back-office a son parcours de rédaction, sa régie des directs et la gestion de
+l'institution, des réglages et des comptes. Le site public a son accueil, ses articles, ses
+communiqués, son audiovisuel et les pages de la Direction. La suite du projet ajoute le
+stockage des fichiers, une file de tâches et l'import des anciens contenus. Les journaux et les
+émissions n'ont pas encore d'écran dans le back-office : pour l'instant, on les gère par l'API.
 Les deux applications restent séparées, pour que le code de l'administration ne soit jamais
 envoyé aux visiteurs.
 
 % ---------------------------------------------------------------------------------------
 \section{Conclusion}
 Le parcours principal, de la rédaction à la lecture publique, fonctionne et il est testé, comme
-celui d'un direct, de sa planification à son replay. Les autres modules (communiqués, documents,
-réglages) reposent sur les mêmes bases. On peut
-donc construire les interfaces sans avoir à reprendre les fondations. Leur socle est déjà en
-place : deux applications testées, aux couleurs de l'ORTM et lisibles par tous.
+celui d'un direct, de sa planification à son replay. Les communiqués, les documents de la
+Direction, les réglages et les comptes ont maintenant leurs écrans, construits sur les mêmes
+bases sans avoir eu à reprendre les fondations. Le site et le back-office restent deux
+applications séparées, testées, aux couleurs de l'ORTM et lisibles par tous.
 
 \newpage
 % Bibliographie.

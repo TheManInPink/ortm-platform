@@ -17,7 +17,10 @@ import {
   CategoriesDocument,
   CategoryArticlesDocument,
   ChannelsDocument,
+  CommuniqueDocument,
   CommuniquesDocument,
+  DirectionOverviewDocument,
+  DirectionSectionDocument,
   HomeDocument,
   LayoutDocument,
   LiveDocument,
@@ -31,13 +34,17 @@ import {
   requestGraphql,
   SitemapArticlesDocument,
   SitemapAudiovisualDocument,
+  SitemapCommuniquesDocument,
   SitemapReferencesDocument,
   SportDocument,
   type ArticleQuery,
   type ArticlesQuery,
   type ArticlesQueryVariables,
+  type CommuniqueQuery,
   type CommuniquesQuery,
   type CommuniquesQueryVariables,
+  type DirectionOverviewQuery,
+  type DirectionSectionQuery,
   type GraphqlRequestOptions,
   type HomeQuery,
   type LayoutQuery,
@@ -226,12 +233,53 @@ export function getCommuniques(variables: CommuniquesQueryVariables): Promise<Co
   });
 }
 
-// Audiovisuel
-
 // Vrai pour une erreur « contenu absent » de l'API (404, ou adresse mal formée : 400).
 function isMissing(error: unknown): boolean {
   return error instanceof ApiRequestError && (error.status === 404 || error.status === 400);
 }
+
+// Un communiqué et son texte, ou null s'il n'existe pas (ou plus) côté public.
+export const getCommunique = cache(
+  async (slug: string): Promise<CommuniqueQuery['communique'] | null> => {
+    try {
+      const data = await query(
+        CommuniqueDocument,
+        { slug },
+        { tags: ['communiques'], revalidate: REVALIDATE_CONTENT },
+      );
+      return data.communique;
+    } catch (error) {
+      // Communiqué absent, en brouillon ou à l'adresse mal formée : page 404.
+      if (isMissing(error)) return null;
+      throw error;
+    }
+  },
+);
+
+// Institution
+
+// Rubrique vide, utilisée pendant le build quand l'API est absente.
+const EMPTY_DOCUMENTS = { total: 0, items: [] };
+
+// Page d'accueil de la Direction : les trois derniers documents de chaque rubrique.
+export const getDirectionOverview = cache((): Promise<DirectionOverviewQuery> =>
+  withBuildFallback(
+    () =>
+      query(DirectionOverviewDocument, {}, { tags: ['direction'], revalidate: REVALIDATE_CONTENT }),
+    { tenders: EMPTY_DOCUMENTS, tariffs: EMPTY_DOCUMENTS, biographies: EMPTY_DOCUMENTS },
+  ),
+);
+
+// Une rubrique de la Direction, page par page.
+export function getDirectionSection(type: string, page: number): Promise<DirectionSectionQuery> {
+  return query(
+    DirectionSectionDocument,
+    { type, page },
+    { tags: ['direction'], revalidate: REVALIDATE_CONTENT },
+  );
+}
+
+// Audiovisuel
 
 // Journaux télévisés filtrés, avec les chaînes et les créneaux des filtres.
 export function getNewscasts(variables: NewscastsQueryVariables) {
@@ -347,6 +395,12 @@ export async function getSitemapData() {
         {},
         { tags: ['audiovisuel', 'directs'], revalidate: REVALIDATE_CONTENT },
       );
+      // Derniers communiqués.
+      const institution = await query(
+        SitemapCommuniquesDocument,
+        {},
+        { tags: ['communiques'], revalidate: REVALIDATE_CONTENT },
+      );
       // Tout ensemble.
       return {
         categories: references.categories,
@@ -355,8 +409,17 @@ export async function getSitemapData() {
         programs: audiovisual.programs.items,
         radios: audiovisual.channels.filter((channel) => channel.type === 'RADIO'),
         replays: audiovisual.replays.items,
+        communiques: institution.communiques.items,
       };
     },
-    { categories: [], regions: [], articles: [], programs: [], radios: [], replays: [] },
+    {
+      categories: [],
+      regions: [],
+      articles: [],
+      programs: [],
+      radios: [],
+      replays: [],
+      communiques: [],
+    },
   );
 }

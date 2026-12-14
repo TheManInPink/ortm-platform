@@ -7,6 +7,8 @@
 
 // Outils de Next.js pour lire la requête et y répondre.
 import { NextResponse, type NextRequest } from 'next/server';
+// Pages du nouveau site.
+import { isSitePath } from '@ortm/domain';
 // Adresse de l'API.
 import { apiUrl } from './lib/api';
 // Adresse du visiteur transmise à l'API (sa limite de débit compte par visiteur).
@@ -18,27 +20,10 @@ export interface RedirectTarget {
   statusCode: 301 | 302;
 }
 
-// Débuts d'adresses des pages du nouveau site : elles n'ont pas de redirection, inutile de
-// demander à l'API. Le back-office ne doit donc pas créer d'ancienne adresse qui commence ainsi.
-const SITE_PREFIXES = [
-  '/articles',
-  '/categories',
-  '/regions',
-  '/communiques',
-  '/newsletter',
-  '/api',
-  '/sitemap.xml',
-  '/robots.txt',
-  '/_next',
-];
-
-// L'adresse appartient-elle au nouveau site ?
-export function isSitePath(pathname: string): boolean {
-  return (
-    pathname === '/' ||
-    SITE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
-  );
-}
+// Les pages du nouveau site n'ont pas de redirection : inutile de demander à l'API. La liste
+// de leurs débuts d'adresses est dans @ortm/domain, parce que l'API s'en sert aussi pour
+// refuser une redirection qui ne servirait jamais.
+export { isSitePath };
 
 // Mémoire des réponses de l'API, pour ne pas l'appeler à chaque visite : 5 minutes, comme
 // l'en-tête « cache-control » qu'elle renvoie. Les absences (null) sont gardées aussi.

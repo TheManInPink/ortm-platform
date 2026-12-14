@@ -35,6 +35,23 @@ const ROUTES: { pattern: RegExp; methods: string[] }[] = [
   { pattern: new RegExp(`^admin/lives/${UUID}/(test|start|end|cancel)$`), methods: ['POST'] },
   // Référentiels des formulaires (articles, directs).
   { pattern: /^(categories|regions|channels)$/, methods: ['GET'] },
+  // Communiqués et documents de la Direction : liste, création, lecture et modification.
+  { pattern: /^admin\/(communiques|documents)$/, methods: ['GET', 'POST'] },
+  { pattern: new RegExp(`^admin/(communiques|documents)/${UUID}$`), methods: ['GET', 'PUT'] },
+  // Réglages du site.
+  { pattern: /^admin\/settings$/, methods: ['GET', 'PATCH'] },
+  // Comptes : liste, invitation, modification, permissions individuelles, suppression.
+  { pattern: /^admin\/users$/, methods: ['GET', 'POST'] },
+  { pattern: new RegExp(`^admin/users/${UUID}$`), methods: ['GET', 'PATCH', 'DELETE'] },
+  { pattern: new RegExp(`^admin/users/${UUID}/permissions$`), methods: ['PUT'] },
+  { pattern: new RegExp(`^admin/users/${UUID}/invitation$`), methods: ['POST'] },
+  // Rôles, catalogue des permissions et transfert du Super-Admin.
+  { pattern: /^admin\/(roles|permissions)$/, methods: ['GET'] },
+  { pattern: /^admin\/roles\/[A-Z_]{2,30}\/permissions$/, methods: ['PUT'] },
+  { pattern: /^admin\/super-admin\/transfer$/, methods: ['POST'] },
+  // Redirections des anciennes adresses.
+  { pattern: /^admin\/redirects$/, methods: ['GET', 'PUT'] },
+  { pattern: new RegExp(`^admin/redirects/${UUID}$`), methods: ['DELETE'] },
 ];
 
 // En-têtes de la requête du navigateur recopiés vers l'API.
@@ -98,8 +115,9 @@ async function handle(request: NextRequest, context: Context): Promise<NextRespo
     // Renouvellement impossible pour l'instant.
     return problemResponse(503, 'API_INDISPONIBLE', 'Le service ne répond pas. Réessayez.');
   }
-  // Session refusée par l'API : message clair, cookies effacés.
-  if (call.response.status === 401)
+  // Session refusée par l'API : message clair, cookies effacés. Un autre 401 (mot de passe
+  // redemandé et faux) est recopié tel quel plus bas.
+  if (call.ended)
     return applySession(
       problemResponse(401, 'SESSION_EXPIREE', 'Votre session a pris fin. Reconnectez-vous.'),
       call,
@@ -123,5 +141,6 @@ async function handle(request: NextRequest, context: Context): Promise<NextRespo
 // Méthodes exposées par la passerelle.
 export const GET = handle;
 export const POST = handle;
+export const PUT = handle;
 export const PATCH = handle;
 export const DELETE = handle;

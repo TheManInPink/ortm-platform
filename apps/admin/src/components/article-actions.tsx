@@ -120,8 +120,9 @@ export function ArticleActions({ article, actions, canDelete, blocked }: Article
   const [problem, setProblem] = useState<{ text: string; details: FieldError[] } | null>(null);
   const [conflict, setConflict] = useState<string | null>(null);
 
-  // Rien à proposer.
-  if (actions.length === 0 && !canDelete) return null;
+  // Rien à proposer. Le bloc reste pourtant tant qu'il a un message : après « Soumettre »,
+  // la page relue n'offre plus d'action à l'autrice, et la confirmation disparaîtrait avec lui.
+  if (actions.length === 0 && !canDelete && !message) return null;
 
   // Traite une erreur de l'API.
   const fail = (error: unknown) => {

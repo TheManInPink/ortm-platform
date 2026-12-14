@@ -19,6 +19,7 @@ export const NAV_LINKS = [
   { href: '/categories', label: 'Rubriques' },
   { href: '/regions', label: 'Régions' },
   { href: '/communiques', label: 'Communiqués' },
+  { href: '/direction', label: 'Direction' },
 ];
 
 // Données de l'en-tête.

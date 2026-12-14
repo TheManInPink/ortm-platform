@@ -29,7 +29,7 @@ export class BffError extends Error {
 // Options d'un appel.
 export interface BffInit {
   // Méthode HTTP (GET par défaut).
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   // Corps JSON.
   json?: unknown;
   // Corps multipart (téléversement de fichier).

@@ -1,7 +1,8 @@
 'use client';
-// Téléversement de l'illustration d'un article. Le fichier part vers le BFF, qui le transmet à
-// l'API. L'API vérifie le vrai type du fichier : ces contrôles-ci servent seulement à donner
-// une réponse rapide, sans attendre l'envoi.
+// Téléversement d'une image publique : l'illustration d'un article, ou le logo et la photo du
+// Conseil dans les réglages. Le fichier part vers le BFF, qui le transmet à l'API. L'API vérifie
+// le vrai type du fichier : ces contrôles-ci servent seulement à donner une réponse rapide,
+// sans attendre l'envoi.
 
 // Métadonnées d'un média, partagées avec l'API.
 import { mediaMetaSchema } from '@ortm/domain';
@@ -47,10 +48,26 @@ interface HeroUploadProps {
   onUploaded: (media: MediaAsset) => void;
   // Illustration retirée.
   onRemove: () => void;
+  // Textes, pour réutiliser le composant ailleurs que dans un article.
+  texts?: Partial<typeof ARTICLE_TEXTS>;
 }
 
+// Textes par défaut, ceux du formulaire d'article.
+const ARTICLE_TEXTS = {
+  // Titre du groupe de champs.
+  legend: 'Illustration',
+  // Aucune image pour l'instant.
+  empty: 'Aucune illustration pour l’instant.',
+  // Bouton qui retire l'image.
+  remove: 'Retirer l’illustration',
+  // Message après le téléversement.
+  done: 'Image téléversée. Enregistrez l’article pour la garder.',
+};
+
 // Composant.
-export function HeroUpload({ hero, onUploaded, onRemove }: HeroUploadProps) {
+export function HeroUpload({ hero, onUploaded, onRemove, texts }: HeroUploadProps) {
+  // Textes de cet emploi.
+  const text = { ...ARTICLE_TEXTS, ...texts };
   // Appel du BFF.
   const bff = useBff();
   // Boutons inactifs tant que React n'a pas pris la main sur la page.
@@ -109,7 +126,7 @@ export function HeroUpload({ hero, onUploaded, onRemove }: HeroUploadProps) {
 
   return (
     <fieldset className="rounded border border-encre-douce/40 p-4">
-      <legend className="px-1 font-semibold">Illustration</legend>
+      <legend className="px-1 font-semibold">{text.legend}</legend>
       {/* Image actuelle. */}
       {hero ? (
         <div className="flex flex-wrap items-start gap-4">
@@ -121,11 +138,11 @@ export function HeroUpload({ hero, onUploaded, onRemove }: HeroUploadProps) {
             className="h-32 w-48 rounded border border-encre-douce/40 object-cover"
           />
           <button type="button" onClick={onRemove} className={secondaryButton}>
-            Retirer l’illustration
+            {text.remove}
           </button>
         </div>
       ) : (
-        <p className={hintClass}>Aucune illustration pour l’instant.</p>
+        <p className={hintClass}>{text.empty}</p>
       )}
       {/* Nouvelle image. */}
       <div className="mt-4 grid gap-4 md:grid-cols-2">
@@ -178,7 +195,7 @@ export function HeroUpload({ hero, onUploaded, onRemove }: HeroUploadProps) {
       )}
       {done && (
         <p role="status" className={`mt-4 ${successClass}`}>
-          Image téléversée. Enregistrez l’article pour la garder.
+          {text.done}
         </p>
       )}
       {/* Envoi : désactivé pendant le téléversement. */}

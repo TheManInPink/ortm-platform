@@ -48,6 +48,16 @@ export default async function DashboardPage() {
       label: 'Articles à publier',
     },
     can(actor, 'live:create') && { href: '/directs', label: 'Régie des directs' },
+    can(actor, 'communique:manage') && {
+      href: '/communiques/nouveau',
+      label: 'Nouveau communiqué du Conseil',
+    },
+    can(actor, 'document:manage') && {
+      href: '/direction?type=APPEL_OFFRES',
+      label: 'Appels d’offres',
+    },
+    can(actor, 'user:manage') && { href: '/comptes/nouveau', label: 'Inviter un compte' },
+    can(actor, 'settings:manage') && { href: '/reglages', label: 'Réglages du site' },
   ].filter((item) => item !== false);
 
   return (

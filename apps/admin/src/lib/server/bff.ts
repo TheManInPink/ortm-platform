@@ -141,10 +141,27 @@ export async function callWithSession(
   };
   let response = await send(access);
   // Jeton refusé alors qu'on ne l'a pas encore renouvelé : un essai de plus.
-  if (response.status === 401 && !renewed && (await renew()) === 'ok' && access)
+  if ((await sessionRefused(response)) && !renewed && (await renew()) === 'ok' && access)
     response = await send(access);
   // Session finie si l'API refuse toujours.
-  return { response, renewed, ended: response.status === 401 };
+  return { response, renewed, ended: await sessionRefused(response) };
+}
+
+// Codes 401 qui ne parlent pas de la session : un mot de passe ou un code faux redemandé
+// pour une action sensible (transfert du Super-Admin, désactivation de la double
+// authentification). La session reste valable : il ne faut ni renouveler ni déconnecter.
+const NOT_SESSION_CODES = new Set(['REAUTHENTIFICATION']);
+
+// Vrai si l'API refuse la session elle-même (jeton expiré, session fermée).
+async function sessionRefused(response: Response): Promise<boolean> {
+  // Seul un 401 peut vouloir dire cela.
+  if (response.status !== 401) return false;
+  // Code de l'erreur, lu sur une copie pour laisser le corps intact.
+  const body = (await response
+    .clone()
+    .json()
+    .catch(() => null)) as { code?: unknown } | null;
+  return !(typeof body?.code === 'string' && NOT_SESSION_CODES.has(body.code));
 }
 
 // Recopie les changements de session sur la réponse envoyée au navigateur.

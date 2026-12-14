@@ -18,12 +18,16 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 // Schémas.
 import {
+  adminCommuniqueQuerySchema,
+  adminDocumentQuerySchema,
   communiqueQuerySchema,
   communiqueSchema,
   documentQuerySchema,
   documentSchema,
   idParamSchema,
   slugParamSchema,
+  type AdminCommuniqueQuery,
+  type AdminDocumentQuery,
   type CommuniqueInput,
   type CommuniqueQuery,
   type DocumentInput,
@@ -114,6 +118,26 @@ export class InstitutionController {
     return new StreamableFile(stream, { type: asset.mimeType, length: asset.sizeBytes });
   }
 
+  // Liste du back-office, brouillons compris.
+  @RequirePermissions('communique:manage')
+  @ApiBearerAuth()
+  @Get('admin/communiques')
+  @ApiOperation({ summary: 'Lister les communiqués, brouillons compris' })
+  adminCommuniques(@Query({ schema: adminCommuniqueQuerySchema }) query: AdminCommuniqueQuery) {
+    // Le service s’en occupe.
+    return this.institution.adminCommuniques(query);
+  }
+
+  // Fiche du back-office.
+  @RequirePermissions('communique:manage')
+  @ApiBearerAuth()
+  @Get('admin/communiques/:id')
+  @ApiOperation({ summary: 'Lire un communiqué, quel que soit son statut' })
+  adminCommunique(@Param({ schema: idParamSchema }) params: IdParam) {
+    // Le service s’en occupe.
+    return this.institution.adminCommunique(params.id);
+  }
+
   // On crée un communiqué.
   @RequirePermissions('communique:manage')
   @ApiBearerAuth()
@@ -161,6 +185,26 @@ export class InstitutionController {
     download(response, asset);
     // On envoie le fichier en flux.
     return new StreamableFile(stream, { type: asset.mimeType, length: asset.sizeBytes });
+  }
+
+  // Liste du back-office, brouillons compris.
+  @RequirePermissions('document:manage')
+  @ApiBearerAuth()
+  @Get('admin/documents')
+  @ApiOperation({ summary: 'Lister les documents de la Direction, brouillons compris' })
+  adminDocuments(@Query({ schema: adminDocumentQuerySchema }) query: AdminDocumentQuery) {
+    // Le service s’en occupe.
+    return this.institution.adminDocuments(query);
+  }
+
+  // Fiche du back-office.
+  @RequirePermissions('document:manage')
+  @ApiBearerAuth()
+  @Get('admin/documents/:id')
+  @ApiOperation({ summary: 'Lire un document de la Direction, quel que soit son statut' })
+  adminDocument(@Param({ schema: idParamSchema }) params: IdParam) {
+    // Le service s’en occupe.
+    return this.institution.adminDocument(params.id);
   }
 
   // On crée un document.

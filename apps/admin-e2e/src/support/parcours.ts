@@ -65,3 +65,34 @@ export async function logout(page: Page) {
   await page.getByRole('button', { name: 'Se déconnecter' }).click();
   await expect(page).toHaveURL(/\/connexion$/);
 }
+
+// PDF minimal, reconnu comme tel par l'API (qui lit le début du fichier).
+export const PDF = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n');
+
+// Requête forgée depuis la page elle-même, avec le vrai jeton anti-CSRF de la session : elle
+// passe donc toutes les protections du BFF, et c'est l'API qui doit refuser ce qui est interdit.
+// Playwright lit le cookie HttpOnly du jeton ; un vrai script de la page, lui, ne le pourrait pas.
+export async function forge(
+  page: Page,
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: unknown,
+): Promise<{ status: number; code: string | undefined }> {
+  // Jeton anti-CSRF de la session.
+  const cookies = await page.context().cookies();
+  const csrf = cookies.find((cookie) => cookie.name === '__Host-ortm-csrf')?.value ?? '';
+  // Envoi par fetch dans la page : même origine, mêmes cookies.
+  return page.evaluate(
+    async ({ method, path, body, csrf }) => {
+      const response = await fetch(path, {
+        method,
+        headers: { 'content-type': 'application/json', 'x-csrf-token': csrf },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      // Code d'erreur éventuel de l'API.
+      const data = (await response.json().catch(() => null)) as { code?: string } | null;
+      return { status: response.status, code: data?.code };
+    },
+    { method, path, body, csrf },
+  );
+}
