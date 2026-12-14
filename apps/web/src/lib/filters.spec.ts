@@ -5,11 +5,18 @@ import {
   articlesHref,
   communiquesHref,
   hasArticleFilters,
+  hasNewscastFilters,
   isCleanSearch,
+  isDay,
   isSlug,
+  newscastsHref,
+  pagedHref,
   pageNumber,
   parseArticleFilters,
   parseCommuniqueFilters,
+  parseNewscastFilters,
+  parseProgramFilters,
+  programsHref,
 } from './filters';
 
 // Filtres des articles.
@@ -158,5 +165,54 @@ describe('communiqués', () => {
     expect(communiquesHref({ mois: 3, annee: 2026, page: 2 })).toBe(
       '/communiques?mois=3&annee=2026&page=2',
     );
+  });
+});
+
+// Filtres des journaux télévisés.
+describe('journaux', () => {
+  // Jours qui existent vraiment.
+  it('n’accepte que des jours réels', () => {
+    expect(isDay('2026-12-10')).toBe(true);
+    expect(isDay('2028-02-29')).toBe(true);
+    expect(isDay('2026-02-31')).toBe(false);
+    expect(isDay('10/12/2026')).toBe(false);
+  });
+
+  // Chaîne, créneau et date nettoyés.
+  it('lit la chaîne, le créneau et la date', () => {
+    expect(
+      parseNewscastFilters({ chaine: 'ortm1', creneau: 'jt-20h', date: '2026-12-10' }),
+    ).toEqual({ chaine: 'ortm1', creneau: 'jt-20h', date: '2026-12-10', page: 1 });
+    // Valeurs refusées par l'API : ignorées plutôt qu'une page d'erreur.
+    expect(parseNewscastFilters({ chaine: 'ORTM 1!', date: '2026-13-01', page: '0' })).toEqual({
+      chaine: undefined,
+      creneau: undefined,
+      date: undefined,
+      page: 1,
+    });
+    expect(hasNewscastFilters({ page: 2 })).toBe(false);
+    expect(hasNewscastFilters({ date: '2026-12-10', page: 1 })).toBe(true);
+  });
+
+  // Une seule adresse par recherche.
+  it('construit l’adresse de la page des journaux', () => {
+    expect(newscastsHref({})).toBe('/journaux');
+    expect(newscastsHref({ date: '2026-12-10', creneau: 'jt-13h', page: 2 })).toBe(
+      '/journaux?creneau=jt-13h&date=2026-12-10&page=2',
+    );
+  });
+});
+
+// Onglets des émissions et pagination simple.
+describe('émissions', () => {
+  it('lit l’onglet et construit son adresse', () => {
+    expect(parseProgramFilters({ chaine: 'radiomali', page: '3' })).toEqual({
+      chaine: 'radiomali',
+      page: 3,
+    });
+    expect(programsHref({})).toBe('/emissions');
+    expect(programsHref({ chaine: 'ortm2', page: 1 })).toBe('/emissions?chaine=ortm2');
+    expect(pagedHref('/directs', 1)).toBe('/directs');
+    expect(pagedHref('/directs', 4)).toBe('/directs?page=4');
   });
 });

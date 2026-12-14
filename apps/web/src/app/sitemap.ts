@@ -1,4 +1,5 @@
-// Plan du site (/sitemap.xml) : toutes les pages publiques et tous les articles publiés.
+// Plan du site (/sitemap.xml) : toutes les pages publiques, les articles publiés, les émissions,
+// les radios et les replays.
 // Il est mis en cache comme les pages, avec les mêmes étiquettes : une publication le met à jour.
 
 // Type du plan attendu par Next.js.
@@ -15,8 +16,8 @@ export const revalidate = 300;
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Adresse du site, sans barre finale.
   const base = siteUrl();
-  // Articles, rubriques et régions publiés.
-  const { articles, categories, regions } = await getSitemapData();
+  // Articles, rubriques, régions, émissions, radios et replays publiés.
+  const { articles, categories, regions, programs, radios, replays } = await getSitemapData();
   return [
     // Pages fixes. L'accueil change plusieurs fois par jour.
     { url: `${base}/`, changeFrequency: 'hourly', priority: 1 },
@@ -24,6 +25,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/categories`, changeFrequency: 'weekly', priority: 0.5 },
     { url: `${base}/regions`, changeFrequency: 'weekly', priority: 0.5 },
     { url: `${base}/communiques`, changeFrequency: 'weekly', priority: 0.6 },
+    // Pages de l'audiovisuel.
+    { url: `${base}/journaux`, changeFrequency: 'daily', priority: 0.8 },
+    { url: `${base}/emissions`, changeFrequency: 'weekly', priority: 0.6 },
+    { url: `${base}/directs`, changeFrequency: 'hourly', priority: 0.7 },
+    { url: `${base}/radios`, changeFrequency: 'monthly', priority: 0.6 },
+    { url: `${base}/sport`, changeFrequency: 'daily', priority: 0.6 },
     // Rubriques et régions.
     ...categories.map((category) => ({
       url: `${base}/categories/${category.slug}`,
@@ -34,6 +41,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: `${base}/regions/${region.slug}`,
       changeFrequency: 'daily' as const,
       priority: 0.6,
+    })),
+    // Radios, émissions et replays.
+    ...radios.map((radio) => ({
+      url: `${base}/radios/${radio.slug}`,
+      changeFrequency: 'monthly' as const,
+      priority: 0.6,
+    })),
+    ...programs.map((program) => ({
+      url: `${base}/emissions/${program.slug}`,
+      changeFrequency: 'weekly' as const,
+      priority: 0.5,
+    })),
+    ...replays.map((replay) => ({
+      url: `${base}/directs/${replay.slug}`,
+      lastModified: replay.endedAt ?? undefined,
+      changeFrequency: 'monthly' as const,
+      priority: 0.5,
     })),
     // Articles, avec leur date de dernière modification.
     ...articles.map((article) => ({

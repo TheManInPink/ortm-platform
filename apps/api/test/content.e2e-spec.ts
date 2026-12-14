@@ -124,6 +124,13 @@ describe('directs et replay obligatoire', () => {
     for (const action of ['start', 'test', 'cancel', 'end'])
       await h.as(operator).post(`/api/v1/admin/lives/${foreign.id}/${action}`).expect(403);
     await h.as(operator).get(`/api/v1/admin/lives/${foreign.id}/ingest`).expect(403);
+    // La fiche de régie suit la même règle : la sienne oui, celle d'un autre non.
+    const sheet = await h.as(operator).get(`/api/v1/admin/lives/${own.id}`).expect(200);
+    expect(sheet.body).toMatchObject({ id: own.id, status: 'EN_DIRECT' });
+    expect(sheet.headers['cache-control']).toBe('no-store');
+    await h.as(operator).get(`/api/v1/admin/lives/${foreign.id}`).expect(403);
+    // Avec le droit de gestion, on lit aussi les directs des autres.
+    await h.as(admin).get(`/api/v1/admin/lives/${own.id}`).expect(200);
     // Sa liste ne montre que les siens.
     expect((await h.as(operator).get('/api/v1/admin/lives')).body.total).toBe(1);
     // Journaliste non habilité.

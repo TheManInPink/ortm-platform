@@ -93,7 +93,7 @@ export default defineConfig({
     },
     {
       name: 'parcours',
-      testMatch: /parcours\.spec\.ts$/,
+      testMatch: /(parcours|regie)\.spec\.ts$/,
       use: { ...devices['Desktop Chrome'], baseURL: parcoursURL },
     },
   ],

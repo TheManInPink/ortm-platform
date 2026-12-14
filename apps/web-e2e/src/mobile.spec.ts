@@ -5,7 +5,7 @@
 // Outils de test de Playwright.
 import { expect, test } from '@playwright/test';
 // Commandes de la fausse API.
-import { resetSite } from './support/fake-api';
+import { resetSite, stubYouTube } from './support/fake-api';
 
 // Pages vérifiées.
 const PAGES = [
@@ -15,12 +15,19 @@ const PAGES = [
   '/categories',
   '/regions',
   '/communiques',
+  '/journaux',
+  '/emissions',
+  '/radios/radiomali',
+  '/directs',
+  '/directs/session-assemblee',
 ];
 
 // Chaque test repart des données de départ, avec un cache du site vidé : les pages
 // contrôlées ont leurs vraies données.
-test.beforeEach(async ({ request }) => {
+test.beforeEach(async ({ page, request }) => {
   await resetSite(request);
+  // Lecteur YouTube local.
+  await stubYouTube(page);
 });
 
 // Un test par page.

@@ -122,6 +122,19 @@ export class AdminLivesController {
     return this.lives.create(actor, body);
   }
 
+  // Un direct.
+  @RequirePermissions('live:create')
+  @Get(':id')
+  @Header('cache-control', 'no-store')
+  @ApiOperation({ summary: 'Lire un de ses directs (tous avec live:manage)' })
+  get(
+    @CurrentActor() actor: AuthenticatedActor,
+    @Param({ schema: idParamSchema }) params: IdParam,
+  ) {
+    // Le service vérifie que ce direct peut être consulté.
+    return this.lives.getAdmin(actor, params.id);
+  }
+
   // Paramètres d'envoi.
   @RequirePermissions('live:operate')
   @Get(':id/ingest')

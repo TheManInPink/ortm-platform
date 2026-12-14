@@ -3,24 +3,26 @@
 
 // Lien interne de Next.js.
 import Link from 'next/link';
+// Vérification des permissions.
+import { can } from '@ortm/domain';
 // Bouton de déconnexion.
 import { LogoutButton } from '../../components/logout-button';
-// Libellé du rôle.
-import { roleLabel } from '../../lib/labels';
+// Libellé du rôle et acteur.
+import { roleLabel, toActor } from '../../lib/labels';
 // Profil (renvoie vers la connexion sans session).
 import { getMe } from '../../lib/server/api';
-
-// Liens de la barre de navigation.
-const LINKS = [
-  { href: '/', label: 'Tableau de bord' },
-  { href: '/articles', label: 'Articles' },
-  { href: '/compte', label: 'Mon compte' },
-];
 
 // Mise en page.
 export default async function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   // Personne connectée.
   const me = await getMe();
+  // Liens de la barre de navigation : la régie seulement pour qui peut planifier un direct.
+  const links = [
+    { href: '/', label: 'Tableau de bord' },
+    { href: '/articles', label: 'Articles' },
+    ...(can(toActor(me), 'live:create') ? [{ href: '/directs', label: 'Directs' }] : []),
+    { href: '/compte', label: 'Mon compte' },
+  ];
   return (
     <>
       <div className="border-b border-encre-douce/20 bg-papier">
@@ -28,7 +30,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
           {/* Navigation principale. */}
           <nav aria-label="Navigation principale">
             <ul className="flex flex-wrap gap-4">
-              {LINKS.map((link) => (
+              {links.map((link) => (
                 <li key={link.href}>
                   <Link href={link.href} className="font-semibold text-vert-700 hover:underline">
                     {link.label}

@@ -47,6 +47,7 @@ export default async function DashboardPage() {
       href: '/articles?statut=APPROUVE',
       label: 'Articles à publier',
     },
+    can(actor, 'live:create') && { href: '/directs', label: 'Régie des directs' },
   ].filter((item) => item !== false);
 
   return (

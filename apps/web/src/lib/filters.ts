@@ -140,6 +140,82 @@ export function communiquesHref(filters: Partial<CommuniqueFilters>): string {
   return search ? `/communiques?${search}` : '/communiques';
 }
 
+// Filtres des journaux télévisés : chaîne, créneau et jour de diffusion.
+export interface NewscastFilters {
+  // Identifiant d'URL de la chaîne (« chaine »).
+  chaine?: string;
+  // Identifiant d'URL du créneau, par exemple jt-20h (« creneau »).
+  creneau?: string;
+  // Jour de diffusion au format AAAA-MM-JJ (« date »), celui du champ date du navigateur.
+  date?: string;
+  // Numéro de page (« page »).
+  page: number;
+}
+
+// Jour de calendrier qui existe vraiment (le 31 février est refusé).
+export function isDay(value: string): boolean {
+  // Forme AAAA-MM-JJ.
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  // Date réelle : JavaScript décale un jour impossible, on vérifie qu'il n'a rien changé.
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+}
+
+// Lit les filtres de journaux dans l'adresse.
+export function parseNewscastFilters(params: SearchParams): NewscastFilters {
+  // Jour : seulement s'il existe.
+  const day = first(params['date'])?.trim();
+  return {
+    chaine: slug(params['chaine']),
+    creneau: slug(params['creneau']),
+    date: day && isDay(day) ? day : undefined,
+    page: pageNumber(params['page']),
+  };
+}
+
+// Un filtre de journaux est-il actif ?
+export function hasNewscastFilters(filters: NewscastFilters): boolean {
+  return Boolean(filters.chaine || filters.creneau || filters.date);
+}
+
+// Adresse de la page des journaux pour des filtres donnés.
+export function newscastsHref(filters: Partial<NewscastFilters>): string {
+  const params = new URLSearchParams();
+  if (filters.chaine) params.set('chaine', filters.chaine);
+  if (filters.creneau) params.set('creneau', filters.creneau);
+  if (filters.date) params.set('date', filters.date);
+  if (filters.page && filters.page > 1) params.set('page', String(filters.page));
+  const search = params.toString();
+  return search ? `/journaux?${search}` : '/journaux';
+}
+
+// Filtres des émissions : la chaîne de l'onglet choisi.
+export interface ProgramFilters {
+  // Identifiant d'URL de la chaîne (« chaine »), absent pour l'onglet « Tout ».
+  chaine?: string;
+  // Numéro de page (« page »).
+  page: number;
+}
+
+// Lit les filtres d'émissions dans l'adresse.
+export function parseProgramFilters(params: SearchParams): ProgramFilters {
+  return { chaine: slug(params['chaine']), page: pageNumber(params['page']) };
+}
+
+// Adresse de la page des émissions pour un onglet et une page.
+export function programsHref(filters: Partial<ProgramFilters>): string {
+  const params = new URLSearchParams();
+  if (filters.chaine) params.set('chaine', filters.chaine);
+  if (filters.page && filters.page > 1) params.set('page', String(filters.page));
+  const search = params.toString();
+  return search ? `/emissions?${search}` : '/emissions';
+}
+
+// Adresse d'une page de liste qui n'a que la pagination (replays de la page des directs).
+export function pagedHref(path: string, page: number): string {
+  return page > 1 ? `${path}?page=${page}` : path;
+}
+
 // L'adresse demandée est-elle déjà sous sa forme propre ? Faux si elle contient des champs vides
 // (« ?q=&region= », envoyés par le formulaire), des valeurs refusées ou des paramètres inconnus.
 // La page redirige alors vers la forme propre : une recherche n'a qu'une seule adresse.

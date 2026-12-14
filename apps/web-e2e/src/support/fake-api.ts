@@ -1,7 +1,7 @@
 // Commandes envoyées à la fausse API (tools/fake-api.mjs) et au site pendant les tests.
 
-// Client HTTP fourni par Playwright.
-import type { APIRequestContext } from '@playwright/test';
+// Client HTTP et page fournis par Playwright.
+import type { APIRequestContext, Page } from '@playwright/test';
 
 // Variable d'environnement fixée dans playwright.config.mts.
 function env(name: 'FAKE_API_URL' | 'REVALIDATE_SECRET'): string {
@@ -33,6 +33,8 @@ interface FakeApiState {
   lastSubscription: { email: string; consent: boolean; forwardedIp: boolean } | null;
   // Dernières requêtes GraphQL : opération, mot cherché, et ce qu'elles disent de l'appelant.
   graphqlCalls: GraphqlCall[];
+  // Demandes reçues pour le flux HLS en panne de la Chaîne 2.
+  hlsRequests: number;
 }
 
 // Une requête GraphQL vue par la fausse API.
@@ -86,7 +88,15 @@ export async function resetSite(request: APIRequestContext): Promise<void> {
 export function revalidate(
   request: APIRequestContext,
   secret = env('REVALIDATE_SECRET'),
-  contents = ['articles', 'accueil', 'communiques', 'reglages', 'referentiels'],
+  contents = [
+    'articles',
+    'accueil',
+    'communiques',
+    'reglages',
+    'referentiels',
+    'audiovisuel',
+    'directs',
+  ],
 ) {
   return request.post('/api/revalidate', {
     headers: { authorization: `Bearer ${secret}` },
@@ -96,3 +106,26 @@ export function revalidate(
 
 // Jeton accepté par la fausse API pour la confirmation et la désinscription.
 export const VALID_TOKEN = 'jeton-de-test-valide-0123456789';
+
+// Change le statut d'un direct dans la fausse API, comme le ferait la régie (début, fin...).
+export async function setLiveStatus(
+  request: APIRequestContext,
+  slug: string,
+  status: string,
+): Promise<void> {
+  await ensureOk(
+    await request.post(`${env('FAKE_API_URL')}/__test/direct`, { data: { slug, status } }),
+    'Statut du direct',
+  );
+}
+
+// Remplace le lecteur YouTube par une petite page locale : les tests ne dépendent pas d'Internet,
+// et la page de remplacement est elle-même accessible (axe contrôle aussi les cadres).
+export async function stubYouTube(page: Page): Promise<void> {
+  await page.route('https://www.youtube-nocookie.com/**', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><html lang="fr"><head><title>Lecteur simulé</title></head><body><main><p>Lecteur YouTube simulé</p></main></body></html>',
+    }),
+  );
+}

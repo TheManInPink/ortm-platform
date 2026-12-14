@@ -9,7 +9,7 @@ import type { ReactElement } from 'react';
 // Fournisseur du jeton anti-CSRF.
 import { CsrfProvider } from '../src/lib/client/csrf';
 // Formes des données.
-import type { AdminArticle, Me } from '../src/lib/types';
+import type { AdminArticle, AdminLive, Me } from '../src/lib/types';
 
 // Jeton anti-CSRF des tests (43 caractères base64url).
 export const CSRF = 'jeton-csrf-de-test-0123456789abcdefghijklmn';
@@ -65,6 +65,30 @@ export function problem(status: number, code: string, detail: string, errors: un
 export const ARTICLE_ID = '0193f5a4-0000-7000-8000-000000000001';
 export const CATEGORY_ID = '0193f5a4-0000-7000-8000-0000000000c1';
 export const REGION_ID = '0193f5a4-0000-7000-8000-0000000000e1';
+
+// Direct de test.
+export const LIVE_ID = '0193f5a4-0000-7000-8000-0000000000d1';
+
+// Direct de test, planifié.
+export function liveOf(overrides: Partial<AdminLive> = {}): AdminLive {
+  return {
+    id: LIVE_ID,
+    slug: 'session-assemblee-ab12cd',
+    title: 'Session de l’Assemblée nationale',
+    description: 'Débats en direct.',
+    status: 'PLANIFIE',
+    isLive: false,
+    channel: { name: 'ORTM 1', slug: 'ortm1' },
+    scheduledStartAt: '2026-12-20T10:00:00.000Z',
+    startedAt: null,
+    endedAt: null,
+    checkedAt: null,
+    lastError: null,
+    replayReadyAt: null,
+    createdById: 'id-editeur',
+    ...overrides,
+  };
+}
 
 // Article de test, en brouillon.
 export function articleOf(overrides: Partial<AdminArticle> = {}): AdminArticle {

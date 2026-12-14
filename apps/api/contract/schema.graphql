@@ -85,12 +85,15 @@ type Category {
 }
 
 type Channel {
+  description: String
   id: ID!
   logo: Image
   name: String!
   slug: String!
+  streamKind: String
   streamUrl: String
   type: String!
+  websiteUrl: String
 }
 
 type Communique {
@@ -242,6 +245,7 @@ type Live {
   slug: String!
   startedAt: DateTime
   status: LiveStatus!
+  thumbnail: Image
   title: String!
 }
 
@@ -421,6 +425,7 @@ type Query {
   ): ProgramPage!
   regions: [Region!]!
   replays(
+    channel: String
     page: Int
     pageSize: Int
 

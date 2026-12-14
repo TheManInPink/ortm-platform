@@ -92,6 +92,8 @@ Dans apps/web, construis le portail public en lecture seule (sans compte).
 
 ## Étape 5. Audiovisuel : journaux, émissions, radios et directs
 
+**Faite dans la PR #19.** Le site a les journaux télévisés filtrés par chaîne, créneau et date, les émissions avec un onglet par chaîne, les pages des radios, la rubrique Sport et la page d'un direct qui devient celle de son replay. Les trois lecteurs (YouTube sans cookie, HLS avec hls.js chargé à la demande, audio du navigateur) ne démarrent jamais seuls, affichent « Flux indisponible » avec « Réessayer » et un lien vers les replays, et sont nettoyés au changement de page. Le back-office a sa régie des directs, relue toutes les 10 secondes, avec la clé affichée à la demande et l'alerte des 12 heures. Le prompt reste ici pour garder la trace de ce qui a été demandé.
+
 ```text
 Dans apps/web et apps/admin, ajoute l'audiovisuel.
 1. Site : journaux télévisés filtrés par chaîne, créneau et date ; émissions (Tout, ORTM 1,

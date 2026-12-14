@@ -203,6 +203,8 @@ export class CatalogService {
       entityId: id,
       details: { champs: Object.keys(input) },
     });
+    // Les onglets des émissions et les pages des radios (flux, logo) changent.
+    this.revalidation.notify(['audiovisuel']);
     // On retourne ce qu’on a obtenu.
     return channel;
   }

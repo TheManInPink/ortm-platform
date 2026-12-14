@@ -1,5 +1,5 @@
 // Données du parcours Playwright du back-office (apps/admin-e2e) : on vide les contenus, puis on
-// crée trois comptes, un par rôle du circuit éditorial.
+// crée trois comptes, un par rôle du circuit éditorial, et un compte de la régie des directs.
 // Ce script EFFACE des données : il refuse toute base dont le nom ne finit pas par « _test ».
 // Lancement (fait par tools/e2e-api.mjs, après prisma/seed.ts qui crée les rôles) :
 //   PRISMA_DATABASE_URL=... E2E_PASSWORD=... pnpm exec tsx prisma/seed-e2e.ts
@@ -18,13 +18,23 @@ if (!url || !password) throw new Error('PRISMA_DATABASE_URL et E2E_PASSWORD sont
 if (!new URL(url).pathname.endsWith('_test'))
   throw new Error('Ce script vide la base : son nom doit finir par « _test »');
 
-// Comptes du parcours [nom d'utilisateur, rôle, nom affiché, mot de passe provisoire].
+// Comptes du parcours [nom d'utilisateur, rôle, nom affiché, mot de passe provisoire, droits
+// accordés en plus du rôle].
 // La journaliste a un mot de passe provisoire : le parcours passe par l'écran obligatoire.
 // L'administratrice n'a pas encore la double authentification : l'API l'exigera.
-const ACCOUNTS: [username: string, role: string, displayName: string, provisional: boolean][] = [
-  ['e2e.journaliste', 'JOURNALISTE', 'Awa Traoré', true],
-  ['e2e.editeur', 'EDITEUR', 'Moussa Keïta', false],
-  ['e2e.admin', 'ADMIN', 'Fatoumata Diarra', false],
+// Le technicien de la régie est un « Autre personnel » (aucun droit par défaut) à qui l'on a
+// accordé un par un les droits de planifier et d'opérer les directs.
+const ACCOUNTS: [
+  username: string,
+  role: string,
+  displayName: string,
+  provisional: boolean,
+  grants: string[],
+][] = [
+  ['e2e.journaliste', 'JOURNALISTE', 'Awa Traoré', true, []],
+  ['e2e.editeur', 'EDITEUR', 'Moussa Keïta', false, []],
+  ['e2e.admin', 'ADMIN', 'Fatoumata Diarra', false, []],
+  ['e2e.regie', 'PERSONNEL', 'Bakary Coulibaly', false, ['live:create', 'live:operate']],
 ];
 
 // Client.
@@ -42,7 +52,7 @@ try {
   // Empreinte commune.
   const passwordHash = await hash(password);
   // Chaque compte.
-  for (const [username, role, displayName, provisional] of ACCOUNTS)
+  for (const [username, role, displayName, provisional, grants] of ACCOUNTS)
     await prisma.user.create({
       data: {
         username,
@@ -52,6 +62,8 @@ try {
         status: 'ACTIF',
         mustChangePassword: provisional,
         role: { connect: { code: role } },
+        // Droits individuels (table user_permissions).
+        grants: { create: grants.map((permissionCode) => ({ permissionCode })) },
       },
     });
   // Confirmation sans mot de passe.

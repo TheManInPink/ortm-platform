@@ -175,6 +175,7 @@ Pour les fronts, on a pris Next.js 16.5, React 19.3, Tailwind CSS 4.3 et Playwri
 générateur de Next.js ajoutait aussi des règles ESLint qui n'annoncent pas encore la prise en
 charge d'ESLint 10, la version du dépôt. On les a remplacées par des greffons équivalents qui
 l'acceptent, dont une reprise des règles d'accessibilité maintenue par la communauté ESLint.
+Pour l'audiovisuel, on a ajouté hls.js 1.7.5, la dernière version stable du lecteur de flux HLS.
 
 % ---------------------------------------------------------------------------------------
 \subsection{Le socle des deux fronts}
@@ -301,6 +302,49 @@ Le site vise le niveau AA des WCAG 2.2. Chaque type de page est contrôlé par a
 pendant les tests Playwright, sur un ordinateur et sur un téléphone de 320 pixels de large, et le
 moindre défaut fait échouer la CI.
 
+\subsection{L'audiovisuel}
+L'étape 5 ajoute au site les journaux télévisés (filtrés par chaîne, créneau et date), les
+émissions de chaque chaîne, les radios en direct, la rubrique Sport et les directs. Un direct et
+son replay ont la même adresse : la page montre d'abord l'annonce, puis le lecteur, puis le
+replay. Un lien partagé pendant le direct reste donc bon après. Les pages des directs se
+relisent toutes seules toutes les 30 secondes tant que le statut peut changer, et seulement
+quand l'onglet est visible.
+
+On a trois lecteurs : YouTube par le domaine \texttt{youtube-nocookie.com}, qui ne dépose pas de
+cookie de suivi avant la lecture, les flux HLS avec hls.js~\cite{hlsjs}, et la balise audio du
+navigateur pour les radios et les épisodes. hls.js pèse 180~Ko compressés : il n'est téléchargé
+que par une page qui a un flux HLS, et seulement si le navigateur ne sait pas lire ce format tout
+seul. Aucun lecteur ne démarre sans un clic, et l'en-tête \texttt{Permissions-Policy} du site
+interdit la lecture automatique, même dans un lecteur intégré. Dans une liste, le lecteur n'est
+ajouté à la page qu'au clic sur l'image du journal. Quand un flux ne répond pas, la page affiche
+« Flux indisponible », avec un bouton pour réessayer et un lien vers les replays. Quand on change
+de page, le lecteur est arrêté et sa connexion fermée : sinon une radio quittée continuerait à
+télécharger son flux.
+
+Le back-office a sa régie des directs (figure~\ref{fig:regie}). On y planifie un direct, on
+affiche sa clé de diffusion à la demande, avec un bouton pour la copier, puis on le teste, on le
+démarre, on le termine ou on l'annule. Les boutons proposés suivent la machine à états partagée
+avec l'API. La fiche relit l'état toutes les 10 secondes : un direct lancé ou coupé depuis
+YouTube Studio, ou par un collègue, apparaît sans recharger. YouTube ne garde l'archive d'un
+direct que s'il dure moins de 12 heures. Dès 11 h 30, une alerte demande donc de terminer le
+direct et d'en ouvrir un autre, pour ne pas perdre le replay obligatoire.
+
+\begin{figure}[H]
+\centering
+% Commandes de la régie selon le statut du direct.
+\begin{tabular}{|l|l|}
+  \hline
+  \textbf{Statut} & \textbf{Commandes proposées} \\ \hline
+  Planifié & afficher la clé, tester, démarrer, annuler \\ \hline
+  En test privé & afficher la clé, démarrer, annuler \\ \hline
+  En direct & afficher la clé, terminer (alerte à 11 h 30) \\ \hline
+  Terminé & aucune : le replay se prépare chez YouTube \\ \hline
+  Replay disponible ou annulé & aucune, l'état ne change plus \\ \hline
+\end{tabular}
+\caption{Commandes de la régie des directs}
+\label{fig:regie}
+\end{figure}
+
 % ---------------------------------------------------------------------------------------
 \section{Sécurité}
 On s'est appuyé sur le classement de l'OWASP~\cite{owasp}, en particulier sur le contrôle d'accès,
@@ -348,14 +392,19 @@ vraie faille : un clic trop rapide, avant que React soit prêt, laissait le navi
 formulaire de mot de passe tout seul, avec les mots de passe dans l'adresse. Les boutons restent
 maintenant désactivés jusque-là.
 
+Pour l'audiovisuel, les tests vérifient que les lecteurs ne démarrent jamais seuls, qu'un flux en
+panne affiche « Flux indisponible », que hls.js n'est téléchargé que par la page qui en a besoin,
+et que le lecteur est arrêté quand on change de page. La régie est suivie sur la vraie API avec
+un fournisseur YouTube simulé, du direct planifié jusqu'à sa fin.
+
 \begin{center}
 \begin{tabular}{|l|r|l|}
   \hline
   \textbf{Type de test} & \textbf{Nombre} & \textbf{Résultat} \\ \hline
   Tests unitaires du back-end (domaine, API, client) & 68 & Réussis \\ \hline
-  Tests unitaires des fronts (composants, site, back-office) & 188 & Réussis \\ \hline
-  Tests de bout en bout de l'API & 87 & Réussis \\ \hline
-  Tests Playwright des fronts (dont axe à 320 pixels) & 76 & Réussis \\ \hline
+  Tests unitaires des fronts (composants, site, back-office) & 241 & Réussis \\ \hline
+  Tests de bout en bout de l'API & 89 & Réussis \\ \hline
+  Tests Playwright des fronts (dont axe à 320 pixels) & 113 & Réussis \\ \hline
   Requêtes Postman & 38 & Réussies \\ \hline
 \end{tabular}
 \end{center}
@@ -385,15 +434,17 @@ pull request. En ligne, les deux fronts seront déployés sur Vercel.
 L'adaptateur YouTube a été testé avec des réponses simulées. Un essai réel est prévu avec un compte
 personnel, puis avec celui de l'ORTM. La mise en ligne sur Render reste à faire.
 
-Le back-office a son parcours de rédaction, et le site public a son accueil, ses articles et
-ses communiqués. La suite du projet ajoute l'audiovisuel (journaux, émissions, radios, pages des
-directs), puis les autres écrans du back-office (régie des directs, réglages, comptes). Les deux applications restent séparées, pour que le
-code de l'administration ne soit jamais envoyé aux visiteurs.
+Le back-office a son parcours de rédaction et sa régie des directs, et le site public a son
+accueil, ses articles, ses communiqués et son audiovisuel. La suite du projet ajoute les pages
+de l'institution et les autres écrans du back-office (réglages, comptes, journaux et émissions).
+Les deux applications restent séparées, pour que le code de l'administration ne soit jamais
+envoyé aux visiteurs.
 
 % ---------------------------------------------------------------------------------------
 \section{Conclusion}
-Le parcours principal, de la rédaction à la lecture publique, fonctionne et il est testé. Les autres
-modules (journaux, émissions, directs, communiqués, documents) reposent sur les mêmes bases. On peut
+Le parcours principal, de la rédaction à la lecture publique, fonctionne et il est testé, comme
+celui d'un direct, de sa planification à son replay. Les autres modules (communiqués, documents,
+réglages) reposent sur les mêmes bases. On peut
 donc construire les interfaces sans avoir à reprendre les fondations. Leur socle est déjà en
 place : deux applications testées, aux couleurs de l'ORTM et lisibles par tous.
 
