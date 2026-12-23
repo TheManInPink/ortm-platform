@@ -1,7 +1,5 @@
 // Communiqués du Conseil des ministres et documents de la Direction.
 
-// Flux.
-import type { Readable } from 'node:stream';
 // Outil NestJS.
 import { Injectable } from '@nestjs/common';
 // Types et outils du domaine.
@@ -100,6 +98,8 @@ export class InstitutionService {
       ...this.toCommunique(row),
       documentId: row.documentId,
       fileName: row.document && !row.document.deletedAt ? row.document.originalName : null,
+      // Analyse antivirus de la pièce : le formulaire prévient tant qu'elle n'est pas finie.
+      fileScanStatus: row.document && !row.document.deletedAt ? row.document.scanStatus : null,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };
@@ -235,20 +235,22 @@ export class InstitutionService {
     return this.toCommunique(await this.publishedCommunique(slug));
   }
 
-  // Téléchargement de la pièce jointe.
-  async communiqueFile(slug: string): Promise<{ asset: MediaAsset; stream: Readable }> {
+  // Pièce jointe d'un communiqué publié (le contrôleur l'envoie ou redirige vers le stockage).
+  async communiqueFile(slug: string): Promise<MediaAsset> {
     // Communiqué publié.
     const { document } = await this.publishedCommunique(slug);
     // Aucune pièce.
     if (!document) throw notFound('Aucune pièce jointe');
-    // On envoie le fichier en flux.
-    return { asset: document, stream: await this.media.open(document) };
+    // Fichier à télécharger.
+    return document;
   }
 
   // Crée ou remplace un communiqué.
   async saveCommunique(id: string | null, input: CommuniqueInput) {
     // Pièce valide.
     await this.assertDocument(input.documentId);
+    // Publication : la pièce doit avoir passé l'antivirus.
+    if (input.status === 'PUBLIE') await this.media.assertPublishable(input.documentId);
     // Communiqué existant, pour une modification.
     if (id && (await this.prisma.client.communique.count({ where: { id } })) === 0)
       throw notFound('Communiqué introuvable');
@@ -322,6 +324,8 @@ export class InstitutionService {
       mediaId: row.mediaId,
       regionId: row.regionId,
       fileName: row.media && !row.media.deletedAt ? row.media.originalName : null,
+      // Analyse antivirus du fichier : le formulaire prévient tant qu'elle n'est pas finie.
+      fileScanStatus: row.media && !row.media.deletedAt ? row.media.scanStatus : null,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };
@@ -402,8 +406,8 @@ export class InstitutionService {
     return this.toAdminDocument(row);
   }
 
-  // Téléchargement contrôlé : seul un document publié est servi.
-  async documentFile(id: string): Promise<{ asset: MediaAsset; stream: Readable }> {
+  // Téléchargement contrôlé : seul le fichier d'un document publié est servi.
+  async documentFile(id: string): Promise<MediaAsset> {
     // On cherche en base.
     const row = await this.prisma.client.institutionalDocument.findFirst({
       where: { id, status: 'PUBLIE' },
@@ -411,14 +415,16 @@ export class InstitutionService {
     });
     // Absent, non publié ou sans fichier : même réponse.
     if (!row?.media) throw notFound('Document introuvable');
-    // On envoie le fichier en flux.
-    return { asset: row.media, stream: await this.media.open(row.media) };
+    // Fichier à télécharger.
+    return row.media;
   }
 
   // Crée ou remplace un document.
   async saveDocument(id: string | null, input: DocumentInput) {
     // Fichier valide.
     await this.assertDocument(input.mediaId);
+    // Publication : le fichier doit avoir passé l'antivirus.
+    if (input.status === 'PUBLIE') await this.media.assertPublishable(input.mediaId);
     // Document existant.
     const existing = id
       ? await this.prisma.client.institutionalDocument.findUnique({ where: { id } })

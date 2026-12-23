@@ -1,6 +1,6 @@
 # Back-office (`apps/admin`)
 
-L'espace de travail de la rédaction et de la régie, en Next.js 16 avec l'App Router. C'est une application séparée du site public (voir l'[ADR 0010](../../docs/adr/0010-trois-applications.md)) : son code n'est jamais envoyé aux visiteurs du site. Depuis l'étape 3 de la [feuille de route](../../docs/FEUILLE-DE-ROUTE.md), on peut s'y connecter et suivre tout le circuit d'un article : la journaliste l'écrit, l'éditeur le relit, l'administrateur le publie. Depuis l'étape 5, la régie des directs permet de planifier un direct, d'obtenir sa clé de diffusion, de le tester, de le démarrer, de le terminer ou de l'annuler. Depuis l'étape 6, on y gère aussi les communiqués du Conseil des ministres, les documents de la Direction, les réglages du site, les comptes et leurs permissions, les redirections des anciennes adresses, et on y lit le journal d'audit et la liste des abonnés.
+L'espace de travail de la rédaction et de la régie, en Next.js 16 avec l'App Router. C'est une application séparée du site public (voir l'[ADR 0010](../../docs/adr/0010-trois-applications.md)) : son code n'est jamais envoyé aux visiteurs du site. Depuis l'étape 3 de la [feuille de route](../../docs/FEUILLE-DE-ROUTE.md), on peut s'y connecter et suivre tout le circuit d'un article : la journaliste l'écrit, l'éditeur le relit, l'administrateur le publie. Depuis l'étape 5, la régie des directs permet de planifier un direct, d'obtenir sa clé de diffusion, de le tester, de le démarrer, de le terminer ou de l'annuler. Depuis l'étape 6, on y gère aussi les communiqués du Conseil des ministres, les documents de la Direction, les réglages du site, les comptes et leurs permissions, les redirections des anciennes adresses, et on y lit le journal d'audit et la liste des abonnés. Depuis l'étape 7, on y envoie la lettre d'information et on suit la file de tâches qui fait le travail long (analyse antivirus, envoi des courriels).
 
 ```bash
 pnpm dev:api      # l'API sur http://localhost:3333
@@ -31,6 +31,8 @@ pnpm db:seed:demo # comptes demo.journaliste, demo.editeur et demo.admin (mot de
 | `/comptes/roles`                            | tableau des rôles ; modification et transfert du Super-Admin pour son titulaire   |
 | `/redirections`                             | anciennes adresses du site et leur destination, ajout et suppression              |
 | `/abonnes`                                  | abonnés à la lettre d'information, en lecture seule                               |
+| `/lettre`                                   | nouveau numéro de la lettre, nombre d'abonnés confirmés, suivi des envois         |
+| `/taches`                                   | état des trois files de tâches, tâches abandonnées avec leur erreur, relance      |
 | `/journal`                                  | journal d'audit, filtré par famille d'actions, type d'élément, personne           |
 | `/compte`                                   | identité, rôle, état de la sécurité                                               |
 | `/compte/mot-de-passe`                      | changement du mot de passe, obligatoire tant qu'il est provisoire                 |
@@ -151,6 +153,7 @@ Nx charge le fichier `.env` de la racine pour `pnpm dev:admin`.
 - le rendu, la validation et les interactions des formulaires (connexion avec code, mot de passe, double authentification, article, illustration, boutons d'action, planification d'un direct) ;
 - la régie d'un direct : relecture régulière de l'état, clé demandée au clic puis copiée et masquée, commandes avec confirmation, refus de l'API, alerte des 12 heures et règles de `src/lib/live-control.ts` ;
 - les formulaires de l'étape 6 : communiqué, document de la Direction (date limite, année, région), fichier joint, réglages, invitation et modification d'un compte, permissions individuelles et d'un rôle, transfert du Super-Admin, actions sur un compte, redirections ;
+- l'étape 7 : formulaire d'un numéro de la lettre (confirmation avant l'envoi), bouton de relance d'une tâche, état de l'analyse antivirus d'un fichier joint et ouverture par lien signé ;
 - les refus : page « Accès refusé », liens cachés selon les droits, messages `ELEVATION_INTERDITE`, `RANG_INSUFFISANT` et permission manquante ;
 - les cas d'erreur : identifiants refusés, trop d'essais, réseau coupé, conflit 409, erreurs par champ, article incomplet ;
 - les boutons désactivés pendant l'envoi et l'alerte avant de quitter ;

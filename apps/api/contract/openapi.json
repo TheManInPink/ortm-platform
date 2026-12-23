@@ -3277,6 +3277,70 @@
         ]
       }
     },
+    "/api/v1/admin/jobs": {
+      "get": {
+        "operationId": "QueueController_overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Suivre la file de tâches : compteurs et derniers échecs",
+        "tags": [
+          "Administration — file de tâches"
+        ]
+      }
+    },
+    "/api/v1/admin/jobs/{queue}/{id}/retry": {
+      "post": {
+        "operationId": "QueueController_retry",
+        "parameters": [
+          {
+            "name": "queue",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "media-analyse",
+                "lettre-preparation",
+                "lettre-envoi"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Relancer une tâche abandonnée après tous ses essais",
+        "tags": [
+          "Administration — file de tâches"
+        ]
+      }
+    },
     "/api/v1/lives": {
       "get": {
         "operationId": "PublicLivesController_upcoming",
@@ -3837,6 +3901,104 @@
         ]
       }
     },
+    "/api/v1/admin/media/{id}/signed-url": {
+      "get": {
+        "operationId": "MediaController_signedUrl",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Obtenir une URL signée et temporaire vers un média",
+        "tags": [
+          "Médias"
+        ]
+      }
+    },
+    "/api/v1/files/signed": {
+      "get": {
+        "operationId": "MediaController_signedFile",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          },
+          {
+            "name": "name",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          },
+          {
+            "name": "type",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "expires",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "signature",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 20,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Lire un fichier par une URL signée (stockage local)",
+        "tags": [
+          "Médias"
+        ]
+      }
+    },
     "/api/v1/admin/media/{id}": {
       "delete": {
         "operationId": "MediaController_remove",
@@ -3865,6 +4027,144 @@
         "summary": "Supprimer logiquement un média",
         "tags": [
           "Médias"
+        ]
+      }
+    },
+    "/api/v1/admin/newsletter/audience": {
+      "get": {
+        "operationId": "NewsletterController_audience",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Compter les abonnés qui recevraient un numéro",
+        "tags": [
+          "Administration — lettre d’information"
+        ]
+      }
+    },
+    "/api/v1/admin/newsletter/issues": {
+      "get": {
+        "operationId": "NewsletterController_issues",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 12,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lister les numéros envoyés, avec leur avancement",
+        "tags": [
+          "Administration — lettre d’information"
+        ]
+      },
+      "post": {
+        "operationId": "NewsletterController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 150
+                  },
+                  "body": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20000
+                  }
+                },
+                "required": [
+                  "subject",
+                  "body"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Envoyer un numéro à tous les abonnés confirmés",
+        "tags": [
+          "Administration — lettre d’information"
+        ]
+      }
+    },
+    "/api/v1/admin/newsletter/issues/{id}": {
+      "get": {
+        "operationId": "NewsletterController_issue",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lire un numéro et son avancement",
+        "tags": [
+          "Administration — lettre d’information"
         ]
       }
     },
@@ -4111,6 +4411,32 @@
           }
         },
         "summary": "Se désinscrire",
+        "tags": [
+          "Site (public)"
+        ]
+      }
+    },
+    "/api/v1/newsletter/one-click": {
+      "post": {
+        "operationId": "PublicSiteController_oneClick",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 20,
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Se désinscrire en un clic depuis la messagerie",
         "tags": [
           "Site (public)"
         ]
@@ -4799,7 +5125,8 @@
                             "user:manage",
                             "permission:grant",
                             "role:manage",
-                            "audit:read"
+                            "audit:read",
+                            "jobs:manage"
                           ]
                         },
                         "expiresAt": {
@@ -4940,7 +5267,8 @@
                         "user:manage",
                         "permission:grant",
                         "role:manage",
-                        "audit:read"
+                        "audit:read",
+                        "jobs:manage"
                       ]
                     }
                   }

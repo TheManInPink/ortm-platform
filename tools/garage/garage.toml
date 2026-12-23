@@ -1,0 +1,25 @@
+# Configuration de Garage pour le développement local (profil « stockage » de docker-compose).
+# Un seul nœud, sans réplication : ce n'est pas une configuration de production.
+# Le secret RPC n'est pas ici : il vient de la variable GARAGE_RPC_SECRET (fichier .env).
+# Documentation : https://garagehq.deuxfleurs.fr/documentation/reference-manual/configuration/
+
+# Métadonnées (index des objets) et données (les fichiers eux-mêmes), dans des volumes Docker.
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+# Base des métadonnées : SQLite suffit pour un nœud de développement.
+db_engine = "sqlite"
+
+# Un seul exemplaire de chaque fichier (un seul nœud).
+replication_factor = 1
+
+# Communication entre nœuds (ici, entre le nœud et la commande « garage » du conteneur).
+rpc_bind_addr = "[::]:3901"
+rpc_public_addr = "127.0.0.1:3901"
+
+# API compatible S3, utilisée par l'API de l'ORTM.
+[s3_api]
+# Région à donner dans S3_REGION.
+s3_region = "garage"
+api_bind_addr = "[::]:3900"
+# Adresses de type « bucket.domaine » (l'API de l'ORTM utilise plutôt les chemins).
+root_domain = ".s3.garage.localhost"

@@ -235,7 +235,9 @@ describe('médias', () => {
     const read = await h.http.get(`/api/v1/media/${body.id}/content`).expect(200);
     expect(read.headers['content-type']).toBe('image/png');
     expect(read.headers['x-content-type-options']).toBe('nosniff');
-    expect(Buffer.compare(read.body, PNG)).toBe(0);
+    // L'image est réencodée par sharp (sans métadonnées) : on vérifie sa signature PNG et sa taille.
+    expect(read.body.subarray(0, 8)).toEqual(PNG.subarray(0, 8));
+    expect(body).toMatchObject({ width: 1, height: 1, mimeType: 'image/png' });
   });
 
   // Fichiers trompeurs.

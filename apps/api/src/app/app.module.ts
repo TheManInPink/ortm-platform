@@ -34,6 +34,7 @@ import { InstitutionModule } from '../modules/institution/institution.module.js'
 import { JobsModule } from '../modules/jobs/jobs.module.js';
 import { LivesModule } from '../modules/lives/lives.module.js';
 import { MediaModule } from '../modules/media/media.module.js';
+import { NewsletterModule } from '../modules/newsletter/newsletter.module.js';
 import { SettingsModule } from '../modules/settings/settings.module.js';
 import { SiteModule } from '../modules/site/site.module.js';
 import { UsersModule } from '../modules/users/users.module.js';
@@ -105,6 +106,7 @@ export class AppModule {
         JobsModule,
         LivesModule,
         MediaModule,
+        NewsletterModule,
         SettingsModule,
         SiteModule,
         UsersModule,

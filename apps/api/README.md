@@ -1,6 +1,17 @@
 # API (`apps/api`)
 
-L'API NestJS de la plateforme : REST, GraphQL et tâches planifiées. Pour la lancer et la tester, voir le [README principal](../../README.md).
+L'API NestJS de la plateforme : REST, GraphQL, tâches planifiées et file de tâches. Pour la lancer et la tester, voir le [README principal](../../README.md).
+
+## Où trouver quoi (étape 7)
+
+- `src/infra/storage.service.ts` : stockage local ou S3, et liens signés vers les fichiers privés.
+- `src/infra/image.service.ts` : préparation des images avec sharp (taille réduite, métadonnées effacées).
+- `src/infra/antivirus.service.ts` : client du démon ClamAV (commande INSTREAM).
+- `src/infra/queue.service.ts` : la file de tâches pg-boss, ses trois files et leurs règles de reprise.
+- `src/modules/newsletter` : l'envoi de la lettre d'information par la file.
+- `src/import` : le script d'import de l'ancien site (`pnpm import:ancien-site`). Il démarre un contexte NestJS sans serveur HTTP et réutilise les services des médias et des redirections.
+
+Les tests de bout en bout de la file (`test/files-queue.e2e-spec.ts`) utilisent un faux démon ClamAV (`test/fake-clamd.ts`) et règlent `QUEUE_POLL_SECONDS` à une heure : seules les tâches passées à `drain()` sont traitées, au moment choisi par le test.
 
 ## Le bloc `nx` de `package.json`
 

@@ -80,7 +80,13 @@ function valuesOf(communique?: AdminCommunique): FormInput {
 // Fichier affiché d'après le communiqué.
 function fileOf(communique?: AdminCommunique): AttachedFile | null {
   if (!communique?.fileName) return null;
-  return { name: communique.fileName, sizeBytes: communique.file?.sizeBytes };
+  return {
+    name: communique.fileName,
+    sizeBytes: communique.file?.sizeBytes,
+    // Média, pour l'ouvrir par un lien signé, et état de son analyse antivirus.
+    mediaId: communique.documentId ?? undefined,
+    scanStatus: communique.fileScanStatus,
+  };
 }
 
 // Propriétés.
@@ -252,7 +258,12 @@ export function CommuniqueForm({ communique }: CommuniqueFormProps) {
         file={file}
         onUploaded={(media) => {
           setValue('documentId', media.id, { shouldDirty: true });
-          setFile({ name: media.originalName ?? 'Fichier téléversé', sizeBytes: media.sizeBytes });
+          setFile({
+            name: media.originalName ?? 'Fichier téléversé',
+            sizeBytes: media.sizeBytes,
+            mediaId: media.id,
+            scanStatus: media.scanStatus ?? null,
+          });
         }}
         onRemove={() => {
           setValue('documentId', null, { shouldDirty: true });

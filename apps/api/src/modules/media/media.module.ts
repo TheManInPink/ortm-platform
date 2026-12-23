@@ -10,6 +10,7 @@ import {
   Module,
   Param,
   Post,
+  Query,
   Res,
   StreamableFile,
   UploadedFile,
@@ -25,8 +26,8 @@ import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { idParamSchema, mediaMetaSchema } from '@ortm/domain';
 // Type de réponse.
 import type { Response } from 'express';
-// Type déduit.
-import type { z } from 'zod';
+// Validation des paramètres de l'URL signée.
+import { z } from 'zod';
 // Acteur.
 import type { AuthenticatedActor } from '../../common/actor.js';
 // Politiques d'accès.
@@ -36,8 +37,19 @@ import {
   Public,
   RequirePermissions,
 } from '../../common/decorators.js';
+// Stockage (URL signées du mode local).
+import { attachmentHeader, StorageService } from '../../infra/storage.service.js';
 // Service.
 import { MAX_UPLOAD_BYTES, MediaService } from './media.service.js';
+
+// Paramètres d'une URL signée du mode local, tous obligatoires.
+const signedQuerySchema = z.object({
+  key: z.string().min(1).max(300),
+  name: z.string().min(1).max(300),
+  type: z.string().min(1).max(200),
+  expires: z.coerce.number().int().positive(),
+  signature: z.string().min(20).max(100),
+});
 
 // Type du paramètre id de l’URL.
 type IdParam = z.output<typeof idParamSchema>;
@@ -46,8 +58,11 @@ type IdParam = z.output<typeof idParamSchema>;
 @ApiTags('Médias')
 @Controller()
 export class MediaController {
-  // NestJS nous fournit le service.
-  constructor(private readonly media: MediaService) {}
+  // NestJS nous fournit les services.
+  constructor(
+    private readonly media: MediaService,
+    private readonly storage: StorageService,
+  ) {}
 
   // Contenu d'un média public.
   @Public()
@@ -96,6 +111,41 @@ export class MediaController {
   ) {
     // On laisse le service faire le travail.
     return this.media.upload(actor, file, meta);
+  }
+
+  // Lien temporaire vers un fichier, même privé (pièce jointe d'un brouillon par exemple).
+  @Authenticated()
+  @ApiBearerAuth()
+  @Get('admin/media/:id/signed-url')
+  @ApiOperation({ summary: 'Obtenir une URL signée et temporaire vers un média' })
+  signedUrl(
+    @CurrentActor() actor: AuthenticatedActor,
+    @Param({ schema: idParamSchema }) params: IdParam,
+  ) {
+    // Contrôle d'accès et signature dans le service.
+    return this.media.signedLink(actor, params.id);
+  }
+
+  // Fichier désigné par une URL signée du mode local (en mode S3, le stockage répond lui-même).
+  @Public()
+  @Get('files/signed')
+  @ApiOperation({ summary: 'Lire un fichier par une URL signée (stockage local)' })
+  async signedFile(
+    @Query({ schema: signedQuerySchema }) query: z.output<typeof signedQuerySchema>,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<StreamableFile> {
+    // Signature et expiration vérifiées : sinon 403 ou 410.
+    const file = this.storage.verifyLocal(query);
+    // En-têtes : téléchargement, jamais d'exécution ni de cache partagé.
+    response.set({
+      'content-disposition': attachmentHeader(file.fileName),
+      'x-content-type-options': 'nosniff',
+      'content-security-policy': "default-src 'none'; sandbox",
+      'cache-control': 'private, no-store',
+      'referrer-policy': 'no-referrer',
+    });
+    // Contenu en flux.
+    return new StreamableFile(await this.storage.get(file.key), { type: file.contentType });
   }
 
   // Suppression logique.

@@ -89,6 +89,9 @@ const api = spawn(process.execPath, ['apps/api/dist/main.js'], {
     // Images sur le disque local, dans un dossier propre au parcours.
     STORAGE_DRIVER: 'local',
     STORAGE_LOCAL_DIR: storage,
+    // File de tâches active, sans antivirus (ClamAV n'est pas lancé pour le parcours).
+    QUEUE_WORKERS_ENABLED: 'true',
+    ANTIVIRUS_DRIVER: 'off',
     // Explorateurs fermés.
     SWAGGER_ENABLED: 'false',
     GRAPHQL_INTROSPECTION: 'false',
