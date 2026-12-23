@@ -36,6 +36,15 @@ export function tryDocker(args, env = {}) {
   });
 }
 
+// Lance une commande du dépôt sans afficher sa sortie, sauf si elle échoue.
+function command(line, options) {
+  try {
+    execSync(line, { encoding: 'utf8', stdio: 'pipe', maxBuffer, ...options });
+  } catch (error) {
+    throw new Error(`« ${line} » a échoué :\n${error.stdout}${error.stderr}`, { cause: error });
+  }
+}
+
 // Options « --env NOM » pour chaque variable : Docker prend la valeur dans l'environnement.
 export const envFlags = (variables) => Object.keys(variables).flatMap((name) => ['--env', name]);
 
@@ -119,8 +128,12 @@ export function createTrial(name) {
 
   // Applique les vraies migrations et les données de référence à une base publiée.
   const migrate = (short) => {
+    const cwd = join(root, 'packages', 'database');
+    // Client Prisma et bibliothèques dont le peuplement a besoin : dans un dépôt fraîchement cloné,
+    // rien n'est encore compilé. Ensuite, Nx reprend le résultat de son cache.
+    command('pnpm exec nx run database:build', { cwd: root });
     const options = {
-      cwd: join(root, 'packages', 'database'),
+      cwd,
       env: {
         ...process.env,
         PRISMA_DATABASE_URL: `postgresql://ortm:${password}@${address(short, 5432)}/ortm`,
@@ -128,10 +141,9 @@ export function createTrial(name) {
         SEED_ADMIN_USERNAME: 'root',
         SEED_ADMIN_PASSWORD: 'Phrase-Initiale-Root-2026',
       },
-      stdio: 'pipe',
     };
-    execSync('pnpm exec prisma migrate deploy', options);
-    execSync('pnpm exec tsx prisma/seed.ts', options);
+    command('pnpm exec prisma migrate deploy', options);
+    command('pnpm exec tsx prisma/seed.ts', options);
   };
 
   // Adresse d'une base vue par les autres conteneurs.

@@ -329,3 +329,5 @@ Au premier passage, `pnpm supervision:init` annonçait un mauvais mot de passe �
 En essayant avec un vrai GlitchTip et la base coupée, on a reçu 37 erreurs en trois minutes, presque toutes identiques : pg-boss répète la même erreur à chaque lecture de ses files. Une seule par minute est maintenant signalée. Le journal les garde toutes, et l'alerte de panne vient d'Uptime Kuma.
 
 Un test Playwright prenait la première erreur reçue, et tombait parfois sur celle du test précédent : une page préchargée pendant la panne simulée peut échouer un peu plus tard. Le test cherche maintenant l'erreur par son identifiant de requête, comme on le fera en vrai.
+
+L'essai de restauration marchait sur notre poste et échouait en CI au bout de 38 secondes. Le peuplement de la base a besoin de bibliothèques compilées, et elles l'étaient déjà chez nous. Le script les compile maintenant lui-même, et on l'a rejoué dans une copie neuve du dépôt. Il affiche aussi en clair la sortie d'une commande qui échoue : avant, le journal ne montrait qu'une suite de nombres.
