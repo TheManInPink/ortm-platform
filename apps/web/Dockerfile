@@ -17,6 +17,7 @@ COPY apps/web/package.json apps/web/
 COPY packages/ui/package.json packages/ui/
 COPY packages/api-client/package.json packages/api-client/
 COPY packages/domain/package.json packages/domain/
+COPY packages/observability/package.json packages/observability/
 # Installation conforme au verrouillage.
 RUN pnpm install --frozen-lockfile
 # Sources.

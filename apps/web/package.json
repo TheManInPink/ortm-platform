@@ -66,6 +66,7 @@
   "dependencies": {
     "@ortm/api-client": "workspace:*",
     "@ortm/domain": "workspace:*",
+    "@ortm/observability": "workspace:*",
     "@ortm/ui": "workspace:*",
     "hls.js": "^1.7.5",
     "next": "^16.5.1",

@@ -108,6 +108,9 @@ function finish(
   for (const change of changes) change(response.cookies);
   // Le navigateur reçoit l'identifiant : utile pour signaler un problème précis.
   response.headers.set('x-request-id', requestId);
+  // Le JavaScript de la page ne peut pas lire ses propres en-têtes, sauf « Server-Timing ». C'est
+  // par là qu'une erreur du navigateur retrouve son identifiant (@ortm/observability/browser).
+  response.headers.set('server-timing', `requestId;desc="${requestId}"`);
   return response;
 }
 

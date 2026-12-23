@@ -27,3 +27,8 @@ onlyBuiltDependencies:
 overrides:
   # CLI Prisma → effect : GHSA-7589-6fvf-x4pw (déni de service par expression régulière).
   effect: '>=3.22.1 <4'
+  # sanitize-html → htmlparser2 → domutils : GHSA-42h4-gpjh-8xhf et GHSA-67qx-9g9r-35qr (déni de
+  # service avec un document très imbriqué).
+  domutils: '>=4.1.0 <5'
+  # CLI Prisma → mysql2 : GHSA-f763-mv98-7rv9 (injection SQL). Le projet n'utilise pas MySQL.
+  mysql2: '>=3.25.0 <4'

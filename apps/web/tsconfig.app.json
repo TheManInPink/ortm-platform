@@ -41,6 +41,9 @@
       "path": "../../packages/domain/tsconfig.lib.json"
     },
     {
+      "path": "../../packages/observability/tsconfig.lib.json"
+    },
+    {
       "path": "../../packages/api-client/tsconfig.lib.json"
     }
   ]

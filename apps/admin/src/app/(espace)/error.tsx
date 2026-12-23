@@ -3,6 +3,10 @@
 // erreur inattendue). En production, Next.js ne transmet pas le détail de l'erreur au
 // navigateur : le message reste donc général.
 
+// Effet React.
+import { useEffect } from 'react';
+// Signalement des erreurs du navigateur.
+import { reportClientError } from '@ortm/observability/browser';
 // Style des boutons.
 import { primaryButton } from '../../components/styles';
 
@@ -16,6 +20,9 @@ interface ErrorPageProps {
 
 // Page d'erreur.
 export default function WorkspaceError({ error, reset }: ErrorPageProps) {
+  // React a attrapé l'erreur : la fenêtre ne la voit pas, il faut donc la signaler ici. Celles du
+  // serveur (avec un digest) sont ignorées : il les a déjà signalées.
+  useEffect(() => reportClientError(error, 'page'), [error]);
   return (
     <main id="contenu" className="mx-auto max-w-5xl px-4 py-12">
       <h1 className="text-3xl font-bold text-encre">Cette page ne peut pas s’afficher</h1>

@@ -144,6 +144,8 @@ Dans ortm-platform, prépare le passage à l'échelle des contenus.
 
 ## Étape 8. Supervision, journaux et sauvegardes
 
+**Faite dans la PR #23.** Les erreurs de l'API et des deux fronts vont dans GlitchTip, reconstruites à partir d'une liste fermée pour ne contenir aucune donnée personnelle, et reliées aux journaux et aux traces par le `requestId`. L'API envoie ses traces et ses mesures avec OpenTelemetry, et y ajoute les Web Vitals du site. Uptime Kuma surveille l'API, l'accueil et la sauvegarde, et `pnpm supervision:essai` vérifie les alertes avec de vraies pannes. La base est sauvegardée chaque nuit, chiffrée avec age, et `pnpm sauvegarde:essai` refait une restauration complète et chronométrée. Il reste à faire en ligne ce qui demande un compte : la petite machine d'Uptime Kuma, le stockage des sauvegardes et la garde de la clé privée. Le prompt reste ici pour garder la trace de ce qui a été demandé.
+
 ```text
 Dans ortm-platform, mets en place l'exploitation.
 1. Erreurs : Sentry ou GlitchTip (libre) dans l'API et les deux fronts, sans aucune donnée

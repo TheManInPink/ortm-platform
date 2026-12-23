@@ -11,7 +11,8 @@
     { "path": "./packages/domain" },
     { "path": "./packages/database" },
     { "path": "./packages/api-client" },
-    { "path": "./packages/ui" }
+    { "path": "./packages/ui" },
+    { "path": "./packages/observability" }
   ],
   "compilerOptions": {}
 }

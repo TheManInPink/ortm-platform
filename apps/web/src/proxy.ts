@@ -105,6 +105,10 @@ export async function proxy(request: NextRequest) {
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   // Le visiteur le reçoit aussi : utile pour signaler un problème précis.
   response.headers.set('x-request-id', requestId);
+  // Le JavaScript de la page ne peut pas lire ses propres en-têtes, sauf « Server-Timing ». C'est
+  // par là qu'une erreur du navigateur retrouve son identifiant (@ortm/observability/browser),
+  // même quand la page vient du cache.
+  response.headers.set('server-timing', `requestId;desc="${requestId}"`);
   return response;
 }
 

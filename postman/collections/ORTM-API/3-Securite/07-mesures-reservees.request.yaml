@@ -1,0 +1,27 @@
+# Mesures de vitesse envoyées par quelqu’un d’autre que le site.
+$kind: http-request
+name: 'Mesures de vitesse réservées au site'
+# Position dans le dossier.
+order: 7000
+# Méthode et adresse.
+method: POST
+url: '{{baseUrl}}/api/v1/web-vitals'
+# En-têtes.
+headers:
+  - key: Content-Type
+    value: application/json
+# Lot de mesures correct, mais envoyé sans le secret partagé du serveur du site.
+body:
+  type: json
+  content: |-
+    {
+      "page": "accueil",
+      "metrics": [{ "name": "LCP", "value": 1200 }]
+    }
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // 403 dès que BFF_SHARED_SECRET existe. Sans secret (poste local seulement), 204.
+      pm.test('refusé sans le secret', () => pm.expect(pm.response.code).to.be.oneOf([403, 204]));

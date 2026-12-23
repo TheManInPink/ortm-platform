@@ -14,6 +14,8 @@ import { requestContextMiddleware } from '../common/request-context.js';
 import { docsGuard } from '../common/docs-guard.js';
 // Configuration.
 import type { Env } from '../config/env.js';
+// Trace et durée des requêtes.
+import { telemetryMiddleware } from '../telemetry/http.js';
 
 // Préfixe et version de l'API REST.
 export const API_PREFIX = 'api/v1';
@@ -43,6 +45,8 @@ export function configureApp(app: NestExpressApplication, env: Env): void {
   app.disable('x-powered-by');
   // Contexte : doit être le premier intergiciel.
   app.use(requestContextMiddleware(env.BFF_SHARED_SECRET));
+  // Trace et durée : juste après, pour couvrir tout le reste du traitement.
+  app.use(telemetryMiddleware());
   // Swagger et GraphiQL demandent un mot de passe quand DOCS_USER et DOCS_PASSWORD sont définis.
   app.use(docsGuard(env.DOCS_USER, env.DOCS_PASSWORD));
   // Politique stricte : une API ne charge aucune ressource.

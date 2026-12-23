@@ -14,6 +14,7 @@
   "exclude": ["dist", "src/**/*.spec.ts"],
   "references": [
     { "path": "../../packages/domain/tsconfig.lib.json" },
-    { "path": "../../packages/database/tsconfig.lib.json" }
+    { "path": "../../packages/database/tsconfig.lib.json" },
+    { "path": "../../packages/observability/tsconfig.lib.json" }
   ]
 }

@@ -19,6 +19,7 @@ Nx lit le fichier `.env` de la racine pour chaque tâche, alors c'est là qu'on 
 | `REVALIDATE_SECRET` | Secret de la route `/api/revalidate`, le même que celui de l'API. Sans lui, la route répond 503 et le cache se renouvelle seulement avec le temps.                                                                                                                                                               |
 | `BFF_SHARED_SECRET` | Secret partagé avec l'API. Il lui fait croire l'adresse IP du visiteur (recherche, lettre d'information, redirections) et reconnaître le serveur du site quand il remplit son cache (voir « Les données et le cache »). Obligatoire en ligne : l'API refuse de démarrer sans lui, et il faut la même valeur ici. |
 | `APP_ENV`           | Seule la valeur `production` ouvre le site aux moteurs de recherche. Ailleurs, `robots.txt` ferme tout et les pages portent `noindex`.                                                                                                                                                                           |
+| `SENTRY_DSN`        | Adresse d'envoi des erreurs (GlitchTip ou Sentry). Vide : rien n'est envoyé.                                                                                                                                                                                                                                     |
 
 ## Comment c'est organisé
 
@@ -41,6 +42,12 @@ Les lecteurs sont dans `src/components/players`, et le choix du lecteur dans `sr
 Aucun lecteur ne démarre tout seul. Les balises `<audio>` et `<video>` ont leurs commandes, `preload="none"` et jamais `autoplay`. hls.js est créé avec `autoStartLoad: false` : il ne télécharge le flux qu'au premier appui sur lecture. Dans les listes (journaux, épisodes), un bouton affiche une image et ne met le lecteur dans la page qu'au clic, puis lui donne le focus. Une page de douze journaux ne charge donc pas douze lecteurs YouTube. Enfin, l'en-tête `Permissions-Policy` contient `autoplay=()` : même un lecteur intégré ne peut pas lancer une lecture sans un clic.
 
 Quand le flux ne répond pas (erreur de la balise, erreur fatale de hls.js, direct sans lecteur), le lecteur affiche « Flux indisponible » avec un bouton « Réessayer » et un lien vers les replays ou les émissions. Réessayer détruit l'instance de hls.js et en crée une nouvelle. Quand on change de page, le lecteur est nettoyé : hls.js est détruit, la balise est mise en pause, sa source est retirée et `load()` ferme la connexion. Sans ça, une radio continuerait à télécharger son flux en arrière-plan.
+
+## Les erreurs et la vitesse
+
+`src/instrumentation.ts` signale les erreurs du serveur, et `src/instrumentation-client.ts` celles du navigateur. Le navigateur n'envoie rien à l'extérieur : il écrit à `/api/erreurs`, sur le site lui-même, qui contrôle l'origine et le débit puis transmet à GlitchTip. Chaque erreur porte l'identifiant de la requête, que `proxy.ts` donne à la page dans l'en-tête `Server-Timing`. Rien de personnel ne part, et la liste exacte est dans [`packages/observability`](../../packages/observability/README.md).
+
+`src/components/web-vitals.tsx` mesure la vitesse réelle chez les visiteurs (LCP, INP, CLS, FCP, TTFB). Il envoie un seul lot quand la page est quittée, à `/api/web-vitals`, qui le transmet à l'API. Un lot contient le type de page (« article ») et des nombres : pas d'adresse, pas de cookie, pas d'identifiant.
 
 ## La Direction générale
 
@@ -86,7 +93,7 @@ Les styles passent par Tailwind CSS 4. `postcss.config.mjs` branche Tailwind, et
 
 ## L'image Docker
 
-`Dockerfile` construit l'application avec `pnpm nx run web:build`, puis ne garde que le serveur autonome de Next.js. Il copie d'abord les `package.json` des bibliothèques dont le site dépend (`ui`, `api-client` et `domain`), pour profiter du cache de Docker. L'image finale tourne avec un utilisateur sans privilège, sur le port 3000. Dans `docker-compose.yml`, elle fait partie du profil `fronts` et répond sur http://localhost:3010. L'API du même fichier l'appelle par le réseau Docker (`http://web:3000/api/revalidate`).
+`Dockerfile` construit l'application avec `pnpm nx run web:build`, puis ne garde que le serveur autonome de Next.js. Il copie d'abord les `package.json` des bibliothèques dont le site dépend (`ui`, `api-client`, `domain` et `observability`), pour profiter du cache de Docker. L'image finale tourne avec un utilisateur sans privilège, sur le port 3000. Dans `docker-compose.yml`, elle fait partie du profil `fronts` et répond sur http://localhost:3010. L'API du même fichier l'appelle par le réseau Docker (`http://web:3000/api/revalidate`).
 
 ## Le bloc `nx` de `package.json`
 

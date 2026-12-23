@@ -65,6 +65,8 @@ export default defineConfig({
         PUBLIC_WEB_URL: baseURL,
         REVALIDATE_SECRET: revalidateSecret,
         BFF_SHARED_SECRET: 'secret-partage-des-tests-e2e',
+        // La fausse API joue aussi le rôle de GlitchTip.
+        SENTRY_DSN: 'http://cle@127.0.0.1:3190/1',
       },
       reuseExistingServer: !isCI,
       // Le premier démarrage peut être lent sur une machine chargée.

@@ -13,6 +13,14 @@ L'API NestJS de la plateforme : REST, GraphQL, tâches planifiées et file de t�
 
 Les tests de bout en bout de la file (`test/files-queue.e2e-spec.ts`) utilisent un faux démon ClamAV (`test/fake-clamd.ts`) et règlent `QUEUE_POLL_SECONDS` à une heure : seules les tâches passées à `drain()` sont traitées, au moment choisi par le test.
 
+## La supervision (étape 8)
+
+- `src/telemetry` : OpenTelemetry. `telemetry.ts` démarre le SDK, `http.ts` trace chaque requête avec sa route (jamais son adresse complète), `background.ts` trace les tâches.
+- `src/infra/error-reporter.service.ts` : envoi des erreurs à GlitchTip, avec le `requestId` et le `traceId`.
+- `src/modules/web-vitals` : mesures de vitesse envoyées par le site, transformées en histogrammes.
+
+Tout est éteint sans `SENTRY_DSN` ni `OTEL_EXPORTER_OTLP_ENDPOINT`. `test/observability.e2e-spec.ts` joue le rôle de GlitchTip et vérifie qu'un courriel, une adresse IP ou le nom d'un navigateur ne partent jamais, ni dans une erreur, ni dans une trace.
+
 ## Le bloc `nx` de `package.json`
 
 Le format JSON n'accepte pas de commentaires, alors les explications sont ici.

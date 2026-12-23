@@ -14,11 +14,26 @@ import { AppModule } from './app/app.module.js';
 import { configureApp } from './app/configure-app.js';
 // Configuration.
 import { loadEnv } from './config/env.js';
+// Signalement des erreurs.
+import { ErrorReporterService } from './infra/error-reporter.service.js';
+// Traces et métriques.
+import { startTelemetry } from './telemetry/telemetry.js';
 
 // Démarre le serveur.
 async function bootstrap(): Promise<void> {
   // Configuration validée avant toute autre chose.
   const env = loadEnv();
+  // Une erreur que personne n'attrape laisse le programme dans un état inconnu : on la signale,
+  // puis on s'arrête, et l'hébergeur relance l'API. Une promesse refusée arrive ici aussi.
+  const errors = new ErrorReporterService(env);
+  process.on('uncaughtException', (error) => {
+    console.error(error);
+    errors.report(error, { source: 'processus' });
+    // On laisse deux secondes au plus à l'envoi.
+    void errors.flush().finally(() => process.exit(1));
+  });
+  // Avant l'application : elle crée ses métriques au démarrage.
+  const telemetry = await startTelemetry(env);
   // Application ; les premiers messages attendent le journal structuré.
   const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(env), {
     bufferLogs: true,
@@ -35,6 +50,8 @@ async function bootstrap(): Promise<void> {
   await app.listen(env.PORT, '0.0.0.0');
   // Adresses utiles.
   logger.log(`API prête : ${env.PUBLIC_API_URL}/api/v1/health/ready`);
+  // Traces et métriques.
+  if (telemetry) logger.log('OpenTelemetry actif');
   // Documentation.
   if (env.SWAGGER_ENABLED) logger.log(`Swagger : ${env.PUBLIC_API_URL}/docs`);
   // GraphQL.

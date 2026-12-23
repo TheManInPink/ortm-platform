@@ -1,0 +1,28 @@
+# Mesures de vitesse avec un champ en trop.
+$kind: http-request
+name: 'Mesures de vitesse avec un champ en trop'
+# Position dans le dossier.
+order: 8000
+# Méthode et adresse.
+method: POST
+url: '{{baseUrl}}/api/v1/web-vitals'
+# En-têtes.
+headers:
+  - key: Content-Type
+    value: application/json
+# L’adresse exacte d’une page pourrait dire ce que la personne a lu : elle est refusée.
+body:
+  type: json
+  content: |-
+    {
+      "page": "article",
+      "url": "/articles/un-article",
+      "metrics": [{ "name": "LCP", "value": 1200 }]
+    }
+# Vérifications.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Statut attendu.
+      pm.test('statut 400', () => pm.response.to.have.status(400));

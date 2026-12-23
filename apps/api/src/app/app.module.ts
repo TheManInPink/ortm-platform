@@ -38,6 +38,9 @@ import { NewsletterModule } from '../modules/newsletter/newsletter.module.js';
 import { SettingsModule } from '../modules/settings/settings.module.js';
 import { SiteModule } from '../modules/site/site.module.js';
 import { UsersModule } from '../modules/users/users.module.js';
+import { WebVitalsModule } from '../modules/web-vitals/web-vitals.module.js';
+// Traces et métriques.
+import { TelemetryLifecycle } from '../telemetry/telemetry.js';
 
 // Module racine.
 @Module({})
@@ -66,6 +69,9 @@ export class AppModule {
               }),
               res: (response: { statusCode: number }) => ({ statusCode: response.statusCode }),
             },
+            // Identifiant de la trace OpenTelemetry, pour passer d'une ligne du journal à sa trace.
+            customProps: (request: IncomingMessage & { traceId?: string }) =>
+              request.traceId ? { traceId: request.traceId } : {},
             // Les sondes de santé ne polluent pas le journal.
             autoLogging: {
               ignore: (request: IncomingMessage) => request.url?.includes('/health/') ?? false,
@@ -110,6 +116,7 @@ export class AppModule {
         SettingsModule,
         SiteModule,
         UsersModule,
+        WebVitalsModule,
       ],
       providers: [
         // Ordre important : le débit est contrôlé avant l'authentification.
@@ -122,6 +129,8 @@ export class AppModule {
         { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
         // Erreurs normalisées.
         { provide: APP_FILTER, useClass: ProblemFilter },
+        // À l'arrêt, les dernières traces et métriques partent.
+        TelemetryLifecycle,
       ],
     };
   }

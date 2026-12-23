@@ -143,8 +143,13 @@ Les fichiers de `src/lib/server` commencent par `import 'server-only'` : si un c
 | `BFF_SHARED_SECRET`      | secret partagé avec l'API, pour lui transmettre l'adresse du visiteur ; obligatoire en ligne, même valeur que l'API |
 | `ADMIN_ORIGIN`           | adresse publique du back-office en ligne ; vide en local                                                            |
 | `REFRESH_TOKEN_TTL_DAYS` | durée de vie des cookies de session, la même que dans l'API (14 jours par défaut)                                   |
+| `SENTRY_DSN`             | adresse d'envoi des erreurs (GlitchTip ou Sentry) ; vide, rien n'est envoyé                                         |
 
 Nx charge le fichier `.env` de la racine pour `pnpm dev:admin`.
+
+## Le suivi des erreurs
+
+Il marche comme sur le site public (voir [son README](../web/README.md)). La route qui reçoit les erreurs du navigateur est `/bff/erreurs`. Elle est ouverte sans session, parce que la page de connexion peut aussi avoir une erreur : elle contrôle l'origine et n'accepte que 30 envois par minute.
 
 ## Les tests
 
@@ -163,7 +168,7 @@ Les tests serveur commencent par `// @vitest-environment node` : ils tournent da
 
 ## L'image Docker
 
-`Dockerfile` suit le même principe que celui du site : compilation avec Nx, puis seulement le serveur autonome de Next.js, avec un utilisateur sans privilège. Il copie en plus le `package.json` de `packages/domain`, pour que les dépendances du domaine (Zod) soient installées. L'image écoute sur le port 3001. Dans `docker-compose.yml`, elle fait partie du profil `fronts` et répond sur http://localhost:3011. Le navigateur accepte les cookies `Secure` sur `localhost` même sans HTTPS.
+`Dockerfile` suit le même principe que celui du site : compilation avec Nx, puis seulement le serveur autonome de Next.js, avec un utilisateur sans privilège. Il copie aussi les `package.json` de `packages/domain` et de `packages/observability`, pour que leurs dépendances soient installées. L'image écoute sur le port 3001. Dans `docker-compose.yml`, elle fait partie du profil `fronts` et répond sur http://localhost:3011. Le navigateur accepte les cookies `Secure` sur `localhost` même sans HTTPS.
 
 ## Le bloc `nx` de `package.json` et la configuration TypeScript
 
