@@ -5347,6 +5347,90 @@
           "Administration — comptes"
         ]
       }
+    },
+    "/api/v1/web-vitals": {
+      "post": {
+        "operationId": "WebVitalsController_record",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "type": "string",
+                    "enum": [
+                      "accueil",
+                      "articles",
+                      "article",
+                      "categorie",
+                      "region",
+                      "communiques",
+                      "communique",
+                      "direction",
+                      "journaux",
+                      "emissions",
+                      "emission",
+                      "directs",
+                      "direct",
+                      "radios",
+                      "sport",
+                      "newsletter",
+                      "autre"
+                    ]
+                  },
+                  "metrics": {
+                    "minItems": 1,
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "enum": [
+                            "CLS",
+                            "FCP",
+                            "INP",
+                            "LCP",
+                            "TTFB"
+                          ]
+                        },
+                        "value": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 600000
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "page",
+                  "metrics"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Recevoir les mesures de vitesse du site (réservé à son serveur)",
+        "tags": [
+          "Supervision"
+        ]
+      }
     }
   },
   "info": {

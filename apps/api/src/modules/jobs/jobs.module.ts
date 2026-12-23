@@ -24,8 +24,14 @@ import { idSchema } from '@ortm/domain';
 import { RequirePermissions } from '../../common/decorators.js';
 // Erreur.
 import { conflict } from '../../common/errors.js';
+// Signalement des erreurs.
+import { ErrorReporterService } from '../../infra/error-reporter.service.js';
 // File de tâches.
 import { QUEUE_NAMES, QueueService } from '../../infra/queue.service.js';
+// Contexte et trace d'un travail de fond.
+import { runBackground } from '../../telemetry/background.js';
+// Contexte de requête.
+import { currentContext } from '../../common/request-context.js';
 // Planification.
 import { Cron, CronExpression } from '@nestjs/schedule';
 // Configuration.
@@ -57,6 +63,7 @@ export class JobsService implements OnApplicationBootstrap {
     private readonly prisma: PrismaService,
     private readonly articles: ArticlesService,
     private readonly lives: LivesService,
+    private readonly errors: ErrorReporterService,
   ) {}
 
   // Encadre une tâche : activation, chevauchement et erreurs.
@@ -65,18 +72,26 @@ export class JobsService implements OnApplicationBootstrap {
     if (!this.env.JOBS_ENABLED || this.running.has(name)) return;
     // Marque le début.
     this.running.add(name);
-    try {
-      // Exécution.
-      const count = await task();
-      // Trace utile seulement s'il s'est passé quelque chose.
-      if (count > 0) this.logger.log(`${name} : ${count} élément(s)`);
-    } catch (error) {
-      // Une erreur ne doit jamais arrêter l'API.
-      this.logger.error(`${name} : ${error instanceof Error ? error.message : 'erreur'}`);
-    } finally {
-      // Marque la fin.
-      this.running.delete(name);
-    }
+    // La tâche a son propre identifiant, comme une requête.
+    await runBackground('tache', name, async () => {
+      const requestId = currentContext()?.requestId;
+      try {
+        // Exécution.
+        const count = await task();
+        // Trace utile seulement s'il s'est passé quelque chose.
+        if (count > 0) this.logger.log({ requestId }, `${name} : ${count} élément(s)`);
+      } catch (error) {
+        // Une erreur ne doit jamais arrêter l'API : on la journalise et on la signale.
+        this.logger.error(
+          { requestId },
+          `${name} : ${error instanceof Error ? error.message : 'erreur'}`,
+        );
+        this.errors.report(error, { source: 'tache', job: name });
+      } finally {
+        // Marque la fin.
+        this.running.delete(name);
+      }
+    });
   }
 
   // Rattrapage au démarrage (hébergement mis en veille, redéploiement).

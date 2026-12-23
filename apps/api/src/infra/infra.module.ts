@@ -7,6 +7,7 @@ import { ENV, type Env } from '../config/env.js';
 // Services techniques.
 import { AntivirusService } from './antivirus.service.js';
 import { AuditService } from './audit.service.js';
+import { ErrorReporterService } from './error-reporter.service.js';
 import { ImageService } from './image.service.js';
 import { MailService } from './mail.service.js';
 import { PrismaService } from './prisma.service.js';
@@ -31,6 +32,8 @@ export class InfraModule {
       ImageService,
       AntivirusService,
       QueueService,
+      // Étape 8 : signalement des erreurs.
+      ErrorReporterService,
     ];
     // Définition dynamique.
     return {

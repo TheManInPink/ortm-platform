@@ -47,6 +47,8 @@ describe('proxy : identifiant de requête', () => {
     expect(id).toMatch(UUID);
     // Next.js transmet à la page les en-têtes modifiés de la requête.
     expect(response.headers.get('x-middleware-request-x-request-id')).toBe(id);
+    // Et la page peut le lire dans le navigateur.
+    expect(response.headers.get('server-timing')).toBe(`requestId;desc="${id}"`);
   });
 
   // Cas refusé.

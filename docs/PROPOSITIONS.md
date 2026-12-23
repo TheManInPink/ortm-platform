@@ -26,6 +26,10 @@ Aujourd'hui, un éditeur peut approuver un article mais pas le publier. Si l'ORT
 
 Enfin, les adresses des flux continus (HLS ou audio) des chaînes et des radios ne sont pas connues. Les champs existent et se remplissent dans l'administration.
 
+Pour les alertes et les sauvegardes (étape 8), l'ORTM doit décider trois choses : qui reçoit les courriels d'alerte, chez qui louer la petite machine d'Uptime Kuma (il ne faut pas que ce soit l'hébergeur de l'API), et qui garde les deux exemplaires de la clé privée des sauvegardes. Sans cette clé, les sauvegardes sont illisibles.
+
+Les sauvegardes sont gardées 35 jours et les erreurs 30 jours. Ce sont des valeurs par défaut à faire valider.
+
 ## Ce qu'on a changé par rapport au cahier des charges
 
 Le document initial contenait deux versions du cycle éditorial. On les a fusionnées en une seule : brouillon, relecture, correction ou approbation, publication immédiate ou planifiée, puis archivage.
@@ -50,4 +54,4 @@ Avant d'ouvrir le service, il faudra aussi passer l'application Google en produc
 
 ## Pour la suite
 
-Plusieurs améliorations seraient utiles une fois les fronts faits : un antivirus sur les documents téléversés, des sauvegardes automatiques testées, le nettoyage des photos (taille et données GPS), l'envoi réel de la lettre d'information, des notifications internes, et des statistiques d'audience sans traceur. Elles sont toutes dans la [feuille de route](FEUILLE-DE-ROUTE.md).
+Plusieurs améliorations seraient utiles une fois les fronts faits : des notifications internes, l'envoi des cartes de sources à GlitchTip (pour lire le vrai code dans les erreurs du navigateur), une copie des fichiers du stockage S3, et des statistiques d'audience sans traceur. Elles sont toutes dans la [feuille de route](FEUILLE-DE-ROUTE.md).

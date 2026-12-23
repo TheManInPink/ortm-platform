@@ -27,3 +27,14 @@ export async function lastRequestId(request: APIRequestContext): Promise<string 
   const body = (await response.json()) as { lastRequestId: string | null };
   return body.lastRequestId;
 }
+
+// Erreurs reçues par le faux GlitchTip (étiquettes, nom et message).
+export async function errorEvents(
+  request: APIRequestContext,
+): Promise<{ tags: Record<string, string>; exception: unknown }[]> {
+  const response = await request.get(`${fakeApiUrl()}/__test/etat`);
+  const body = (await response.json()) as {
+    errorEvents: { tags: Record<string, string>; exception: unknown }[];
+  };
+  return body.errorEvents;
+}

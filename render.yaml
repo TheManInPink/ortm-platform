@@ -121,6 +121,20 @@ services:
         sync: false
       - key: YOUTUBE_REFRESH_TOKEN
         sync: false
+      # Suivi des erreurs : DSN du projet GlitchTip ou Sentry. Vide : rien n'est envoyé.
+      # La version affichée avec chaque erreur vient de RENDER_GIT_COMMIT, donné par Render.
+      - key: SENTRY_DSN
+        sync: false
+      # Traces et mesures OpenTelemetry : adresse du collecteur et jeton d'accès. Vide : éteint.
+      - key: OTEL_EXPORTER_OTLP_ENDPOINT
+        sync: false
+      - key: OTEL_EXPORTER_OTLP_HEADERS
+        sync: false
+      # Une requête sur dix est tracée, ce qui suffit pour voir les lenteurs sans gros volume.
+      - key: OTEL_TRACES_SAMPLER
+        value: parentbased_traceidratio
+      - key: OTEL_TRACES_SAMPLER_ARG
+        value: '0.1'
       # Super-Admin créé au premier démarrage (mot de passe à changer à la connexion).
       - key: SEED_ADMIN_EMAIL
         sync: false

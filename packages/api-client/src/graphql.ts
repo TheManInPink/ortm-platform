@@ -8,11 +8,13 @@ import type { TypedDocumentString } from './generated/operations.js';
 
 // Erreur levée quand l'API ne donne pas de réponse exploitable.
 export class ApiRequestError extends Error {
-  // Code lisible par le programme (INTROUVABLE, API_INJOIGNABLE...) et statut HTTP équivalent.
+  // Code lisible par le programme (INTROUVABLE, API_INJOIGNABLE...), statut HTTP équivalent, et
+  // identifiant donné à la requête par l'API, pour retrouver la même erreur dans ses journaux.
   constructor(
     message: string,
     readonly code: string,
     readonly status: number,
+    readonly requestId?: string,
   ) {
     super(message);
     this.name = 'ApiRequestError';
@@ -40,7 +42,10 @@ interface GraphqlResponse<TResult> {
   // Données demandées.
   data?: TResult | null;
   // Erreurs, avec le code et le statut ajoutés par l'API dans « extensions ».
-  errors?: { message: string; extensions?: { code?: string; status?: number } }[];
+  errors?: {
+    message: string;
+    extensions?: { code?: string; status?: number; requestId?: string };
+  }[];
 }
 
 // Nom de l'opération (« query Home » donne « Home »), envoyé pour les journaux de l'API.
@@ -84,7 +89,13 @@ export async function requestGraphql<TResult, TVariables>(
   // Corps JSON.
   const body = (await response.json().catch(() => null)) as GraphqlResponse<TResult> | null;
   // Réponse qui n'est pas du GraphQL (page d'erreur d'un proxy, par exemple).
-  if (!body) throw new ApiRequestError('Réponse illisible de l’API', 'REPONSE_INVALIDE', 502);
+  if (!body)
+    throw new ApiRequestError(
+      'Réponse illisible de l’API',
+      'REPONSE_INVALIDE',
+      502,
+      response.headers.get('x-request-id') ?? undefined,
+    );
   // Première erreur signalée par l'API, avec son code (INTROUVABLE pour un article absent).
   const [first] = body.errors ?? [];
   if (first)
@@ -92,6 +103,7 @@ export async function requestGraphql<TResult, TVariables>(
       first.message,
       first.extensions?.code ?? 'ERREUR_GRAPHQL',
       first.extensions?.status ?? (response.ok ? 500 : response.status),
+      first.extensions?.requestId ?? response.headers.get('x-request-id') ?? undefined,
     );
   // Données absentes sans erreur : réponse anormale.
   if (!body.data) throw new ApiRequestError('Réponse vide de l’API', 'REPONSE_INVALIDE', 502);

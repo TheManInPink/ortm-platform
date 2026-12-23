@@ -237,7 +237,10 @@ describe('requestGraphql', () => {
     const { fakeFetch } = graphqlFetch({
       data: null,
       errors: [
-        { message: 'Article introuvable', extensions: { code: 'INTROUVABLE', status: 404 } },
+        {
+          message: 'Article introuvable',
+          extensions: { code: 'INTROUVABLE', status: 404, requestId: 'requete-de-l-api' },
+        },
       ],
     });
     // L'appel échoue avec le code de l'API.
@@ -247,7 +250,13 @@ describe('requestGraphql', () => {
         variables: { slug: 'absent' },
         fetch: fakeFetch,
       }),
-    ).rejects.toMatchObject({ name: 'ApiRequestError', code: 'INTROUVABLE', status: 404 });
+    ).rejects.toMatchObject({
+      name: 'ApiRequestError',
+      code: 'INTROUVABLE',
+      status: 404,
+      // Identifiant donné par l'API : il relie l'erreur du site aux journaux de l'API.
+      requestId: 'requete-de-l-api',
+    });
   });
 
   // Panne réseau.

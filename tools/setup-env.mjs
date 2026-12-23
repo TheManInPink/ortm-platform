@@ -125,6 +125,39 @@ const lines = [
   'DATABASE_POOL_SIZE=10',
   // Comptes de démonstration locaux.
   `DEMO_PASSWORD=${token(15)}`,
+  // Erreurs, traces et mesures : éteintes tant que ces lignes sont vides.
+  'SENTRY_DSN=',
+  'RELEASE=',
+  'OTEL_EXPORTER_OTLP_ENDPOINT=',
+  'OTEL_EXPORTER_OTLP_HEADERS=',
+  'DOCKER_SENTRY_DSN=',
+  'DOCKER_OTEL_ENDPOINT=',
+  // Clé du GlitchTip local (profil « erreurs »).
+  `GLITCHTIP_SECRET_KEY=${token(48)}`,
+  // Uptime Kuma local (profil « supervision ») : les alertes vont dans Mailpit.
+  'KUMA_URL=http://localhost:3012',
+  'KUMA_USERNAME=supervision',
+  `KUMA_PASSWORD=${token(15)}`,
+  'MONITOR_API_URL=',
+  'MONITOR_WEB_URL=',
+  'ALERT_EMAIL_TO=astreinte@ortm.local',
+  'ALERT_EMAIL_FROM=',
+  'ALERT_SMTP_HOST=',
+  'ALERT_SMTP_PORT=',
+  'ALERT_SMTP_USER=',
+  'ALERT_SMTP_PASSWORD=',
+  // Sauvegardes (profil « sauvegarde ») : clés à compléter, voir le runbook.
+  'BACKUP_DATABASE_URL=',
+  'BACKUP_TIME=02:30',
+  'BACKUP_AGE_RECIPIENT=',
+  'BACKUP_S3_ENDPOINT=',
+  'BACKUP_S3_REGION=',
+  'BACKUP_S3_BUCKET=',
+  'BACKUP_S3_ACCESS_KEY_ID=',
+  'BACKUP_S3_SECRET_ACCESS_KEY=',
+  // Jeton partagé entre la sauvegarde et sa sonde.
+  `BACKUP_HEARTBEAT_TOKEN=${randomBytes(16).toString('hex')}`,
+  'BACKUP_HEARTBEAT_URL=',
   // Adresse de l'API pour les serveurs Next.js (site et back-office).
   'API_URL=http://localhost:3333',
   // Adresse publique du back-office : vide en local, l'origine est déduite de l'en-tête Host.

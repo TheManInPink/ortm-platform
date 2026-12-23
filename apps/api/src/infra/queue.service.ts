@@ -13,10 +13,19 @@ import {
 } from '@nestjs/common';
 // File de tâches et adaptateur pour les transactions Prisma.
 import { fromPrisma, PgBoss, type JobWithMetadata, type QueueOptions } from 'pg-boss';
+// Métriques.
+import { metrics, type ObservableResult } from '@opentelemetry/api';
+// Limite du nombre d'erreurs signalées.
+import { perMinute } from '@ortm/observability/server';
 // Type d'une transaction Prisma.
 import type { Prisma } from '@ortm/database';
 // Configuration.
 import { ENV, type Env } from '../config/env.js';
+// Contexte et trace d'un travail de fond.
+import { runBackground } from '../telemetry/background.js';
+import { TELEMETRY_NAME } from '../telemetry/telemetry.js';
+// Signalement des erreurs.
+import { ErrorReporterService } from './error-reporter.service.js';
 
 // Schéma PostgreSQL de pg-boss, à part des tables de Prisma.
 const SCHEMA = 'pgboss';
@@ -122,8 +131,24 @@ export class QueueService implements OnApplicationBootstrap, OnModuleDestroy {
   // Fin du branchement des fonctions de traitement (attendue par drain()).
   private workers: Promise<void> = Promise.resolve();
 
-  // Configuration.
-  constructor(@Inject(ENV) private readonly env: Env) {}
+  // Nombre de tâches par file et par état, relevé avant chaque envoi des métriques.
+  private readonly gauge = metrics
+    .getMeter(TELEMETRY_NAME)
+    .createObservableGauge('ortm.queue.jobs', { description: 'Tâches de la file, par état' });
+  // Fonction de relevé (gardée pour pouvoir la retirer à l'arrêt).
+  private readonly observe = async (result: ObservableResult): Promise<void> => {
+    // Base injoignable : pas de mesure cette fois-ci.
+    const states = await this.states().catch(() => []);
+    for (const { name, queued, active, failed } of states)
+      for (const [state, count] of Object.entries({ queued, active, failed }))
+        result.observe(count, { 'ortm.queue.name': name, 'ortm.queue.state': state });
+  };
+
+  // Configuration et signalement des erreurs.
+  constructor(
+    @Inject(ENV) private readonly env: Env,
+    private readonly errors: ErrorReporterService,
+  ) {}
 
   // Un module déclare la fonction qui traite une file (dans son onModuleInit).
   register<T>(name: QueueName, handler: (job: QueueJob<T>) => Promise<void>): void {
@@ -156,8 +181,14 @@ export class QueueService implements OnApplicationBootstrap, OnModuleDestroy {
       schedule: false,
       migrate: true,
     });
-    // Une erreur de fond (connexion perdue…) ne doit jamais arrêter l'API.
-    boss.on('error', (error) => this.logger.error(`pg-boss : ${error.message}`));
+    // Une erreur de fond (connexion perdue…) ne doit jamais arrêter l'API. Base coupée, chaque
+    // file répète la même sans arrêt : le journal les garde toutes, mais une seule par minute est
+    // signalée, pour ne pas noyer les autres erreurs.
+    const mayReport = perMinute(1);
+    boss.on('error', (error) => {
+      this.logger.error(`pg-boss : ${error.message}`);
+      if (mayReport()) this.errors.report(error, { source: 'file' });
+    });
     // Création ou mise à jour du schéma « pgboss ».
     await boss.start();
     // Chaque file avec ses règles de reprise. Une file existante prend les règles du code.
@@ -180,11 +211,14 @@ export class QueueService implements OnApplicationBootstrap, OnModuleDestroy {
   onApplicationBootstrap(): void {
     // Rien à traiter ici.
     if (!this.env.QUEUE_WORKERS_ENABLED || this.handlers.size === 0) return;
+    // Relevé des compteurs, seulement si les métriques sont envoyées quelque part.
+    if (this.env.OTEL_EXPORTER_OTLP_ENDPOINT) this.gauge.addCallback(this.observe);
     // Non attendu : la mise en service de l'API ne dépend pas de la file.
     this.workers = this.startWorkers().catch((error: unknown) => {
       this.logger.error(
         `Traitement de la file impossible : ${error instanceof Error ? error.message : error}`,
       );
+      this.errors.report(error, { source: 'file' });
     });
   }
 
@@ -203,15 +237,28 @@ export class QueueService implements OnApplicationBootstrap, OnModuleDestroy {
           includeMetadata: true,
         },
         async (jobs: JobWithMetadata<unknown>[]) => {
-          for (const job of jobs)
-            await handler({
-              id: job.id,
-              // Chaque file connaît la forme de ses données (déclarée dans register()).
-              data: job.data as never,
-              retryCount: job.retryCount,
-              // pg-boss donne la limite d'essais de la tâche elle-même.
-              lastAttempt: job.retryCount >= job.retryLimit,
+          for (const job of jobs) {
+            // pg-boss donne la limite d'essais de la tâche elle-même.
+            const lastAttempt = job.retryCount >= job.retryLimit;
+            // Chaque tâche a son propre identifiant et sa propre trace.
+            await runBackground('file', name, async () => {
+              try {
+                await handler({
+                  id: job.id,
+                  // Chaque file connaît la forme de ses données (déclarée dans register()).
+                  data: job.data as never,
+                  retryCount: job.retryCount,
+                  lastAttempt,
+                });
+              } catch (error) {
+                // Un échec suivi d'un nouvel essai est normal (antivirus qui redémarre, serveur de
+                // courriel saturé). On ne signale que l'abandon.
+                if (lastAttempt) this.errors.report(error, { source: 'file', job: name });
+                // pg-boss doit voir l'échec pour prévoir la suite.
+                throw error;
+              }
             });
+          }
         },
       );
     }
@@ -334,6 +381,8 @@ export class QueueService implements OnApplicationBootstrap, OnModuleDestroy {
 
   // Arrêt propre : on attend un peu la fin des tâches en cours.
   async onModuleDestroy(): Promise<void> {
+    // Le dernier envoi des métriques a lieu après : il ne doit pas rouvrir la file.
+    this.gauge.removeCallback(this.observe);
     // Jamais démarré.
     if (!this.boss) return;
     const boss = await this.boss.catch(() => null);

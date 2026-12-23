@@ -54,6 +54,9 @@ const eslintConfig = [
           enforceBuildableLibDependency: true,
           // Les fichiers de configuration peuvent importer la racine.
           allow: ['^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$'],
+          // Cette bibliothèque a plusieurs entrées. Les fronts chargent « server » à la demande
+          // (instrumentation.ts) et les autres normalement : c'est voulu, chacune est à part.
+          checkDynamicDependenciesExceptions: ['^@ortm/observability(/|$)'],
           // Règles d'architecture.
           depConstraints: [
             {
@@ -80,7 +83,7 @@ const eslintConfig = [
               // Une application (API, site, back-office) n'importe que des bibliothèques,
               // jamais une autre application.
               sourceTag: 'type:app',
-              onlyDependOnLibsWithTags: ['type:data', 'type:domain', 'type:ui'],
+              onlyDependOnLibsWithTags: ['type:data', 'type:domain', 'type:ui', 'type:util'],
             },
             {
               // Les tests Playwright passent par le navigateur : ils n'importent aucun projet.
@@ -101,6 +104,11 @@ const eslintConfig = [
               // Les composants d'interface ne touchent ni la base ni les secrets.
               sourceTag: 'type:ui',
               onlyDependOnLibsWithTags: ['type:ui', 'type:domain'],
+            },
+            {
+              // Les outils techniques (supervision) ne connaissent ni le métier ni les données.
+              sourceTag: 'type:util',
+              onlyDependOnLibsWithTags: ['type:util'],
             },
           ],
         },

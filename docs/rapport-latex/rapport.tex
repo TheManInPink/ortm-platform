@@ -180,6 +180,9 @@ Pour l'étape 7, on a ajouté pg-boss 12.41 pour la file de tâches, sharp 0.35.
 et le SDK AWS 3.1189 pour le stockage S3. Avant de choisir un service S3 auto-hébergé, on a
 vérifié l'état de MinIO : son édition libre n'est plus maintenue et son dépôt est archivé. On a
 donc pris Garage 2.6, avec Cloudflare R2 pour la mise en ligne.
+Pour l'étape 8, on a ajouté OpenTelemetry pour les traces et les mesures, GlitchTip 7 pour les
+erreurs, Uptime Kuma 2.5 pour les alertes, et age avec rclone pour les sauvegardes. Tous sont
+libres et peuvent tourner sur un serveur de l'ORTM.
 
 % ---------------------------------------------------------------------------------------
 \subsection{Le socle des deux fronts}
@@ -395,6 +398,32 @@ devient un article publié à sa date d'origine, et son ancienne adresse redirig
 les liens partagés sur les réseaux et ceux des moteurs de recherche continuent de marcher. Les
 problèmes vont dans un journal, et une erreur sur un article n'arrête pas les autres.
 
+\subsection{Supervision et sauvegardes}
+L'étape 8 répond à trois questions. Quelque chose s'est cassé : quoi, et pourquoi ? Le site est
+en panne : qui est prévenu ? La base est perdue : combien de temps pour la remettre ?
+
+Les erreurs de l'API et des deux fronts vont dans GlitchTip, un serveur libre. Les outils
+habituels envoient beaucoup d'informations sur la personne : adresse IP, navigateur, adresse de
+la page. On fait l'inverse. Chaque erreur est reconstruite à partir d'une liste fermée, et tout le
+reste est jeté. Un identifiant de requête relie l'erreur aux journaux et aux traces : à partir de
+la référence affichée à l'écran, on retrouve ce qui s'est passé d'un bout à l'autre.
+
+L'API envoie aussi ses traces et ses mesures avec OpenTelemetry, un standard que tous les outils
+acceptent. On y ajoute la vitesse du site vue par les visiteurs (Web Vitals). On garde seulement
+le type de la page, jamais son adresse : on ne sait donc pas ce que lit une personne.
+
+Uptime Kuma surveille l'API avec sa base, la page d'accueil et la sauvegarde. On a essayé les
+alertes avec de vraies pannes, en coupant la base et le site. Le courriel d'alerte est
+arrivé environ 100 secondes après la panne, et celui du retour environ 53 secondes après la
+remise en route. L'essai a été fait en
+local, avec une boîte aux lettres de test.
+
+Enfin, la base est sauvegardée chaque nuit dans un stockage séparé. Le fichier est chiffré avec
+une clé publique, et la clé privée qui permet de le relire n'est sur aucun serveur. Un script
+refait toute la restauration dans une base neuve et compare chaque table avec l'original.
+Avec une base de 165~Mo et 240\,189 lignes, la remise en service a pris 101 secondes
+sur un poste de développement, et toutes les lignes étaient identiques. La CI relance cet essai à chaque pull request.
+
 % ---------------------------------------------------------------------------------------
 \section{Sécurité}
 On s'est appuyé sur le classement de l'OWASP~\cite{owasp}, en particulier sur le contrôle d'accès,
@@ -469,15 +498,21 @@ un échec définitif, une relance à la main, et aucun courriel en double. L'imp
 blanc puis pour de vrai, deux fois de suite, sans doublon. On a aussi fait l'essai avec un vrai
 Garage et un vrai ClamAV lancés avec Docker.
 
+Pour l'étape 8, un test joue le rôle de GlitchTip et reçoit les erreurs. Il vérifie qu'un
+courriel, une adresse IP ou le nom d'un navigateur n'y arrivent jamais, et que les valeurs des
+requêtes SQL ne sont pas dans les traces. Deux tests Playwright font la même vérification depuis
+un vrai navigateur, avec un courriel tapé dans la recherche. La sauvegarde et les alertes ont
+chacune leur essai complet, dans des conteneurs jetables.
+
 \begin{center}
 \begin{tabular}{|l|r|l|}
   \hline
   \textbf{Type de test} & \textbf{Nombre} & \textbf{Résultat} \\ \hline
-  Tests unitaires du back-end (domaine, API, client) & 89 & Réussis \\ \hline
-  Tests unitaires des fronts (composants, site, back-office) & 333 & Réussis \\ \hline
-  Tests de bout en bout de l'API & 103 & Réussis \\ \hline
-  Tests Playwright des fronts (dont axe à 320 pixels) & 139 & Réussis \\ \hline
-  Requêtes Postman & 38 & Réussies \\ \hline
+  Tests unitaires du back-end (domaine, API, client, erreurs) & 129 & Réussis \\ \hline
+  Tests unitaires des fronts (composants, site, back-office) & 336 & Réussis \\ \hline
+  Tests de bout en bout de l'API & 112 & Réussis \\ \hline
+  Tests Playwright des fronts (dont axe à 320 pixels) & 144 & Réussis \\ \hline
+  Requêtes Postman & 40 & Réussies \\ \hline
 \end{tabular}
 \end{center}
 
@@ -511,7 +546,9 @@ l'institution, des réglages et des comptes, l'envoi de la lettre d'information 
 la file de tâches. Le site public a son accueil, ses articles, ses communiqués, son audiovisuel
 et les pages de la Direction. L'import de l'ancien site attend un fichier d'export : le site
 actuel refuse les lectures automatiques, et l'outil qui le fait tourner n'est pas connu. Le
-compte Cloudflare R2 reste à créer. La suite du projet ajoute la supervision et les sauvegardes. Les journaux et les
+compte Cloudflare R2 reste à créer. La supervision et les sauvegardes sont prêtes et essayées en
+local. En ligne, il faudra une petite machine chez un autre hébergeur, un stockage pour les
+sauvegardes et deux personnes pour garder la clé privée. Les journaux et les
 émissions n'ont pas encore d'écran dans le back-office : pour l'instant, on les gère par l'API.
 Les deux applications restent séparées, pour que le code de l'administration ne soit jamais
 envoyé aux visiteurs.

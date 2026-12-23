@@ -6,6 +6,10 @@
 # Base et API     : docker compose --profile api up -d --build
 # Avec les fronts : docker compose --profile api --profile fronts up -d --build
 # Outils en plus  : docker compose --profile outils up -d   (pgAdmin, Mailpit)
+# Disponibilité   : docker compose --profile supervision up -d (Uptime Kuma), puis « pnpm supervision:init »
+# Erreurs         : docker compose --profile erreurs up -d   (GlitchTip)
+# Traces, mesures : docker compose --profile traces up -d    (Grafana et OpenTelemetry)
+# Sauvegardes     : docker compose --profile sauvegarde up -d --build (une par jour)
 # Stockage S3     : docker compose --profile stockage up -d  (Garage), puis « pnpm stockage:init »
 # Antivirus       : docker compose --profile antivirus up -d (ClamAV, premier démarrage lent)
 services:
@@ -75,6 +79,10 @@ services:
       LIVE_PROVIDER: fake
       # Les fronts transmettent l'adresse du visiteur avec ce secret (voir web et admin).
       BFF_SHARED_SECRET: ${BFF_SHARED_SECRET:-}
+      # Supervision, éteinte si ces lignes sont vides dans .env. Vu depuis un conteneur, GlitchTip
+      # s'appelle « glitchtip:8000 » et le collecteur « otel:4318 », pas « localhost ».
+      SENTRY_DSN: ${DOCKER_SENTRY_DSN:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${DOCKER_OTEL_ENDPOINT:-}
       # Après chaque publication, l'API prévient le site par le réseau Docker.
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}
       REVALIDATE_URL: http://web:3000/api/revalidate
@@ -102,6 +110,8 @@ services:
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}
       # Même secret que l'API : elle croit alors l'adresse du visiteur (lettre d'information).
       BFF_SHARED_SECRET: ${BFF_SHARED_SECRET:-}
+      # Suivi des erreurs du site et de ses pages dans le navigateur.
+      SENTRY_DSN: ${DOCKER_SENTRY_DSN:-}
     ports:
       # http://localhost:3010
       - '127.0.0.1:3010:3000'
@@ -124,6 +134,8 @@ services:
       API_URL: http://api:3333
       # Même secret que l'API : elle croit alors l'adresse du visiteur envoyée par le BFF.
       BFF_SHARED_SECRET: ${BFF_SHARED_SECRET:-}
+      # Suivi des erreurs du back-office.
+      SENTRY_DSN: ${DOCKER_SENTRY_DSN:-}
     ports:
       # http://localhost:3011
       - '127.0.0.1:3011:3001'
@@ -147,8 +159,9 @@ services:
 
   # Boîte aux lettres de test : aucun courriel ne sort de la machine.
   mailpit:
-    image: axllent/mailpit:latest
-    profiles: [outils]
+    image: axllent/mailpit:v1.35.1
+    # Lancée aussi avec la supervision : elle reçoit les courriels d'alerte des essais.
+    profiles: [outils, supervision]
     ports:
       # Interface web http://localhost:8025, SMTP sur 1025.
       - '127.0.0.1:8025:8025'
@@ -185,9 +198,106 @@ services:
     ports:
       - '127.0.0.1:3310:3310'
 
+  # Sondes de disponibilité et alertes. En local, c'est pour apprendre et pour essayer. En ligne,
+  # il doit tourner sur une AUTRE machine que ce qu'il surveille, sinon il tombe en même temps.
+  uptime-kuma:
+    image: louislam/uptime-kuma:2.5.13-slim
+    profiles: [supervision]
+    restart: unless-stopped
+    environment:
+      # Base SQLite dans le volume : pas de page de choix au premier démarrage.
+      UPTIME_KUMA_DB_TYPE: sqlite
+      # Heures affichées dans l'interface et dans les courriels.
+      TZ: Africa/Bamako
+    volumes:
+      - kuma-data:/app/data
+    ports:
+      # http://localhost:3012 (compte : KUMA_USERNAME et KUMA_PASSWORD dans .env)
+      - '127.0.0.1:3012:3001'
+
+  # Suivi des erreurs : GlitchTip, un serveur libre qui parle le même langage que Sentry.
+  glitchtip:
+    image: glitchtip/glitchtip:7.0.3
+    profiles: [erreurs]
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://glitchtip:${POSTGRES_PASSWORD}@glitchtip-db:5432/glitchtip
+      SECRET_KEY: ${GLITCHTIP_SECRET_KEY:-}
+      # Pas de Valkey : PostgreSQL suffit pour cette charge.
+      VALKEY_URL: ''
+      GLITCHTIP_DOMAIN: http://localhost:8000
+      # Courriels dans la boîte de test (profil « outils » ou « supervision »).
+      EMAIL_URL: smtp://mailpit:1025
+      DEFAULT_FROM_EMAIL: glitchtip@ortm.local
+      # Les événements sont effacés au bout de 30 jours.
+      GLITCHTIP_RETENTION_DAYS: '30'
+    ports:
+      # http://localhost:8000 : créer un compte, une organisation et un projet, puis copier le DSN.
+      - '127.0.0.1:8000:8000'
+    depends_on:
+      glitchtip-db:
+        condition: service_healthy
+
+  # Base de GlitchTip, séparée de celle de l'ORTM.
+  glitchtip-db:
+    image: postgres:18-alpine
+    profiles: [erreurs]
+    restart: unless-stopped
+    # Réglage conseillé par GlitchTip, qui découpe ses tables par jour.
+    command: ['postgres', '-c', 'max_locks_per_transaction=512']
+    environment:
+      POSTGRES_USER: glitchtip
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: glitchtip
+    volumes:
+      - glitchtip-pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U glitchtip']
+      interval: 5s
+      retries: 10
+
+  # Traces et mesures : collecteur OpenTelemetry et Grafana dans une seule image, faite pour le
+  # développement. L'API lui envoie ses données avec OTEL_EXPORTER_OTLP_ENDPOINT.
+  otel:
+    image: grafana/otel-lgtm:0.44.0
+    profiles: [traces]
+    restart: unless-stopped
+    ports:
+      # Grafana : http://localhost:3013
+      - '127.0.0.1:3013:3000'
+      # Réception OTLP en HTTP.
+      - '127.0.0.1:4318:4318'
+
+  # Sauvegarde chiffrée de la base, une fois par jour (voir tools/sauvegarde).
+  # Tout de suite : docker compose --profile sauvegarde run --rm sauvegarde sauvegarder
+  sauvegarde:
+    build:
+      context: tools/sauvegarde
+    profiles: [sauvegarde]
+    restart: unless-stopped
+    environment:
+      # Heure du passage quotidien, 02:30 par défaut.
+      BACKUP_TIME: ${BACKUP_TIME:-02:30}
+      # Par défaut, la base de cette pile. En ligne, l'adresse externe de la base de production.
+      BACKUP_DATABASE_URL: ${BACKUP_DATABASE_URL:-postgresql://ortm:${POSTGRES_PASSWORD}@postgres:5432/ortm}
+      # Clé publique : elle chiffre, mais ne peut rien relire.
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
+      # Stockage séparé de celui des médias, avec sa propre clé.
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-http://garage:3900}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION:-garage}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-ortm-sauvegardes}
+      BACKUP_S3_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:-}
+      BACKUP_S3_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:-}
+      # Uptime Kuma est prévenu après chaque passage.
+      BACKUP_HEARTBEAT_URL: ${BACKUP_HEARTBEAT_URL:-http://uptime-kuma:3001/api/push/${BACKUP_HEARTBEAT_TOKEN:-}}
+
 volumes:
   # Données PostgreSQL.
   pgdata:
+  # Réglages et historique d'Uptime Kuma.
+  kuma-data:
+  # Base de GlitchTip.
+  glitchtip-pgdata:
   # Données de Garage.
   garage-meta:
   garage-data:

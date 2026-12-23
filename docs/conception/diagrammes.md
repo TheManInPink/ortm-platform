@@ -256,10 +256,11 @@ sequenceDiagram
   API-->>BFF: 401
 ```
 
-## Déploiement visé : site sur Vercel, API et base sur Render, médias sur un stockage S3.
+## Déploiement visé : site sur Vercel, API et base sur Render, médias sur un stockage S3,
 
 ```mermaid
-%% Déploiement visé : site sur Vercel, API et base sur Render, médias sur un stockage S3.
+%% Déploiement visé : site sur Vercel, API et base sur Render, médias sur un stockage S3,
+%% supervision et sauvegardes sur une machine à part, chez un autre hébergeur.
 flowchart LR
   subgraph Internet
     N([Navigateur])
@@ -273,6 +274,13 @@ flowchart LR
     API[API NestJS]
     DB[(PostgreSQL 18)]
   end
+  subgraph Secours[Petite machine, autre hébergeur]
+    UK[Uptime Kuma]
+    SV[Sauvegarde quotidienne]
+  end
+  GT[GlitchTip : erreurs]
+  OT[Collecteur OpenTelemetry]
+  S3B[(Stockage S3 des sauvegardes, chiffrées)]
   S3[(Stockage S3 : R2, Garage…)]
   YT[YouTube Data API]
   SMTP[Serveur SMTP]
@@ -287,6 +295,16 @@ flowchart LR
   API --> S3
   API --> YT
   API --> SMTP
+  API -. erreurs .-> GT
+  W -. erreurs .-> GT
+  AD -. erreurs .-> GT
+  API -. traces et mesures .-> OT
+  UK -- sonde --> API
+  UK -- sonde --> W
+  SV -- pg_dump --> DB
+  SV -- fichier chiffré --> S3B
+  SV -- réussite ou échec --> UK
+  UK -- alerte --> SMTP
   GH -- CI verte --> Render
   GH -- CI verte --> Vercel
 ```

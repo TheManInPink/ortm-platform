@@ -2,7 +2,7 @@
 
 Ce dépôt contient la nouvelle plateforme numérique de l'Office de Radio et Télévision du Mali (ORTM). L'idée n'est pas de refaire un simple site d'actualités : la plateforme gère aussi la rédaction (relecture, publication), les directs YouTube et leurs replays, et les publications officielles comme les communiqués du Conseil des ministres.
 
-Le **back-end est terminé** : une API NestJS qui répond en REST et en GraphQL, avec sa base PostgreSQL. Les deux fronts en Next.js 16 existent aussi. Le back-office permet déjà tout le circuit d'un article : connexion, écrans obligatoires du compte, rédaction, relecture et publication (voir [son README](apps/admin/README.md)). Le site public a son accueil (directs, journaux du jour, articles à la une), ses listes d'articles avec filtres, ses pages d'articles, de rubriques, de régions et de communiqués. Depuis l'étape 5, il a aussi les journaux télévisés, les émissions de chaque chaîne, les radios en direct, la rubrique Sport et les directs, dont la page devient celle du replay. Ses lecteurs ne démarrent jamais seuls. Ses pages sont mises en cache et se rafraîchissent dès que l'API annonce une publication (voir [son README](apps/web/README.md)). Le back-office a aussi sa régie des directs. Depuis l'étape 6, le site a les pages de la Direction générale (appels d'offres, tarifs, anciens directeurs généraux) et celle de chaque communiqué, et le back-office gère les communiqués, les documents de la Direction, les réglages du site, les comptes et leurs permissions, les redirections, et montre le journal d'audit. Depuis l'étape 7, les fichiers peuvent aller dans un stockage S3 (Cloudflare R2, ou Garage auto-hébergé) avec des liens signés pour les fichiers privés, les photos sont réduites et perdent leur position GPS, les documents passent par l'antivirus ClamAV avant de pouvoir être publiés, la lettre d'information part par une file de tâches (pg-boss) avec nouvelles tentatives et suivi, et un script reprend les articles de l'ancien site ortm.ml. La suite est dans [la feuille de route](docs/FEUILLE-DE-ROUTE.md).
+Le **back-end est terminé** : une API NestJS qui répond en REST et en GraphQL, avec sa base PostgreSQL. Les deux fronts en Next.js 16 existent aussi. Le back-office permet déjà tout le circuit d'un article : connexion, écrans obligatoires du compte, rédaction, relecture et publication (voir [son README](apps/admin/README.md)). Le site public a son accueil (directs, journaux du jour, articles à la une), ses listes d'articles avec filtres, ses pages d'articles, de rubriques, de régions et de communiqués. Depuis l'étape 5, il a aussi les journaux télévisés, les émissions de chaque chaîne, les radios en direct, la rubrique Sport et les directs, dont la page devient celle du replay. Ses lecteurs ne démarrent jamais seuls. Ses pages sont mises en cache et se rafraîchissent dès que l'API annonce une publication (voir [son README](apps/web/README.md)). Le back-office a aussi sa régie des directs. Depuis l'étape 6, le site a les pages de la Direction générale (appels d'offres, tarifs, anciens directeurs généraux) et celle de chaque communiqué, et le back-office gère les communiqués, les documents de la Direction, les réglages du site, les comptes et leurs permissions, les redirections, et montre le journal d'audit. Depuis l'étape 7, les fichiers peuvent aller dans un stockage S3 (Cloudflare R2, ou Garage auto-hébergé) avec des liens signés pour les fichiers privés, les photos sont réduites et perdent leur position GPS, les documents passent par l'antivirus ClamAV avant de pouvoir être publiés, la lettre d'information part par une file de tâches (pg-boss) avec nouvelles tentatives et suivi, et un script reprend les articles de l'ancien site ortm.ml. Depuis l'étape 8, les erreurs sont suivies dans GlitchTip sans donnée personnelle, l'API envoie ses traces et ses mesures avec OpenTelemetry, Uptime Kuma prévient en cas de panne, et la base est sauvegardée chaque nuit, chiffrée, avec une restauration essayée pour de vrai. La suite est dans [la feuille de route](docs/FEUILLE-DE-ROUTE.md).
 
 Le projet est un monorepo Nx. On utilise **uniquement pnpm**.
 
@@ -53,26 +53,46 @@ pnpm import:ancien-site --source export.json --auteur redaction # import réel a
 
 Chaque ancien article devient un article publié, et son ancienne adresse redirige vers la nouvelle. Les problèmes vont dans un journal `.local/import/journal-<date>.jsonl`.
 
+## Supervision et sauvegardes
+
+Tout est éteint par défaut. Chaque outil a son profil Docker, et on les lance un par un :
+
+```bash
+docker compose --profile erreurs up -d       # GlitchTip : les erreurs de l'API et des deux fronts
+docker compose --profile traces up -d        # Grafana et OpenTelemetry : traces et mesures
+docker compose --profile supervision up -d   # Uptime Kuma : sondes et alertes par courriel
+pnpm supervision:init                        # crée son compte, ses sondes et son courriel d'alerte
+```
+
+Un `.env` créé avant l'étape 8 n'a pas ces réglages. Ajoutez ceux de `.env.example` dont vous avez besoin (`SENTRY_DSN`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `KUMA_*`, `BACKUP_*`...).
+
+Deux scripts prouvent que tout marche, dans des conteneurs jetables qui ne touchent pas à votre base. `pnpm sauvegarde:essai` sauvegarde une base, la chiffre, l'envoie dans un stockage S3, la restaure ailleurs et compare chaque table. `pnpm supervision:essai` coupe vraiment la base et le site, et attend les courriels d'alerte.
+
+Les procédures : [supervision et alertes](docs/runbooks/supervision-et-alertes.md), [sauvegarde et restauration](docs/runbooks/sauvegarde-restauration.md).
+
 ## Les ports
 
 On a choisi des ports qui n'entrent pas en conflit avec un PostgreSQL déjà installé (souvent sur 5432).
 
-| Port         | Utilisation                                                     |
-| ------------ | --------------------------------------------------------------- |
-| 3000         | site public Next.js (`pnpm dev:web`)                            |
-| 3001         | back-office Next.js (`pnpm dev:admin`)                          |
-| 3010 et 3011 | site public et back-office dans Docker                          |
-| 3100 et 3101 | site public et back-office pendant les tests Playwright         |
-| 3102         | back-office branché sur la vraie API (parcours Playwright)      |
-| 3190 et 3191 | fausse API des tests Playwright                                 |
-| 3192         | vraie API du parcours Playwright du back-office                 |
-| 3333         | API en développement                                            |
-| 3334         | API dans Docker                                                 |
-| 5433         | PostgreSQL du projet (`pnpm db:start`)                          |
-| 5434         | PostgreSQL dans Docker                                          |
-| 5050 et 8025 | pgAdmin et Mailpit (`docker compose --profile outils up -d`)    |
-| 3900         | Garage, stockage S3 (`docker compose --profile stockage up -d`) |
-| 3310         | ClamAV (`docker compose --profile antivirus up -d`)             |
+| Port         | Utilisation                                                        |
+| ------------ | ------------------------------------------------------------------ |
+| 3000         | site public Next.js (`pnpm dev:web`)                               |
+| 3001         | back-office Next.js (`pnpm dev:admin`)                             |
+| 3010 et 3011 | site public et back-office dans Docker                             |
+| 3100 et 3101 | site public et back-office pendant les tests Playwright            |
+| 3102         | back-office branché sur la vraie API (parcours Playwright)         |
+| 3190 et 3191 | fausse API des tests Playwright                                    |
+| 3192         | vraie API du parcours Playwright du back-office                    |
+| 3333         | API en développement                                               |
+| 3334         | API dans Docker                                                    |
+| 5433         | PostgreSQL du projet (`pnpm db:start`)                             |
+| 5434         | PostgreSQL dans Docker                                             |
+| 5050 et 8025 | pgAdmin et Mailpit (`docker compose --profile outils up -d`)       |
+| 3012         | Uptime Kuma (`docker compose --profile supervision up -d`)         |
+| 8000         | GlitchTip (`docker compose --profile erreurs up -d`)               |
+| 3013 et 4318 | Grafana et OpenTelemetry (`docker compose --profile traces up -d`) |
+| 3900         | Garage, stockage S3 (`docker compose --profile stockage up -d`)    |
+| 3310         | ClamAV (`docker compose --profile antivirus up -d`)                |
 
 ## Vérifier son travail
 
@@ -85,7 +105,10 @@ On a choisi des ports qui n'entrent pas en conflit avec un PostgreSQL déjà ins
 | `pnpm postman`            | collection Postman contre l'API lancée (comptes de démo nécessaires)                                                                          |
 | `pnpm contract`           | régénère `apps/api/contract` (OpenAPI et schéma GraphQL)                                                                                      |
 | `pnpm import:ancien-site` | importe les articles de l'ancien site depuis un export JSON (`--dry-run` pour un essai à blanc)                                               |
-| `pnpm stockage:init`      | prépare le Garage local : compartiment `ortm-medias` et clé d'accès                                                                           |
+| `pnpm stockage:init`      | prépare le Garage local : compartiments des médias et des sauvegardes, avec une clé chacun                                                    |
+| `pnpm supervision:init`   | règle Uptime Kuma : compte, courriel d'alerte et trois sondes                                                                                 |
+| `pnpm supervision:essai`  | essai des alertes avec de vraies pannes, dans des conteneurs jetables                                                                         |
+| `pnpm sauvegarde:essai`   | essai chronométré de la sauvegarde et de la restauration                                                                                      |
 | `pnpm graph`              | graphe des dépendances entre projets                                                                                                          |
 | `pnpm diagrams`           | régénère les diagrammes UML en images                                                                                                         |
 | `pnpm format`             | met en forme tout le code                                                                                                                     |
@@ -94,17 +117,18 @@ Avant le premier `pnpm test:e2e`, il faut télécharger une fois le navigateur d
 
 Ces commandes appellent des cibles Nx. Voici la liste exacte, si on veut les lancer directement (`pnpm nx run <projet>:<cible>`) :
 
-| Projet       | Cibles                                                                                                   |
-| ------------ | -------------------------------------------------------------------------------------------------------- |
-| `api`        | `build`, `serve`, `test`, `e2e`, `contract`, `lint`, `typecheck`                                         |
-| `domain`     | `build`, `test`, `lint`, `typecheck`                                                                     |
-| `database`   | `generate`, `build`, `migrate-deploy`, `migrate-dev`, `seed`, `seed-demo`, `studio`, `lint`, `typecheck` |
-| `api-client` | `generate`, `build`, `test`, `lint`, `typecheck`                                                         |
-| `web`        | `dev`, `build`, `start`, `test`, `lint`, `typecheck`                                                     |
-| `admin`      | `dev`, `build`, `start`, `test`, `lint`, `typecheck`                                                     |
-| `web-e2e`    | `e2e`, `lint`, `typecheck`                                                                               |
-| `admin-e2e`  | `e2e`, `lint`, `typecheck`                                                                               |
-| `ui`         | `test`, `lint`, `typecheck`                                                                              |
+| Projet          | Cibles                                                                                                   |
+| --------------- | -------------------------------------------------------------------------------------------------------- |
+| `api`           | `build`, `serve`, `test`, `e2e`, `contract`, `lint`, `typecheck`                                         |
+| `domain`        | `build`, `test`, `lint`, `typecheck`                                                                     |
+| `database`      | `generate`, `build`, `migrate-deploy`, `migrate-dev`, `seed`, `seed-demo`, `studio`, `lint`, `typecheck` |
+| `api-client`    | `generate`, `build`, `test`, `lint`, `typecheck`                                                         |
+| `web`           | `dev`, `build`, `start`, `test`, `lint`, `typecheck`                                                     |
+| `admin`         | `dev`, `build`, `start`, `test`, `lint`, `typecheck`                                                     |
+| `web-e2e`       | `e2e`, `lint`, `typecheck`                                                                               |
+| `admin-e2e`     | `e2e`, `lint`, `typecheck`                                                                               |
+| `observability` | `build`, `test`, `lint`, `typecheck`                                                                     |
+| `ui`            | `test`, `lint`, `typecheck`                                                                              |
 
 ## Comment le dépôt est organisé
 
@@ -118,6 +142,7 @@ apps/admin-e2e      les tests Playwright du back-office
 packages/domain     les règles métier et les schémas Zod, partagés avec les fronts
 packages/database   le schéma Prisma, les migrations et les données de référence
 packages/api-client le client typé (REST et GraphQL) des fronts
+packages/observability le suivi des erreurs, sans donnée personnelle (API et fronts)
 packages/ui         le thème Tailwind aux couleurs de l'ORTM et les composants communs
 postman             la collection de recette et ses environnements
 images/logos        les logos vectoriels (provisoires)
@@ -179,7 +204,7 @@ Ce sont les options TypeScript communes à tous les projets. Chaque projet en h�
 
 ### `tsconfig.json`
 
-Il ne compile rien lui-même. Il hérite de `tsconfig.base.json` et liste tous les projets TypeScript du dépôt : l'API, les deux fronts et leurs tests Playwright, le domaine, la base de données, le client typé et les composants. C'est Nx qui tient cette liste à jour (`pnpm nx sync`), et la CI échoue si elle n'est plus juste. `compileOnSave` est à `false`, donc l'éditeur ne compile pas tout seul à l'enregistrement. `compilerOptions` est vide, il n'y a aucune option en plus de la base.
+Il ne compile rien lui-même. Il hérite de `tsconfig.base.json` et liste tous les projets TypeScript du dépôt : l'API, les deux fronts et leurs tests Playwright, le domaine, la base de données, le client typé, le suivi des erreurs et les composants. C'est Nx qui tient cette liste à jour (`pnpm nx sync`), et la CI échoue si elle n'est plus juste. `compileOnSave` est à `false`, donc l'éditeur ne compile pas tout seul à l'enregistrement. `compilerOptions` est vide, il n'y a aucune option en plus de la base.
 
 ### `.vscode/launch.json`
 
@@ -207,7 +232,7 @@ Ils n'ont jamais eu de commentaires. Les scripts de la racine sont décrits dans
 
 ## Documentation
 
-Le [rapport technique](docs/RAPPORT-TECHNIQUE.md) explique nos choix et ce qu'on a écarté. Les [décisions d'architecture](docs/adr/README.md) les reprennent une par une. On trouve aussi les [diagrammes UML et l'ERD](docs/conception/diagrammes.md), les [procédures](docs/runbooks) (déploiement, essai YouTube, sauvegardes, secrets, Git), l'[état d'avancement](docs/CONFORMITE.md), les [propositions encore ouvertes](docs/PROPOSITIONS.md) et le [rapport LaTeX](docs/rapport-latex/rapport.pdf).
+Le [rapport technique](docs/RAPPORT-TECHNIQUE.md) explique nos choix et ce qu'on a écarté. Les [décisions d'architecture](docs/adr/README.md) les reprennent une par une. On trouve aussi les [diagrammes UML et l'ERD](docs/conception/diagrammes.md), les [procédures](docs/runbooks) (déploiement, essai YouTube, supervision, sauvegardes, secrets, Git), l'[état d'avancement](docs/CONFORMITE.md), les [propositions encore ouvertes](docs/PROPOSITIONS.md) et le [rapport LaTeX](docs/rapport-latex/rapport.pdf).
 
 ## À propos des logos
 

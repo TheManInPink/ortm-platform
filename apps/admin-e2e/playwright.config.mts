@@ -61,7 +61,12 @@ export default defineConfig({
       command: 'pnpm exec next start --port 3101 --hostname 127.0.0.1',
       cwd: adminDir,
       url: `${socleURL}/connexion`,
-      env: { NODE_ENV: 'production', API_URL: fakeApiUrl },
+      // La fausse API joue aussi le rôle de GlitchTip.
+      env: {
+        NODE_ENV: 'production',
+        API_URL: fakeApiUrl,
+        SENTRY_DSN: 'http://cle@127.0.0.1:3191/1',
+      },
       reuseExistingServer: !isCI,
       // Le premier démarrage peut être lent sur une machine chargée.
       timeout: 120_000,

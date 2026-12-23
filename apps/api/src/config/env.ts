@@ -63,6 +63,15 @@ const envSchema = z
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
+    // Suivi des erreurs : adresse (DSN) du projet GlitchTip ou Sentry. Vide : rien n'est envoyé.
+    SENTRY_DSN: optional.pipe(z.url().optional()),
+    // Version déployée (empreinte du commit), jointe aux erreurs et aux traces. Render donne la
+    // sienne dans RENDER_GIT_COMMIT (voir loadEnv).
+    RELEASE: optional,
+    // Traces et métriques : adresse du collecteur OpenTelemetry (OTLP sur HTTP). Vide : éteint.
+    // Les autres variables standard (OTEL_EXPORTER_OTLP_HEADERS, OTEL_TRACES_SAMPLER...) sont
+    // lues directement par le kit OpenTelemetry.
+    OTEL_EXPORTER_OTLP_ENDPOINT: optional.pipe(z.url().optional()),
     // Tâches planifiées.
     JOBS_ENABLED: bool(true),
     // Introspection GraphQL et GraphiQL.
@@ -220,7 +229,11 @@ export const ENV = Symbol('ENV');
 // Valide un ensemble de variables et produit un message clair en cas d'erreur.
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   // Validation sans exception.
-  const result = envSchema.safeParse(source);
+  const result = envSchema.safeParse({
+    ...source,
+    // Sans version explicite, celle que donne l'hébergeur.
+    RELEASE: source['RELEASE'] || source['RENDER_GIT_COMMIT'],
+  });
   // Succès : configuration typée.
   if (result.success) return result.data;
   // Échec : liste des variables fautives, sans leurs valeurs.

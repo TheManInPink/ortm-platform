@@ -35,6 +35,20 @@ interface FakeApiState {
   graphqlCalls: GraphqlCall[];
   // Demandes reçues pour le flux HLS en panne de la Chaîne 2.
   hlsRequests: number;
+  // Erreurs reçues par le faux GlitchTip.
+  errorEvents: ErrorEvent[];
+  // Mesures de vitesse envoyées par le site.
+  webVitals: {
+    page: string;
+    metrics: { name: string; value: number }[];
+    serverKey: boolean;
+  }[];
+}
+
+// Erreur envoyée au suivi des erreurs (seulement ce que les tests regardent).
+export interface ErrorEvent {
+  tags: Record<string, string>;
+  exception: { values: { type: string; value: string }[] };
 }
 
 // Une requête GraphQL vue par la fausse API.

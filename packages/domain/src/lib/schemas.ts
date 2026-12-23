@@ -7,7 +7,7 @@ import { PERMISSION_CODES, ROLE_CODES, type PermissionCode } from './permissions
 // Statuts éditoriaux.
 import { EDITORIAL_STATUSES } from './editorial.js';
 // Adresses du site public.
-import { isSitePath } from './site.js';
+import { isSitePath, SITE_PAGE_KINDS } from './site.js';
 
 // Briques réutilisables
 
@@ -480,6 +480,25 @@ export const siteRevalidationSchema = z
   })
   .strict();
 
+// Mesures de vitesse du site (Web Vitals). LCP : affichage du contenu principal ; INP : réponse à
+// un clic ; CLS : décalage visuel ; FCP : premier affichage ; TTFB : première réponse du serveur.
+export const WEB_VITAL_NAMES = ['CLS', 'FCP', 'INP', 'LCP', 'TTFB'] as const;
+// Lot envoyé une fois par page ouverte. « strict » : aucun autre champ n'est accepté, donc
+// aucune donnée sur le visiteur ne peut être ajoutée sans changer ce schéma.
+export const webVitalsSchema = z
+  .object({
+    // Type de page, pris dans une liste fermée (jamais l'adresse).
+    page: z.enum(SITE_PAGE_KINDS),
+    // Une valeur par mesure : des millisecondes, ou un score sans unité pour CLS.
+    metrics: z
+      .array(
+        z.object({ name: z.enum(WEB_VITAL_NAMES), value: z.number().min(0).max(600_000) }).strict(),
+      )
+      .min(1)
+      .max(WEB_VITAL_NAMES.length),
+  })
+  .strict();
+
 // Types déduits des schémas
 
 // Pagination validée.
@@ -544,3 +563,5 @@ export type AuditQuery = z.output<typeof auditQuerySchema>;
 export type SiteContent = (typeof SITE_CONTENTS)[number];
 // Demande de rafraîchissement du site.
 export type SiteRevalidation = z.output<typeof siteRevalidationSchema>;
+// Mesures de vitesse du site.
+export type WebVitals = z.output<typeof webVitalsSchema>;

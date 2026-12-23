@@ -27,6 +27,8 @@ Pour une démonstration ou un rendu de cours, c'est suffisant. Pour la vraie pro
 | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_USERNAME`, `SEED_ADMIN_PASSWORD` | le Super-Admin créé au premier démarrage                                                                                 |
 | `DOCS_USER` et `DOCS_PASSWORD`                                   | les identifiants demandés pour ouvrir Swagger et GraphiQL (12 caractères au moins pour le mot de passe)                  |
 | `YOUTUBE_*`                                                      | à laisser vide tant que `LIVE_PROVIDER=fake`                                                                             |
+| `SENTRY_DSN`                                                     | l'adresse d'envoi des erreurs, donnée par GlitchTip ou Sentry (vide : rien n'est envoyé)                                 |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` et `OTEL_EXPORTER_OTLP_HEADERS`    | le collecteur de traces et son jeton, par exemple Grafana Cloud (vide : éteint)                                          |
 
 4. Valider. Le premier déploiement prend quelques minutes.
 
@@ -47,4 +49,5 @@ Le Blueprint utilise `autoDeployTrigger: checksPass` : Render redéploie à chaq
 - Remettre `preDeployCommand` pour les migrations et sortir le peuplement de la commande de démarrage.
 - `APP_ENV=production`, puis renseigner S3, SMTP et YouTube : l'API refuse de démarrer sinon.
 - Fermer Swagger et GraphiQL (`SWAGGER_ENABLED=false`, `GRAPHQL_INTROSPECTION=false`).
-- Mettre en place les sauvegardes (voir `sauvegarde-restauration.md`).
+- Mettre en place les sauvegardes (voir `sauvegarde-restauration.md`) : ajouter l'adresse IP de la machine de sauvegarde à `ipAllowList`.
+- Mettre en place les sondes et les alertes sur une machine hors de Render (voir `supervision-et-alertes.md`).

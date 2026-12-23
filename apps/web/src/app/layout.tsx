@@ -10,6 +10,8 @@ import { CommuniqueBlock } from '../components/communique-block';
 import { SiteFooter } from '../components/site-footer';
 import { SiteHeader } from '../components/site-header';
 import { Ticker } from '../components/ticker';
+// Mesure de la vitesse chez les visiteurs.
+import { WebVitals } from '../components/web-vitals';
 // Champs Open Graph communs.
 import { OPEN_GRAPH_BASE } from '../lib/seo';
 // Adresses et règle d'indexation.
@@ -59,6 +61,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="flex min-h-dvh flex-col font-sans antialiased">
         {/* Premier élément atteint au clavier. */}
         <SkipLink />
+        {/* Invisible : envoie les mesures de vitesse quand le visiteur quitte la page. */}
+        <WebVitals />
         <SiteHeader logoUrl={settings?.logoUrl ?? null} siteName={siteName} />
         {/* Titres prioritaires choisis par la rédaction. */}
         <Ticker items={[...(data?.home.ticker ?? [])]} />

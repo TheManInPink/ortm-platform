@@ -7,6 +7,7 @@
 // - GraphQL : les requêtes du site sont exécutées pour de vrai sur le contrat de l'API
 //   (apps/api/contract/schema.graphql), avec les données de démonstration ci-dessous. Une
 //   requête qui ne respecte pas le contrat échoue donc ici comme elle échouerait en vrai.
+// - Supervision : faux GlitchTip (/api/1/envelope/) et mesures de vitesse (/api/v1/web-vitals).
 // Lancement : FAKE_API_PORT=3190 node tools/fake-api.mjs
 
 // Serveur HTTP de Node.js.
@@ -604,6 +605,9 @@ let lastSubscription = null;
 // Dernières requêtes GraphQL reçues, avec ce qu'elles disent de l'appelant : le secret partagé
 // (le serveur du site) et l'adresse d'un visiteur. On ne garde que leur présence.
 let graphqlCalls = [];
+// Erreurs reçues par le faux GlitchTip, et mesures de vitesse envoyées par le site.
+let errorEvents = [];
+let webVitals = [];
 
 // Envoie une réponse JSON.
 function json(response, status, body, headers = {}) {
@@ -693,6 +697,26 @@ const server = createServer(async (request, response) => {
     return json(response, 200, result);
   }
 
+  // Faux GlitchTip : une enveloppe a trois lignes, l'événement est la dernière. Les fronts lui
+  // envoient leurs erreurs quand SENTRY_DSN vaut http://cle@127.0.0.1:<port>/1.
+  if (request.method === 'POST' && url.pathname === '/api/1/envelope/') {
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    const [, , event] = Buffer.concat(chunks).toString('utf8').split('\n');
+    errorEvents = [...errorEvents, JSON.parse(event)].slice(-20);
+    return json(response, 200, {});
+  }
+
+  // Mesures de vitesse du site.
+  if (request.method === 'POST' && url.pathname === '/api/v1/web-vitals') {
+    webVitals = [
+      ...webVitals,
+      { ...(await readJson(request)), serverKey: Boolean(request.headers['x-bff-key']) },
+    ].slice(-20);
+    response.writeHead(204);
+    return response.end();
+  }
+
   // Résolution d'une ancienne adresse.
   if (request.method === 'GET' && url.pathname === '/api/v1/redirects/resolve') {
     remember();
@@ -777,6 +801,8 @@ const server = createServer(async (request, response) => {
       lastSubscription,
       graphqlCalls,
       hlsRequests,
+      errorEvents,
+      webVitals,
     });
   }
   // Panne ou retour à la normale : /__test/etat?ready=false
@@ -806,6 +832,8 @@ const server = createServer(async (request, response) => {
     ready = true;
     lastSubscription = null;
     graphqlCalls = [];
+    errorEvents = [];
+    webVitals = [];
     return json(response, 200, { ok: true });
   }
 

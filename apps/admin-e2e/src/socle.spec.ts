@@ -4,7 +4,7 @@
 // Outils de test de Playwright.
 import { expect, test } from '@playwright/test';
 // Commandes de la fausse API.
-import { lastRequestId, setApiReady } from './support/fake-api';
+import { errorEvents, lastRequestId, setApiReady } from './support/fake-api';
 
 // Chaque test repart d'une API en bon état.
 test.beforeEach(async ({ request }) => {
@@ -49,6 +49,30 @@ test('l’identifiant de requête du proxy arrive jusqu’à l’API', async ({ 
   expect(id).toMatch(/^[0-9a-f-]{36}$/);
   // La fausse API a reçu le même.
   expect(await lastRequestId(request)).toBe(id);
+});
+
+// Suivi des erreurs : navigateur → /bff/erreurs → GlitchTip.
+test('une erreur du navigateur est signalée, sans donnée personnelle', async ({
+  page,
+  request,
+}) => {
+  // Page ouverte avec un paramètre qui pourrait être personnel.
+  const response = await page.goto('/connexion?suite=%2Fcomptes%3Fq%3Dawa');
+  // Erreur que personne n'attrape.
+  await page.evaluate(() => {
+    setTimeout(() => {
+      throw new RangeError('Essai pour awa.traore@ortm.test');
+    }, 0);
+  });
+  // Même identifiant que la page, et rien de personnel.
+  const id = response?.headers()['x-request-id'];
+  await expect
+    .poll(async () => (await errorEvents(request)).find((event) => event.tags['requestId'] === id))
+    .toMatchObject({
+      tags: { service: 'admin', source: 'navigateur', route: '/connexion' },
+      exception: { values: [{ type: 'RangeError', value: 'Essai pour [courriel]' }] },
+    });
+  expect(JSON.stringify(await errorEvents(request))).not.toContain('awa');
 });
 
 // Les trois protections contre l'indexation.

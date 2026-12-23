@@ -8,12 +8,16 @@ import {
   type ArgumentsHost,
   type ExceptionFilter,
 } from '@nestjs/common';
+// Route Express trouvée.
+import { routeOf } from '../telemetry/http.js';
+// Signalement des erreurs.
+import { ErrorReporterService } from '../infra/error-reporter.service.js';
 // Type de contexte GraphQL.
 import type { GqlContextType } from '@nestjs/graphql';
 // Erreurs Prisma connues.
 import { Prisma } from '@ortm/database';
-// Type de réponse Express.
-import type { Response } from 'express';
+// Types Express.
+import type { Request, Response } from 'express';
 // Erreur GraphQL standard.
 import { GraphQLError } from 'graphql';
 // Erreur applicative.
@@ -133,20 +137,35 @@ export class ProblemFilter implements ExceptionFilter {
   // Journal technique.
   private readonly logger = new Logger('Erreur');
 
+  // NestJS nous fournit le service de signalement.
+  constructor(private readonly errors: ErrorReporterService) {}
+
   // Traite toute erreur non interceptée.
   catch(error: unknown, host: ArgumentsHost): unknown {
     // Traduction.
     const problem = toProblem(error);
     // Corrélation.
     const requestId = currentContext()?.requestId;
-    // Seules les erreurs internes sont journalisées avec leur pile.
-    if (problem.status >= 500)
+    // Protocole de la requête.
+    const graphql = host.getType<GqlContextType>() === 'graphql';
+    // Seules les erreurs internes sont journalisées avec leur pile, et signalées.
+    if (problem.status >= 500) {
       this.logger.error(
         { requestId, err: error },
         error instanceof Error ? error.message : 'Erreur inconnue',
       );
+      // Une erreur annoncée (base arrêtée, YouTube en panne) porte déjà son code ; les autres
+      // gardent le leur, celui de Prisma par exemple.
+      const request = graphql ? null : host.switchToHttp().getRequest<Request>();
+      this.errors.report(error, {
+        source: graphql ? 'graphql' : 'http',
+        method: request?.method ?? 'POST',
+        route: request ? routeOf(request) : '/graphql',
+        status: problem.status,
+      });
+    }
     // GraphQL : l'erreur est renvoyée dans le champ « errors ».
-    if (host.getType<GqlContextType>() === 'graphql')
+    if (graphql)
       return new GraphQLError(problem.detail, {
         extensions: {
           code: problem.code,

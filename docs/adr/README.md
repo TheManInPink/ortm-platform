@@ -18,3 +18,6 @@ Chaque fichier explique une décision importante : le contexte, ce qu'on a chois
 - [0014. Stockage des fichiers : Cloudflare R2 en ligne, Garage en auto-hébergé](0014-stockage-s3-r2-et-garage.md)
 - [0015. Une file de tâches avec pg-boss, dans PostgreSQL](0015-file-de-taches-pg-boss.md)
 - [0016. Images préparées avec sharp, documents analysés par ClamAV](0016-images-sharp-et-antivirus-clamav.md)
+- [0017. Les erreurs vont dans GlitchTip, sans donnée personnelle](0017-erreurs-glitchtip-sans-donnees-personnelles.md)
+- [0018. OpenTelemetry pour les traces et les mesures, Web Vitals compris](0018-opentelemetry-et-web-vitals.md)
+- [0019. Uptime Kuma pour les alertes, sauvegardes chiffrées avec age](0019-disponibilite-et-sauvegardes.md)

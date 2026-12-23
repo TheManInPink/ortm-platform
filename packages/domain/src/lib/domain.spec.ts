@@ -32,7 +32,7 @@ import {
   siteRevalidationSchema,
 } from './schemas.js';
 // Fonctions testées : adresses du site.
-import { isSitePath } from './site.js';
+import { isSitePath, sitePageKind } from './site.js';
 // Fonctions testées : texte.
 import { editorialDay, formatPublicationDate, parseYouTubeId, slugify } from './text.js';
 
@@ -400,5 +400,23 @@ describe('texte et dates', () => {
       expect(parseYouTubeId(url)).toBe('dQw4w9WgXcQ');
     // Domaine imitant YouTube.
     expect(parseYouTubeId('https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ')).toBeNull();
+  });
+});
+
+// Types de pages, pour les mesures de vitesse.
+describe('sitePageKind', () => {
+  // Chaque adresse et son type.
+  it.each([
+    ['/', 'accueil'],
+    ['/articles', 'articles'],
+    ['/articles/un-titre', 'article'],
+    ['/categories/sport', 'categorie'],
+    ['/directs/journal-de-20-h/', 'direct'],
+    ['/direction/tarifs', 'direction'],
+    ['/ancienne-page.php', 'autre'],
+    // Nom d'une propriété interne de JavaScript.
+    ['/constructor', 'autre'],
+  ])('%s → %s', (path, kind) => {
+    expect(sitePageKind(path)).toBe(kind);
   });
 });

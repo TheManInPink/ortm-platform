@@ -4,6 +4,10 @@
 // Next.js l'affiche à la place du contenu de la page, dans la mise en page commune. Une page
 // déjà en cache continue d'être servie : ce cas n'arrive que pour une page jamais construite.
 
+// Effet React.
+import { useEffect } from 'react';
+// Signalement des erreurs du navigateur.
+import { reportClientError } from '@ortm/observability/browser';
 // Styles.
 import { container, pageTitle, primaryButton } from '../components/styles';
 
@@ -26,6 +30,9 @@ function digestOf(error: unknown): string | null {
 export default function ErrorPage({ error, retry }: ErrorPageProps) {
   // Référence de l'incident.
   const digest = digestOf(error);
+  // React a attrapé l'erreur : la fenêtre ne la voit pas, il faut donc la signaler ici. Celles du
+  // serveur (avec un digest) sont ignorées : il les a déjà signalées.
+  useEffect(() => reportClientError(error, 'page'), [error]);
   return (
     <div className={`${container} space-y-4 py-12`}>
       <h1 className={pageTitle}>Contenu momentanément indisponible</h1>

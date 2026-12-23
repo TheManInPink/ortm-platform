@@ -57,6 +57,8 @@ const PUBLIC_ROUTES = [
   'post /api/v1/newsletter/one-click',
   'post /api/v1/newsletter/subscribe',
   'post /api/v1/newsletter/unsubscribe',
+  // Ouverte au sens des comptes, mais réservée au serveur du site (secret partagé).
+  'post /api/v1/web-vitals',
 ];
 
 // Liste toutes les routes déclarées.
